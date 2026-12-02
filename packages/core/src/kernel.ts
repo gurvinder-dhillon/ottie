@@ -20,6 +20,8 @@ import { EventBus } from "./event-bus.js";
 import { InProcessPluginHost } from "./in-process-host.js";
 import { TargetRouter } from "./router.js";
 import type { RouteMatch } from "./router.js";
+import { SecretMasker, createMaskingSecretResolver, createSecretsContext } from "./secrets.js";
+import type { SecretsContext } from "./secrets.js";
 import { ServiceRegistry } from "./service-registry.js";
 import { StdioPluginHost } from "./stdio-host.js";
 import type { StdioHostOptions } from "./stdio-host.js";
@@ -62,6 +64,8 @@ export class TaskwrightKernel implements AsyncDisposable {
   readonly events = new EventBus();
   readonly services = new ServiceRegistry(this.events);
   readonly activities = new ActivityRegistry(this.services);
+  readonly masker = new SecretMasker();
+  readonly secrets: SecretsContext = createSecretsContext();
 
   private readonly kernelStack = new DisposalStack();
   private readonly loadedPlugins = new Map<string, LoadedPlugin>();
@@ -180,6 +184,37 @@ export class TaskwrightKernel implements AsyncDisposable {
 
   getSecretStore(pluginId: string): SecretStoreProvider | undefined {
     return this.secretStores.get(pluginId);
+  }
+
+  /**
+   * Returns a driver-facing `SecretStoreProvider` that resolves secrets from
+   * the active secrets service (ADR-006) or registered secret store (ADR-003)
+   * and automatically registers every resolved value with `kernel.masker`.
+   */
+  createDriverSecretResolver(pluginId?: string): SecretStoreProvider {
+    const store: SecretStoreProvider = {
+      resolve: async (name: string): Promise<string> => {
+        if (pluginId !== undefined) {
+          const explicit = this.secretStores.get(pluginId);
+          if (!explicit) {
+            throw new Error(`Secret store plugin "${pluginId}" is not loaded`);
+          }
+          return explicit.resolve(name);
+        }
+        if (this.services.has("secrets")) {
+          const svc = this.services.get<{
+            resolve(secretName: string): Promise<string>;
+          }>("secrets");
+          return svc.resolve(name);
+        }
+        const firstStore = this.secretStores.values().next().value;
+        if (firstStore) {
+          return firstStore.resolve(name);
+        }
+        throw new Error("No secret store plugin is loaded");
+      },
+    };
+    return createMaskingSecretResolver(store, this.masker);
   }
 
   async runBeforeActionHooks(ctx: PluginHookContext, event: PluginActionEvent): Promise<void> {

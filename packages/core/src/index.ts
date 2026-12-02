@@ -8,3 +8,4 @@ export * from "./kernel.js";
 export * from "./event-bus.js";
 export * from "./service-registry.js";
 export * from "./activity-registry.js";
+export * from "./secrets.js";
