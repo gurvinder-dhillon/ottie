@@ -96,7 +96,7 @@ jobs:
           retention-days: 30
           path: |
             spikes/agent-desktop/results/win32*
-            spikes/python-delivery/results/*win*.json
+            spikes/python-delivery/results/*-win*.json
             spikes/python-delivery/results/defender-win32.json
 
       - name: Fail the job if a spike failed
