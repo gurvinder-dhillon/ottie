@@ -70,6 +70,20 @@ export class TargetAllowList {
     }
   }
 
+  isAppAllowed(app: string): boolean {
+    return this.apps.has(app.trim().toLowerCase());
+  }
+
+  assertAppAllowed(app: string, appName?: string): void {
+    const allowed = this.isAppAllowed(app) || (appName !== undefined && this.isAppAllowed(appName));
+    if (!allowed) {
+      throw new TargetNotAllowedError(
+        `Desktop app "${app}" is not in the MCP session allow-list (Threat Model T2). ` +
+          `Allow it explicitly via --allow-app or allowedApps.`,
+      );
+    }
+  }
+
   isTargetAllowed(target: TargetDescriptor): boolean {
     if (this.targetIds.has(target.id)) {
       return true;

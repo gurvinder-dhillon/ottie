@@ -358,6 +358,9 @@ importers:
         specifier: workspace:*
         version: link:../sdk-ts
     devDependencies:
+      '@taskwright/provider-agent-desktop':
+        specifier: workspace:*
+        version: link:../../plugins/provider-agent-desktop
       '@taskwright/provider-playwright':
         specifier: workspace:*
         version: link:../../plugins/provider-playwright

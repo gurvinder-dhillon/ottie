@@ -30,9 +30,16 @@ interface WebCapableDriver extends DriverProvider {
   navigate?(targetId: string, url: string): Promise<void>;
 }
 
+interface DesktopCapableDriver extends DriverProvider {
+  launchApp(app: string, opts?: Record<string, unknown>): Promise<TargetDescriptor>;
+  closeApp(targetId: string, opts?: { force?: boolean }): Promise<void>;
+}
+
 const SnapshotArgsSchema = z.object({
   targetId: z.string().min(1).optional(),
   url: z.string().min(1).optional(),
+  app: z.string().min(1).optional(),
+  appName: z.string().min(1).optional(),
   skeleton: z.boolean().optional(),
   rootRef: z.string().min(1).optional(),
   maxDepth: z.number().int().nonnegative().optional(),
@@ -97,6 +104,8 @@ const TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
       properties: {
         targetId: { type: "string", description: "Existing allow-listed target ID." },
         url: { type: "string", description: "Allow-listed URL to open (or navigate to when targetId is given)." },
+        app: { type: "string", description: "Allow-listed desktop app name or bundle ID to launch (--no-attach)." },
+        appName: { type: "string", description: "Optional display app name when launching by bundle ID." },
         skeleton: { type: "boolean", description: "Return shallow skeleton outline with drill counts." },
         rootRef: { type: "string", description: "Short ref (e.g. e3) or provider ref to drill into." },
         maxDepth: { type: "integer", minimum: 0 },
@@ -160,6 +169,30 @@ function isWebCapable(driver: DriverProvider | undefined): driver is WebCapableD
   );
 }
 
+function isDesktopCapable(driver: DriverProvider | undefined): driver is DesktopCapableDriver {
+  return (
+    driver !== undefined &&
+    typeof (driver as unknown as Record<string, unknown>)["launchApp"] === "function" &&
+    typeof (driver as unknown as Record<string, unknown>)["closeApp"] === "function"
+  );
+}
+
+function findUiNodeByRef(
+  root: import("@taskwright/protocol").UiNode,
+  ref: string,
+): import("@taskwright/protocol").UiNode | undefined {
+  const stack = [root];
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (!cur) continue;
+    if (cur.ref === ref) return cur;
+    if (cur.children) {
+      for (const ch of cur.children) stack.push(ch);
+    }
+  }
+  return undefined;
+}
+
 function buildActionRequest(parsed: z.infer<typeof TryStepArgsSchema>): ActionRequest {
   switch (parsed.action) {
     case "click":
@@ -200,6 +233,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
   const lastSnapshots = new Map<string, CompactSnapshot>();
   const targetDrivers = new Map<string, DriverProvider>();
   const openedWebTargets = new Set<string>();
+  const openedDesktopTargets = new Set<string>();
   const mask = (text: string) => kernel.masker.maskString(text);
 
   async function findDriverAndTarget(targetId: string): Promise<{ driver: DriverProvider; target: TargetDescriptor }> {
@@ -253,19 +287,45 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
         allowList.allowTargetId(target.id);
         driver = webDriver;
       }
+    } else if (args.app) {
+      allowList.assertAppAllowed(args.app, args.appName);
+      const desktopDriver = kernel.getDriver(desktopDriverId);
+      if (!isDesktopCapable(desktopDriver)) {
+        throw new Error(`Desktop driver "${desktopDriverId}" with launchApp() is not loaded in the kernel`);
+      }
+      target = await desktopDriver.launchApp(args.app, {
+        ...(args.appName ? { appName: args.appName } : {}),
+        forceCloseOnDispose: true,
+      });
+      openedDesktopTargets.add(target.id);
+      targetDrivers.set(target.id, desktopDriver);
+      allowList.allowTargetId(target.id);
+      driver = desktopDriver;
     } else if (args.targetId) {
       const found = await findDriverAndTarget(args.targetId);
       allowList.assertTargetAllowed(found.target);
       driver = found.driver;
       target = found.target;
     } else {
-      throw new Error('snapshot requires either "url" or "targetId"');
+      throw new Error('snapshot requires "url", "app", or "targetId"');
     }
 
     let providerRootRef: string | undefined;
+    let drillRefToSubtree: string | undefined;
     if (args.rootRef) {
       const prev = lastSnapshots.get(target.id);
-      providerRootRef = prev ? (resolveShortRef(prev, args.rootRef)?.ref ?? args.rootRef) : args.rootRef;
+      const prevNode = prev ? resolveShortRef(prev, args.rootRef) : undefined;
+      if (prevNode) {
+        drillRefToSubtree = prevNode.ref;
+        // Pass rootRef down to the driver only when the node has a native interactive handle.
+        const nativeRef = prevNode.nativeAttrs?.["nativeRef"];
+        if (typeof nativeRef === "string" && nativeRef.length > 0) {
+          providerRootRef = prevNode.ref;
+        }
+      } else {
+        providerRootRef = args.rootRef;
+        drillRefToSubtree = args.rootRef;
+      }
     }
 
     const rawSnap = await driver.snapshot(target.id, {
@@ -274,7 +334,15 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
       ...(args.maxDepth !== undefined ? { maxDepth: args.maxDepth } : {}),
     });
 
-    const compact = formatCompactSnapshot(rawSnap, {
+    const effectiveSnap =
+      drillRefToSubtree && rawSnap.root.ref !== drillRefToSubtree
+        ? {
+            snapshotId: rawSnap.snapshotId,
+            root: findUiNodeByRef(rawSnap.root, drillRefToSubtree) ?? rawSnap.root,
+          }
+        : rawSnap;
+
+    const compact = formatCompactSnapshot(effectiveSnap, {
       targetId: target.id,
       surface: target.kind,
       ...(args.skeleton !== undefined ? { skeleton: args.skeleton } : {}),
@@ -526,6 +594,17 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
           openedWebTargets.delete(targetId);
           try {
             await webDriver.closePage(targetId);
+          } catch {
+            // Best-effort cleanup.
+          }
+        }
+      }
+      const desktopDriver = kernel.getDriver(desktopDriverId);
+      if (isDesktopCapable(desktopDriver)) {
+        for (const targetId of [...openedDesktopTargets]) {
+          openedDesktopTargets.delete(targetId);
+          try {
+            await desktopDriver.closeApp(targetId, { force: true });
           } catch {
             // Best-effort cleanup.
           }

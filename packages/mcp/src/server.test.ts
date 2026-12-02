@@ -250,4 +250,186 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
       await kernel.dispose();
     }
   });
+
+  it("supports desktop targets with skeleton + rootRef drill, T2 app allow-list, and non-journaled try_step (PH0-T15)", async () => {
+    const dir = tempDir();
+    const dbPath = join(dir, "journal.db");
+    let invoiceValue = "";
+    let statusText = "Ready";
+    const desktopTargets = new Map<string, TargetDescriptor>();
+    const closedApps: string[] = [];
+
+    const desktopDriver: DriverProvider & {
+      launchApp(app: string): Promise<TargetDescriptor>;
+      closeApp(targetId: string): Promise<void>;
+    } = {
+      id: "provider-agent-desktop",
+      capabilities: {
+        backgroundActions: true,
+        skeletonDrill: true,
+        nativeQueryPushdown: false,
+        screenshots: true,
+      },
+      canHandle: (t) => (t.kind === "desktop" ? 100 : 0),
+      async listTargets() {
+        return [...desktopTargets.values()];
+      },
+      async launchApp(app: string) {
+        const target: TargetDescriptor = { id: "desktop-1", kind: "desktop", appName: app, os: "macos" };
+        desktopTargets.set(target.id, target);
+        return target;
+      },
+      async closeApp(targetId: string) {
+        desktopTargets.delete(targetId);
+        closedApps.push(targetId);
+      },
+      async snapshot(): Promise<SnapshotResult> {
+        return {
+          snapshotId: "desk-snap-1",
+          root: {
+            ref: "@g0:root",
+            role: "window",
+            name: "Taskwright macOS Fixture",
+            states: { enabled: true, visible: true, focused: true },
+            hasChildren: true,
+            children: [
+              {
+                ref: "@g0:form-group",
+                role: "dialog",
+                name: "Invoice Form",
+                states: { enabled: true, visible: true, focused: false },
+                hasChildren: true,
+                children: [
+                  {
+                    ref: "@g0:form-inner",
+                    role: "toolbar",
+                    name: "Fields",
+                    states: { enabled: true, visible: true, focused: false },
+                    hasChildren: true,
+                    children: [
+                      {
+                        ref: "@g0:invoice",
+                        role: "textbox",
+                        name: "Invoice Number",
+                        value: invoiceValue,
+                        states: { enabled: true, visible: true, focused: false },
+                        hasChildren: false,
+                        nativeAttrs: { nativeRef: "@s1:e1" },
+                      },
+                      {
+                        ref: "@g0:submit",
+                        role: "button",
+                        name: "Submit Invoice",
+                        states: { enabled: true, visible: true, focused: false },
+                        hasChildren: false,
+                        nativeAttrs: { nativeRef: "@s1:e2" },
+                      },
+                      {
+                        ref: "@g0:status",
+                        role: "text",
+                        name: "Submission Status",
+                        value: statusText,
+                        states: { enabled: true, visible: true, focused: false },
+                        hasChildren: false,
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        };
+      },
+      async perform(_targetId: string, ref: string, action: ActionRequest): Promise<ActionResult> {
+        if (action.kind === "fill" && ref === "@g0:invoice" && typeof action.value === "string") {
+          invoiceValue = action.value;
+          return { ok: true, durationMs: 4 };
+        }
+        if (action.kind === "click" && ref === "@g0:submit") {
+          statusText = `Submitted: ${invoiceValue}`;
+          return { ok: true, durationMs: 5 };
+        }
+        if (action.kind === "read" && ref === "@g0:invoice") {
+          return { ok: true, value: invoiceValue, durationMs: 2 };
+        }
+        return {
+          ok: false,
+          error: { code: "ELEMENT_NOT_ACTIONABLE", message: `Unsupported ${action.kind}`, retryable: false },
+          durationMs: 1,
+        };
+      },
+    };
+
+    const kernel = new TaskwrightKernel();
+    await kernel.registerPlugin(journalExecutorPlugin({ path: dbPath }));
+    await kernel.registerPlugin(definePlugin({ id: "provider-agent-desktop", provides: { driver: desktopDriver } }));
+
+    const server = createAuthoringMcpServer({
+      kernel,
+      cwd: dir,
+      allowedApps: ["dev.taskwright.fixture.macos", "TaskwrightFixture"],
+    });
+
+    const clientToServer = new PassThrough();
+    const serverToClient = new PassThrough();
+    const serving = serveAuthoringMcp(server, clientToServer, serverToClient);
+    const client = new McpStdioClient(clientToServer, serverToClient);
+
+    try {
+      await client.initialize();
+
+      // Threat Model T2: disallowed desktop app is rejected.
+      const deniedApp = await client.callTool("snapshot", { app: "Calculator" });
+      expect(deniedApp.isError).toBe(true);
+      expect(deniedApp.structuredContent?.["code"]).toBe("TARGET_NOT_ALLOWED");
+
+      // 1. Skeleton snapshot of the large tree truncates deep children with a drill hint.
+      const skeleton = await client.callTool("snapshot", {
+        app: "dev.taskwright.fixture.macos",
+        appName: "TaskwrightFixture",
+        skeleton: true,
+      });
+      expect(skeleton.isError).toBeUndefined();
+      const targetId = String(skeleton.structuredContent?.["targetId"]);
+      const skeletonText = String(skeleton.structuredContent?.["snapshot"]);
+      expect(skeletonText).toContain("drill rootRef=");
+      expect(skeletonText).not.toContain("Invoice Number");
+
+      const drillMatch = /drill rootRef=(e\d+)/.exec(skeletonText);
+      expect(drillMatch?.[1]).toBeTruthy();
+
+      // 2. Drill into the truncated container using its short rootRef.
+      const drilled = await client.callTool("snapshot", {
+        targetId,
+        rootRef: drillMatch?.[1],
+      });
+      expect(drilled.isError).toBeUndefined();
+      const drilledText = String(drilled.structuredContent?.["snapshot"]);
+      expect(drilledText).toContain('textbox "Invoice Number"');
+      expect(drilledText).toContain('button "Submit Invoice"');
+
+      // 3. Drive fill + click + read via try_step (must not journal).
+      const invRef = /textbox "Invoice Number" \[ref=(e\d+)\]/.exec(drilledText)?.[1];
+      const subRef = /button "Submit Invoice" \[ref=(e\d+)\]/.exec(drilledText)?.[1];
+      expect(invRef).toBeTruthy();
+      expect(subRef).toBeTruthy();
+
+      expect(
+        (await client.callTool("try_step", { targetId, action: "fill", ref: invRef, value: "INV-DESK-9" })).isError,
+      ).toBeUndefined();
+      expect((await client.callTool("try_step", { targetId, action: "click", ref: subRef })).isError).toBeUndefined();
+      const readRes = await client.callTool("try_step", { targetId, action: "read", ref: invRef, property: "value" });
+      expect(readRes.structuredContent?.["value"]).toBe("INV-DESK-9");
+
+      expect(await getExecutor(kernel.services).listRuns()).toEqual([]);
+    } finally {
+      client.close();
+      clientToServer.end();
+      await serving;
+      await kernel.dispose();
+    }
+
+    // Safety rule (AGENTS.md §7): desktop app launched by MCP is closed on dispose.
+    expect(closedApps).toEqual(["desktop-1"]);
+  });
 });
