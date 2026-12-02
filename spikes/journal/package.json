@@ -1,0 +1,12 @@
+{
+  "name": "@taskwright/spike-journal",
+  "private": true,
+  "version": "0.0.0",
+  "description": "G-S02: step journal, in-house SQLite vs Pi Durable, under one crash test",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test:inhouse": "node shared/crash-test.mjs inhouse/run.mjs inhouse",
+    "test:pi": "PI_MODE=naive node shared/crash-test.mjs pi/run.mjs pi-naive; PI_MODE=adr004 node shared/crash-test.mjs pi/run.mjs pi-adr004"
+  }
+}

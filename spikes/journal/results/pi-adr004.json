@@ -1,0 +1,131 @@
+{
+  "label": "pi-adr004",
+  "passed": 21,
+  "failed": 0,
+  "cases": [
+    {
+      "case": "no crash, then run again",
+      "ok": true
+    },
+    {
+      "case": "read-config:before-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-config:after-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-config:after-body",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-config:after-done",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "post-invoice:before-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "post-invoice:after-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "post-invoice:after-body",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "post-invoice:after-done",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "notify-api:before-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "notify-api:after-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "notify-api:after-body",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "notify-api:after-done",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "submit-payment:before-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "submit-payment:after-start",
+      "ok": true,
+      "outcome": "paused",
+      "problems": []
+    },
+    {
+      "case": "submit-payment:after-body",
+      "ok": true,
+      "outcome": "paused",
+      "problems": []
+    },
+    {
+      "case": "submit-payment:after-done",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-status:before-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-status:after-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-status:after-body",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-status:after-done",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    }
+  ]
+}
