@@ -50,6 +50,7 @@
           <tr><td><code>desktop</code></td><td>the same contract for native apps</td><td>agent-desktop</td><td>cua-driver, Terminator, pywinauto (stdio)</td><td>wrap; we own the adapter (section 6)</td></tr>
           <tr><td><code>legacy.*</code></td><td>Java Swing, SAP GUI, terminal 3270</td><td>first-party plugins adapting pyjab (v1.6.0+), SAP GUI Scripting</td><td>community plugins</td><td>adapt</td></tr>
           <tr><td><code>vision</code></td><td>screenshots and visual grounding</td><td>native capture + external models</td><td>OmniParser, UI-TARS (out-of-process)</td><td>wrap</td></tr>
+          <tr><td><code>documents</code></td><td>parse PDFs, Office files and images into text, Markdown, tables and positions; page screenshots; a complexity check</td><td>LiteParse (local, fast; OCR via Tesseract)</td><td>Docling, Unstructured, Marker locally; LlamaParse, Azure Document Intelligence, AWS Textract in the cloud (only where the flow's model policy allows documents to leave the machine)</td><td>wrap</td></tr>
           <tr><td><code>locators</code></td><td>chained locators, XPath, auto-wait</td><td>ours (PH0-T06), pushing down to Playwright's own locators on web</td><td>PlatynUI XPath engine</td><td>build (thin)</td></tr>
           <tr><td><code>lockfile</code>, <code>healers</code></td><td>fingerprints; the healing ladder, one plugin per rung</td><td>ours (ADR-005)</td><td>community healing strategies</td><td><strong>build: our product</strong></td></tr>
           <tr><td><code>executor</code></td><td>durable steps, waits, signals (ADR-004)</td><td>decided by G-S06: Workflow SDK World or our journal</td><td>Temporal, DBOS, Hatchet</td><td>wrap if G-S06 passes</td></tr>
@@ -63,6 +64,7 @@
         </tbody>
       </table>
     </div>
+    <p>Our own activities (<code>ai.extract</code>, the PDF and Office helpers) use the <code>documents</code> service rather than a specific parser, so a profile can switch parsers without changing flows. Documents are untrusted input: parsers run with timeouts, and out-of-process where possible (Threat Model). Optional models shipped by parsers (for example LiteParse's OCRia-nano-1, Marker's models) are licensed separately from their code and need a licence review before they are enabled.</p>
     <p>Cypress is not a candidate web driver: it is a test runner that runs inside the browser, not a library another program can drive.</p>
 
     <h2>4. Two Kinds of Extension</h2>
