@@ -222,6 +222,12 @@ importers:
         specifier: workspace:*
         version: link:../protocol
 
+  packages/mcp:
+    dependencies:
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+
   packages/protocol:
     dependencies:
       zod:
