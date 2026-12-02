@@ -1,0 +1,50 @@
+{
+  "name": "@taskwright/sdk",
+  "version": "0.0.0",
+  "description": "The Taskwright TypeScript SDK: write durable automation flows with workflow() and ctx.step(), with web, desktop and secrets built in",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "packages/sdk-ts"
+  },
+  "keywords": [
+    "taskwright",
+    "rpa",
+    "automation",
+    "workflow",
+    "sdk"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@taskwright/core": "workspace:*",
+    "@taskwright/journal": "workspace:*",
+    "@taskwright/locators": "workspace:*",
+    "@taskwright/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@taskwright/provider-playwright": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --exclude 'src/**/*.browser.test.ts'",
+    "test:browser": "vitest run src/sdk.browser.test.ts"
+  }
+}

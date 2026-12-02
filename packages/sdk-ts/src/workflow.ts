@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: Apache-2.0
+// `workflow()`: the public way to write a Taskwright flow (CAP-01, ADR-004).
+
+import type { SecretRef, TargetDescriptor, z } from "@taskwright/protocol";
+import type { Json, StepContext } from "@taskwright/journal";
+import type { Locator, LocatorOptions } from "./locator.js";
+
+export type { Json, StepContext };
+
+/** Widens literal types (`42` to `number`, `true` to `boolean`), so a step's result has the type people expect. */
+export type Widen<T> = T extends string
+  ? string
+  : T extends number
+    ? number
+    : T extends boolean
+      ? boolean
+      : T extends readonly (infer U)[]
+        ? Widen<U>[]
+        : T extends object
+          ? { -readonly [K in keyof T]: Widen<T[K]> }
+          : T;
+
+/** Options for `ctx.step` (ADR-004 §2.4). */
+export interface FlowStepOptions<T> {
+  /** The step only reads: it may run again after an interruption. */
+  readonly readOnly?: boolean;
+  /** Passed to the body as `step.idempotencyKey`; the target deduplicates, so the step may run again. */
+  readonly idempotencyKey?: string;
+  /** Pause for a person if the step is interrupted, even when a check or key exists. Use for payments. */
+  readonly retry?: "never";
+  /** Read-only probe run before a retry: a value means "already done, with this result"; undefined means "run it". */
+  readonly check?: () => T | undefined | Promise<T | undefined>;
+  /**
+   * What must be true after the step. Checked right after the body; if it is false the step fails and is NOT
+   * journaled as done, so on resume it is treated as interrupted (and an unprotected step pauses for a person).
+   */
+  readonly postCondition?: (result: T) => boolean | Promise<boolean>;
+}
+
+/** A page opened by `ctx.web.open`. It closes when the run ends. */
+export interface WebPage {
+  readonly target: TargetDescriptor;
+  locator(selector: string, options?: LocatorOptions): Locator;
+  goto(url: string): Promise<void>;
+  close(): Promise<void>;
+}
+
+/** An app launched by `ctx.desktop.launch`. Taskwright only acts on apps it launched; it closes when the run ends. */
+export interface DesktopApp {
+  readonly target: TargetDescriptor;
+  locator(selector: string, options?: LocatorOptions): Locator;
+  close(): Promise<void>;
+}
+
+export interface LaunchOptions {
+  readonly args?: readonly string[];
+  readonly env?: Readonly<Record<string, string>>;
+  readonly cwd?: string;
+  readonly timeoutMs?: number;
+}
+
+/** What a flow's `run` function receives. */
+export interface FlowContext {
+  /** The id of this run; the same on every resume. */
+  readonly runId: string;
+  /**
+   * A durable step: its result is journaled, and on resume it returns the journaled result without running.
+   * State-changing steps should declare `check`, `idempotencyKey` or `retry: "never"` (ADR-004); without them an
+   * interrupted step pauses the run instead of repeating.
+   */
+  step<T extends Json>(
+    name: string,
+    body: (step: StepContext) => T | Promise<T>,
+    options?: FlowStepOptions<NoInfer<Widen<T>>>,
+  ): Promise<Widen<T>>;
+  readonly web: {
+    /** Opens a page in the web driver (Playwright by default). */
+    open(url: string): Promise<WebPage>;
+  };
+  readonly desktop: {
+    /** Launches an app in the desktop driver (agent-desktop by default), never attaching to one already open. */
+    launch(app: string, options?: LaunchOptions): Promise<DesktopApp>;
+  };
+  readonly secrets: {
+    /** An opaque reference to a named secret; only the driver sees the value, when it types it. */
+    ref(name: string): SecretRef;
+  };
+}
+
+/** A flow, created by `workflow()`. Run it with `createRuntime(...).run(flow, input, { runId })`. */
+export interface Workflow<I extends z.ZodType = z.ZodType, O extends Json = Json> {
+  readonly id: string;
+  readonly description?: string;
+  readonly input: I;
+  readonly run: (ctx: FlowContext, input: z.output<I>) => Promise<O>;
+}
+
+export interface WorkflowDefinition<I extends z.ZodType, O extends Json> {
+  /** Stable id, lowercase and dotted, e.g. `finance.reconcile-invoice`. */
+  readonly id: string;
+  readonly description?: string;
+  /** Zod schema for the input; it is validated before the run starts. */
+  readonly input: I;
+  readonly run: (ctx: FlowContext, input: z.output<I>) => Promise<O>;
+}
+
+const WORKFLOW_ID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
+
+/** Defines a flow with a Zod-typed input. */
+export function workflow<I extends z.ZodType, O extends Json>(definition: WorkflowDefinition<I, O>): Workflow<I, O> {
+  if (!WORKFLOW_ID.test(definition.id)) {
+    throw new Error(`workflow id "${definition.id}" must be lowercase words separated by dots or dashes`);
+  }
+  if (typeof definition.run !== "function") throw new Error(`workflow "${definition.id}" needs a run function`);
+  return Object.freeze({ ...definition });
+}

@@ -14,6 +14,7 @@ on:
       - "examples/**"
       - "python/**"
       - "scripts/**"
+      - "docs/reference/**"
       - "package.json"
       - "pnpm-workspace.yaml"
       - "pnpm-lock.yaml"
@@ -31,6 +32,7 @@ on:
       - "examples/**"
       - "python/**"
       - "scripts/**"
+      - "docs/reference/**"
       - "package.json"
       - "pnpm-workspace.yaml"
       - "pnpm-lock.yaml"
@@ -75,6 +77,8 @@ jobs:
         run: pnpm check:docs
       - name: Templates check (examples match templates)
         run: pnpm check:templates
+      - name: API reference check (docs/reference/sdk.md matches the SDK)
+        run: pnpm check:api
       - name: Package check (metadata and npm pack contents)
         run: pnpm check:packages --pack
       - name: create-taskwright end to end (generate, install offline from tarballs, test, build)

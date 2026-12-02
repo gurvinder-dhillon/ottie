@@ -62,6 +62,8 @@ pnpm lint && pnpm typecheck                         # ESLint (no non-null assert
 pnpm check:templates                                # examples/ still match the create-taskwright templates
 pnpm check:packages --pack                          # publish metadata and npm pack contents (after build)
 pnpm test:e2e-create                                # a generated pack and driver install from tarballs and pass
+pnpm docs:api && pnpm check:api                      # regenerate / check the SDK API reference (after build)
+pnpm --filter @taskwright/sdk test:browser          # SDK end to end in Chromium (needs the Playwright browser)
 pnpm new pack my-pack                               # new example from a template (or driver-plugin)
 uv sync --all-packages && uv run pytest             # Python tests (--all-packages installs python/*)
 uv run ruff check python scripts                    # Python lint

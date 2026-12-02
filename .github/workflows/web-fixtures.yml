@@ -9,6 +9,9 @@ on:
   pull_request:
     paths:
       - "plugins/provider-playwright/**"
+      - "packages/sdk-ts/**"
+      - "packages/journal/**"
+      - "packages/locators/**"
       - "packages/provider-tck/**"
       - "packages/protocol/**"
       - "fixtures/web/**"
@@ -17,6 +20,9 @@ on:
     branches: [main]
     paths:
       - "plugins/provider-playwright/**"
+      - "packages/sdk-ts/**"
+      - "packages/journal/**"
+      - "packages/locators/**"
       - "packages/provider-tck/**"
       - "packages/protocol/**"
       - "fixtures/web/**"
@@ -78,6 +84,9 @@ jobs:
         env:
           TASKWRIGHT_TEST_ARTIFACTS_DIR: ${{ runner.temp }}/web-fixtures-artifacts
         run: pnpm --filter @taskwright/provider-playwright run test:browser
+
+      - name: Run SDK end-to-end test in a real browser (PH0-T16)
+        run: pnpm --filter @taskwright/sdk run test:browser
 
       - name: Upload failure screenshots and traces
         if: failure()

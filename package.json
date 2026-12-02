@@ -20,6 +20,8 @@
     "docs:preview": "vitepress preview docs",
     "check:templates": "node packages/create-taskwright/index.mjs --check",
     "check:packages": "node scripts/check-packages.mjs",
+    "docs:api": "node scripts/gen-api-reference.mjs",
+    "check:api": "node scripts/gen-api-reference.mjs --check",
     "test:e2e-create": "node scripts/e2e-create.mjs",
     "new": "node packages/create-taskwright/index.mjs"
   },

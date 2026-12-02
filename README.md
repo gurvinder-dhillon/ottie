@@ -14,14 +14,14 @@ Open source (Apache-2.0), code-first, AI-native RPA. Coding agents write automat
 
 ## Repository layout
 
-| Folder      | What it holds                                                                                                                                                                                                           |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/` | TypeScript packages, in one workspace: `protocol` (the public contracts), `core` (the kernel), `journal` (durable steps), `locators`, `mcp`, `provider-tck`, and `create-taskwright` (templates for packs and plugins). |
-| `python/`   | Python packages. `taskwright-plugin` is the standard-library helper for writing plugins in Python.                                                                                                                      |
-| `examples/` | Example packs and plugins, generated from the templates and tested in CI.                                                                                                                                               |
-| `docs/`     | The documentation portal: vision, architecture, ADRs, roadmap and the testing rules.                                                                                                                                    |
-| `scripts/`  | Repository checks (docs, packages, templates) and the roadmap generator.                                                                                                                                                |
-| `spikes/`   | Time-boxed experiments behind the gate decisions. Each is removed when production code replaces it.                                                                                                                     |
+| Folder      | What it holds                                                                                                                                                                                                                                                                    |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/` | TypeScript packages, in one workspace: `protocol` (the public contracts), `core` (the kernel), `sdk-ts` (`@taskwright/sdk`, the API for writing flows), `journal` (durable steps), `locators`, `mcp`, `provider-tck`, and `create-taskwright` (templates for packs and plugins). |
+| `python/`   | Python packages. `taskwright-plugin` is the standard-library helper for writing plugins in Python.                                                                                                                                                                               |
+| `examples/` | Example packs and plugins, generated from the templates and tested in CI.                                                                                                                                                                                                        |
+| `docs/`     | The documentation portal: vision, architecture, ADRs, roadmap and the testing rules.                                                                                                                                                                                             |
+| `scripts/`  | Repository checks (docs, packages, templates) and the roadmap generator.                                                                                                                                                                                                         |
+| `spikes/`   | Time-boxed experiments behind the gate decisions. Each is removed when production code replaces it.                                                                                                                                                                              |
 
 ## Develop
 
