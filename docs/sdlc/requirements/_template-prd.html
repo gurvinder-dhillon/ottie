@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PRD Template — Taskwright Docs</title>
+  <link rel="stylesheet" href="../../assets/styles.css" />
+</head>
+<body data-root="../.." data-page="sdlc/requirements/_template-prd.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="id-tag">PRD-XXX</span>
+      <span class="badge badge-amber">Status: Draft | Review | Approved | Implemented</span>
+      <span class="badge">Tier 3 · Requirement Template</span>
+    </div>
+
+    <h1>PRD-XXX: [Feature / Initiative Title]</h1>
+    <p class="lead">
+      Clone this file to <code>docs/sdlc/requirements/PRD-001-&lt;slug&gt;.html</code> for larger roadmap tasks that need agreed requirements before work is split into GitHub issues. Small tasks go straight to an issue.
+    </p>
+
+    <h2>1. Traceability Header</h2>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          <tr><td><strong>PRD ID</strong></td><td><code>PRD-XXX</code></td></tr>
+          <tr><td><strong>Linked Capabilities</strong></td><td><code>CAP-XX</code> (from <a href="../../product/features-and-capabilities.html">Features &amp; Capabilities</a>)</td></tr>
+          <tr><td><strong>Linked Roadmap Tasks</strong></td><td><code>PHX-TXX</code> (from <a href="../roadmap.html">Phased Roadmap</a>)</td></tr>
+          <tr><td><strong>Linked ADRs / Architecture</strong></td><td><code>ADR-00X</code></td></tr>
+          <tr><td><strong>Target Personas</strong></td><td>[e.g., RPA Developers, QA Engineers, AI Coding Agents, Enterprise Architects]</td></tr>
+          <tr><td><strong>GitHub Issues</strong></td><td>Epic issue and the task issues it is split into</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>2. Problem Statement &amp; Goal</h2>
+    <p>Briefly describe the exact user/system problem being solved and what success looks like once shipped.</p>
+
+    <h2>3. Functional Requirements (FR)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Requirement</th><th>Priority</th><th>Verification Method</th></tr>
+        </thead>
+        <tbody>
+          <tr id="FR-01">
+            <td><span class="id-tag">FR-01</span></td>
+            <td>The system MUST [concrete, testable behavior].</td>
+            <td><span class="badge badge-red">Must</span></td>
+            <td>Unit / TCK / E2E Test</td>
+          </tr>
+          <tr id="FR-02">
+            <td><span class="id-tag">FR-02</span></td>
+            <td>The system SHOULD [secondary behavior].</td>
+            <td><span class="badge badge-blue">Should</span></td>
+            <td>Integration Test</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>4. Non-Functional Requirements (NFR)</h2>
+    <ul>
+      <li><strong><code>NFR-01</code> (Performance):</strong> [e.g., Locator match completes within X ms on a 2,000-node snapshot.]</li>
+      <li><strong><code>NFR-02</code> (Security / Privacy):</strong> [e.g., Secrets never logged; PII masked before external calls.]</li>
+      <li><strong><code>NFR-03</code> (Cross-OS Compatibility):</strong> [e.g., Verified on macOS, Windows, and Linux Xvfb.]</li>
+      <li><strong><code>NFR-04</code> (Lifecycle &amp; Cleanup):</strong> [e.g., All OS handles and subprocesses released via the run's disposal stack (ADR-003), verified by the disposal test.]</li>
+    </ul>
+
+    <h2>5. Public API / Schema / Protocol Contract</h2>
+<pre><code>// Define exact TypeScript / Python / JSON-RPC interfaces required by this PRD
+export interface ExampleContract {
+  // ...
+}</code></pre>
+
+    <h2>6. Edge Cases &amp; Failure Modes</h2>
+    <ul>
+      <li><strong>Failure Mode 1:</strong> [e.g., Provider returns <code>STALE_REF</code> mid-action] → <em>Expected behavior:</em> [re-snapshot and retry within timeout].</li>
+      <li><strong>Failure Mode 2:</strong> [e.g., Target process hangs] → <em>Expected behavior:</em> [hard timeout + clean disposal + structured error].</li>
+    </ul>
+
+    <h2>7. Proof Plan</h2>
+    <p>How completion will be proven (see <a href="../testing-and-proof.html">Testing &amp; Proof</a>): the named test suites, the fixture apps used, the CI jobs and OSes, and the artifacts that will be linked in the closing issue (CI run, trace, recording, benchmark).</p>
+
+    <h2>8. Explicit Out of Scope</h2>
+    <ul>
+      <li>List capabilities deliberately deferred to a future PRD to keep scope tight.</li>
+    </ul>
+
+    <footer class="doc-footer">
+      <a href="../roadmap.html">← Phased Roadmap</a>
+      <a href="../../index.html">Back to Documentation Hub →</a>
+    </footer>
+  </main>
+  <script src="../../assets/app.js"></script>
+</body>
+</html>

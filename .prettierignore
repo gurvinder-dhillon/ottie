@@ -1,0 +1,5 @@
+# The HTML docs are hand-formatted; the archived research page is third-party output.
+docs/
+# Lockfiles and recorded evidence are generated.
+**/package-lock.json
+**/results/

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Architecture — Taskwright Docs</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-root=".." data-page="architecture/system-architecture.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="badge badge-blue">Tier 2 · Living Architecture</span>
+      <span class="badge">Audience: Architects, Core Engineers, Security, Contributors</span>
+      <span class="badge">Linked: ADR-001, ADR-002, ADR-003, ADR-004, ADR-005</span>
+    </div>
+
+    <h1>System Architecture</h1>
+    <p class="lead">
+      Taskwright has two planes built on one small TypeScript kernel: a standalone <strong>Automation Kernel</strong> (data plane) that runs flows where the UIs live, and an optional <strong>Control Plane</strong> for queues, schedules, people in the loop and fleets. Everything that varies (drivers, executors, secret stores, hooks) is a plugin under one contract (ADR-003).
+    </p>
+
+    <h2>1. Two Planes, One Kernel</h2>
+    <ul>
+      <li><strong>Different failure domains and placement:</strong> workers must run where UIs live (Windows VDI, macOS VM, Docker browser sandbox, a developer laptop) and can crash or reboot. The control plane must stay up, hold approvals for days, manage queues and dispatch work to OS-tagged workers.</li>
+      <li><strong>One kernel, one plugin model:</strong> both planes use the same kernel, plugin host and disposal rules. In local development (<code>taskwright dev</code>) everything runs in one process with no external infrastructure.</li>
+      <li><strong>Standalone adoption:</strong> teams on Temporal, Airflow, Google ADK, Vitest or Pytest can embed only the Automation Kernel.</li>
+      <li><strong>Phasing:</strong> Phase 0 ships the kernel with a SQLite step journal. The control plane arrives in Phase 3 (see <a href="../sdlc/roadmap.html">Roadmap</a>).</li>
+    </ul>
+
+    <div class="diagram-box">
+      <div class="mermaid">
+flowchart TD
+    subgraph Surfaces["Consumer Surfaces"]
+      TS["TypeScript SDK"]
+      PY["Python SDK (generated client, kernel bundled)"]
+      MCP["Authoring MCP Server (Claude Code, Cursor, Codex, ADK)"]
+      UI["Trace Viewer, later Control Plane UI"]
+    end
+
+    subgraph ControlPlane["Control Plane (optional, Phase 3)"]
+      Q["Work Queues &amp; Triggers"]
+      HITL["Human Task Inbox &amp; Live Takeover"]
+      Vault["Session &amp; Identity Vault"]
+      Disp["Worker Dispatch &amp; Audit"]
+    end
+
+    subgraph Kernel["Automation Kernel (Phase 0+)"]
+      Host["Plugin Host (in-process + stdio)"]
+      Journal["Step Journal (SQLite → Postgres / Temporal)"]
+      Hooks["Hook Pipeline (guards, masking)"]
+      Router["Target Router (canHandle)"]
+      Loc["Locator Engine + Auto-Wait"]
+      Lock["Lockfile + Healing Ladder"]
+      Trace["Run Events &amp; Trace Bundle"]
+    end
+
+    subgraph Providers["Driver Plugins"]
+      PWeb["Playwright (Web / Electron)"]
+      PDesk["agent-desktop (macOS first, then Windows / Linux)"]
+      PShot["Screenshot / Vision"]
+      PJab["Java Access Bridge (Phase 2)"]
+      PBYO["Community &amp; private plugins (SAP GUI, mainframe, ERP)"]
+    end
+
+    Surfaces --> Kernel
+    Surfaces --> ControlPlane
+    ControlPlane <-->|"WebSocket / gRPC (in-process in dev)"| Kernel
+    Kernel --> Providers
+      </div>
+      <div class="diagram-caption">Colocated in one process for local development; split across a service and OS workers in production.</div>
+    </div>
+
+    <h2>2. Fixed Kernel Contracts</h2>
+    <p>Drivers, executors, secret stores and triggers are plugins. Four contracts stay fixed so plugins compose reliably:</p>
+    <ol>
+      <li><strong>Step execution (ADR-004):</strong> <code>ctx.step()</code> is journaled and at-least-once, with <code>check</code> probes, idempotency keys and post-conditions. <code>sleep</code>, <code>waitForSignal</code> and <code>callFlow</code> join later behind the same contract, so flows behave the same on the built-in journal and on Temporal.</li>
+      <li><strong>UI node model and locators:</strong> every driver maps native elements into one <code>UiNode</code> tree, queried by Playwright-style chained locators (and XPath from Phase 2).</li>
+      <li><strong>Standard artifacts:</strong> per-flow lockfiles (ADR-005) and trace bundles are uniform across drivers.</li>
+      <li><strong>Plugin contract and lifecycle (ADR-003):</strong> one <code>definePlugin</code> contract; resources registered on disposal stacks and released last-in-first-out; every UI action passes through the hook pipeline (masking, guards) before reaching a driver.</li>
+    </ol>
+
+    <h2>3. Author → Run → Heal</h2>
+    <div class="diagram-box">
+      <div class="mermaid">
+sequenceDiagram
+    participant Dev as Coding Agent / Dev
+    participant Kernel as Taskwright Kernel
+    participant Prov as Driver Plugin
+    participant Heal as Healer (read-only)
+    participant Git as Git: flow + lockfile
+
+    Note over Dev,Prov: 1. Authoring through MCP
+    Dev->>Kernel: snapshot / try_step
+    Kernel->>Prov: skeleton + drill accessibility tree
+    Prov-->>Dev: compact refs (+ optional screenshot)
+    Dev->>Git: commit flow code + lockfile
+
+    Note over Kernel,Prov: 2. Production run (no model calls)
+    Kernel->>Prov: resolve locator from lockfile + auto-wait
+    Prov-->>Kernel: action done, step journaled
+
+    Note over Kernel,Git: 3. UI changed
+    Kernel->>Kernel: rungs 1–2: alternate fingerprints, structural diff
+    Kernel->>Heal: rungs 3–5: models on redacted input, budgeted
+    Heal-->>Kernel: proposed locator
+    Kernel->>Kernel: accept only if post-condition passes
+    Kernel->>Git: record heal in trace; open pull request (Phase 2)
+      </div>
+      <div class="diagram-caption">Model reasoning is paid at most once per UI change, never per routine run. Production never rewrites a committed lockfile.</div>
+    </div>
+
+    <h2>4. Key Mechanisms</h2>
+    <ul>
+      <li><strong>Selector lockfile:</strong> code keeps a readable locator; the lockfile stores a fingerprint per target (role, name, label, automation id, anchors, structural path, attributes, optional masked visual crop). See ADR-005.</li>
+      <li><strong>Post-conditions:</strong> a state-changing step declares its expected outcome. A healed step only counts as healed when its post-condition passes.</li>
+      <li><strong>Healing ladder</strong>, cheapest first: alternate fingerprints, structural diff, small-model match, self-hosted vision grounding, budgeted frontier model on a redacted screenshot, then a person.</li>
+      <li><strong><code>taskwright fix &lt;run-id&gt;</code>:</strong> pulls a failed run's trace, rebuilds the failing screen from its snapshot, lets the coding agent patch code or lockfile, re-runs the step and opens a pull request.</li>
+      <li><strong>APIs before UIs:</strong> API steps (from OpenAPI) and network-to-API promotion turn UI clicks into direct calls whenever a stable API exists. UI automation is the fallback, not the identity.</li>
+    </ul>
+
+    <h2>5. Composing Code Steps and AI Steps</h2>
+    <p>
+      Every execution unit (a deterministic step, a reusable sub-flow, or an AI step such as <code>ai.extract</code>) writes to the same run event log. Because deterministic steps and AI turns share one journal, crash recovery, trace replay and live viewing work the same for both. AI steps are explicit in code and counted in the run's model-call metric.
+    </p>
+
+    <h2>6. Security by Architecture</h2>
+    <p>Full detail in the <a href="threat-model.html">Threat Model</a>.</p>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Read-only healer</h3>
+        <p>The healer and any untrusted helper receive only observation capabilities (snapshot, screenshot). Secret stores and write actions are not passed in, so they cannot be reached (ADR-003).</p>
+      </div>
+      <div class="card">
+        <h3>Secrets below the model</h3>
+        <p>Flows hold secret references. The driver resolves the value at the moment of typing; values are masked in logs, traces, snapshots and lockfiles.</p>
+      </div>
+      <div class="card">
+        <h3>Redaction before any model call</h3>
+        <p>When a model is used, sensitive fields, patterns and policy-tagged regions are masked first; per-flow policy can forbid external models.</p>
+      </div>
+      <div class="card">
+        <h3>Leak-free disposal</h3>
+        <p>Browser contexts, desktop handles, sidecars and streams register on disposal stacks; out-of-process plugins are cleaned up by terminating their process tree. Verified by chaos tests.</p>
+      </div>
+    </div>
+
+    <h2>7. Package Boundaries</h2>
+    <p>See <a href="adr/ADR-002-initial-repo-structure.html">ADR-002</a> for the proposed monorepo layout.</p>
+    <div class="diagram-box">
+      <div class="mermaid">
+flowchart LR
+    SDK["SDKs &amp; CLI\n(sdk-ts, sdk-python, cli, mcp)"] --> Core["Kernel\n(core, journal, locators, lockfile)"]
+    CP["Control Plane\n(Phase 3)"] --> Core
+    Core --> Proto["Protocol\n(schemas, plugin contract, TCK)"]
+    Proto --> FirstParty["First-party plugins\n(playwright, agent-desktop, screenshot)"]
+    Proto --> Community["Community / private plugins\n(sap-gui, mainframe, vaults)"]
+      </div>
+      <div class="diagram-caption">One-way dependencies: plugins depend only on the protocol package, never on kernel internals.</div>
+    </div>
+
+    <footer class="doc-footer">
+      <a href="../product/features-and-capabilities.html">← Features &amp; Capabilities</a>
+      <a href="plugin-and-sdk-design.html">Next: Plugin &amp; SDK Design →</a>
+    </footer>
+  </main>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

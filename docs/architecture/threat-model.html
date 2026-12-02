@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Threat Model — Taskwright Docs</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-root=".." data-page="architecture/threat-model.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="badge badge-blue">Tier 2 · Living Architecture</span>
+      <span class="badge badge-amber">Version 0 · Phase 0 scope</span>
+      <span class="badge">Audience: Security, Architects, Core Engineers</span>
+    </div>
+
+    <h1>Threat Model (v0)</h1>
+    <p class="lead">
+      What Taskwright must protect, from whom, and how. Version 0 covers what Phase 0 ships: an MCP server that can control a live browser and desktop, third-party plugin processes, and secrets used during runs. It is extended before healing (Phase 2) and the control plane (Phase 3) ship.
+    </p>
+
+    <h2>1. Assets</h2>
+    <ul>
+      <li><strong>Secrets</strong>: passwords, PINs, tokens and session cookies used by flows.</li>
+      <li><strong>Business data on screen</strong>: personal data, financial records, anything visible in snapshots, screenshots and traces.</li>
+      <li><strong>The machine the worker runs on</strong>: its desktop session, files and network access.</li>
+      <li><strong>The repository</strong>: flows and lockfiles that run unattended in production.</li>
+    </ul>
+
+    <h2>2. Threats and Controls</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Threat</th><th>Control</th><th>Phase</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><span class="id-tag">T1</span></td>
+            <td><strong>Secrets reach a model, log, trace or lockfile.</strong></td>
+            <td>Flows hold secret <em>references</em> only. The driver resolves the value at the moment of typing. Values are masked in logs, traces, snapshots and screenshots; fields typed with a secret are marked sensitive and never cropped into lockfiles. A test scans all artifacts for injected secret values.</td>
+            <td>PH0 (refs + masking), PH1 (vault)</td>
+          </tr>
+          <tr>
+            <td><span class="id-tag">T2</span></td>
+            <td><strong>The authoring MCP server is driven by someone or something other than the developer</strong> (another local process, a malicious web page, a prompt-injected agent).</td>
+            <td>stdio transport only by default (no listening port). Optional HTTP transport binds to localhost with a per-session token. MCP tools act only on targets the developer allow-lists for the session; state-changing actions outside <code>try_step</code> need confirmation.</td>
+            <td>PH0</td>
+          </tr>
+          <tr>
+            <td><span class="id-tag">T3</span></td>
+            <td><strong>Prompt injection from screen content</strong>: text on a page tells the agent or healer to do something else.</td>
+            <td>Snapshots sent to models label page text as untrusted data. The healer runs with read-only capabilities (ADR-003) and may only propose a locator, which must pass the step's post-condition (ADR-005). Heals never run new actions.</td>
+            <td>PH0 (labelling), PH2 (healer)</td>
+          </tr>
+          <tr>
+            <td><span class="id-tag">T4</span></td>
+            <td><strong>A malicious or compromised plugin.</strong> stdio plugins run arbitrary code with the worker's permissions.</td>
+            <td>Plugins are explicit entries in config, pinned by version and checksum. No auto-install from flows. Documentation states plainly that plugins are trusted code. Registry badges (PH4) show provenance, not safety.</td>
+            <td>PH0 (pinning), PH4 (registry)</td>
+          </tr>
+          <tr>
+            <td><span class="id-tag">T5</span></td>
+            <td><strong>Personal data leaves the machine</strong> in screenshots or trees sent to external models.</td>
+            <td>No model calls on the happy path. When a model is used, redaction runs first (sensitive fields, patterns, policy-tagged regions), per-flow policy can forbid external models, and local models are supported. Regex redaction alone is not treated as sufficient.</td>
+            <td>PH1 (policy), PH2 (redaction)</td>
+          </tr>
+          <tr>
+            <td><span class="id-tag">T6</span></td>
+            <td><strong>An automated heal changes production behaviour</strong> without review.</td>
+            <td>Production never rewrites committed lockfiles; heals become pull requests from a bot with write access limited to branches, never to the default branch.</td>
+            <td>PH2</td>
+          </tr>
+          <tr>
+            <td><span class="id-tag">T7</span></td>
+            <td><strong>Duplicate side effects after a crash</strong> (double payment, duplicate record).</td>
+            <td>Step execution contract (ADR-004): journaled results, <code>check</code> probes, idempotency keys, and pause-for-a-person by default for state-changing UI steps.</td>
+            <td>PH0</td>
+          </tr>
+          <tr>
+            <td><span class="id-tag">T8</span></td>
+            <td><strong>Unattended worker sessions are exposed</strong> (unlocked desktop, stored auto-logon credentials).</td>
+            <td>Documented hardening for unattended workers; credentials for auto-logon held in the OS credential store or vault plugin; live takeover requires authenticated operators with audit.</td>
+            <td>PH3</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>3. Out of Scope for v0</h2>
+    <ul>
+      <li>Multi-tenant isolation in the control plane (Phase 3).</li>
+      <li>Hardware-backed key storage and external vault adapters (Phase 3–4).</li>
+      <li>Bypassing CAPTCHAs or bot detection: Taskwright will not build this; such screens go to a person.</li>
+    </ul>
+
+    <h2>4. Proof</h2>
+    <p>Each control above maps to at least one automated test listed in <a href="../sdlc/testing-and-proof.html">Testing &amp; Proof</a>. A control without a test is treated as not implemented.</p>
+
+    <footer class="doc-footer">
+      <a href="adr/ADR-005-lockfile-format.html">← ADR-005 Lockfile</a>
+      <a href="../sdlc/index.html">Next: SDLC Hub →</a>
+    </footer>
+  </main>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

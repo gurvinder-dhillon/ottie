@@ -1,0 +1,255 @@
+{
+  "project": "Taskwright",
+  "version": "0.1.0",
+  "description": "Machine-readable traceability index linking Strategy, Capabilities (CAP), Architecture Decisions (ADR), Roadmap Tasks (PH) and PRDs. Tasks and stories are GitHub issues.",
+  "workTracking": {
+    "system": "GitHub Issues",
+    "repository": "gurvinder-dhillon/taskwright",
+    "milestones": [
+      "Gate: Spikes & Decisions",
+      "Phase 0",
+      "Phase 1",
+      "Phase 2",
+      "Phase 3",
+      "Phase 4"
+    ],
+    "titleConvention": "<roadmap id>: <title>, e.g. PH0-T05: Step journal (SQLite)"
+  },
+  "tiers": {
+    "hub": [
+      "index.html"
+    ],
+    "strategy": [
+      "strategy/product-vision.html",
+      "strategy/moat-and-positioning.html",
+      "strategy/usage-and-extensibility.html",
+      "strategy/gtm-and-community.html"
+    ],
+    "product": [
+      "product/features-and-capabilities.html"
+    ],
+    "architecture": [
+      "architecture/system-architecture.html",
+      "architecture/plugin-and-sdk-design.html",
+      "architecture/reference-libraries.html",
+      "architecture/threat-model.html",
+      "architecture/adr/ADR-001-core-runtime-and-plugins.html",
+      "architecture/adr/ADR-002-initial-repo-structure.html",
+      "architecture/adr/ADR-003-single-plugin-model.html",
+      "architecture/adr/ADR-004-step-execution-contract.html",
+      "architecture/adr/ADR-005-lockfile-format.html"
+    ],
+    "sdlc": [
+      "sdlc/index.html",
+      "sdlc/testing-and-proof.html",
+      "sdlc/roadmap.html",
+      "sdlc/requirements/_template-prd.html"
+    ],
+    "research": [
+      "research/code-first-rpa-blueprint.html"
+    ]
+  },
+  "capabilities": [
+    {
+      "id": "CAP-01",
+      "name": "Unified TypeScript & Python SDK",
+      "pillar": "Authoring",
+      "phase": "PH0-PH1"
+    },
+    {
+      "id": "CAP-02",
+      "name": "Hybrid Multi-Surface Workflows",
+      "pillar": "Execution",
+      "phase": "PH0-PH2"
+    },
+    {
+      "id": "CAP-03",
+      "name": "Playwright-Style Chained Locators & Auto-Wait",
+      "pillar": "Execution",
+      "phase": "PH0"
+    },
+    {
+      "id": "CAP-04",
+      "name": "XPath Structural Queries",
+      "pillar": "Execution",
+      "phase": "PH2"
+    },
+    {
+      "id": "CAP-05",
+      "name": "Authoring MCP Server (Snapshot / Try Step / Run)",
+      "pillar": "AI & Agents",
+      "phase": "PH0-PH3"
+    },
+    {
+      "id": "CAP-06",
+      "name": "Web & Electron Provider (Playwright / CDP)",
+      "pillar": "Providers",
+      "phase": "PH0"
+    },
+    {
+      "id": "CAP-07",
+      "name": "Cross-Platform Desktop Provider (agent-desktop)",
+      "pillar": "Providers",
+      "phase": "PH0-PH3"
+    },
+    {
+      "id": "CAP-08",
+      "name": "Screenshot & Vision Grounding Provider",
+      "pillar": "Providers",
+      "phase": "PH1-PH2"
+    },
+    {
+      "id": "CAP-09",
+      "name": "One Plugin Contract (In-Process + stdio)",
+      "pillar": "Extensibility",
+      "phase": "PH0"
+    },
+    {
+      "id": "CAP-10",
+      "name": "Plugin Hooks & Single-File Plugins",
+      "pillar": "Extensibility",
+      "phase": "PH1"
+    },
+    {
+      "id": "CAP-11",
+      "name": "Selector Lockfile (per flow)",
+      "pillar": "AI & Agents",
+      "phase": "PH0"
+    },
+    {
+      "id": "CAP-12",
+      "name": "Tiered Self-Healing & Automated Git PR Loop",
+      "pillar": "AI & Agents",
+      "phase": "PH1-PH2"
+    },
+    {
+      "id": "CAP-13",
+      "name": "Demonstrate-to-Code Workflow Recorder",
+      "pillar": "Authoring",
+      "phase": "PH2"
+    },
+    {
+      "id": "CAP-14",
+      "name": "Legacy Java Swing/AWT Provider (32/64-bit JAB)",
+      "pillar": "Providers",
+      "phase": "PH2"
+    },
+    {
+      "id": "CAP-15",
+      "name": "Network-to-API Promoter",
+      "pillar": "Execution",
+      "phase": "PH2"
+    },
+    {
+      "id": "CAP-16",
+      "name": "Durable Step Journal",
+      "pillar": "Orchestration",
+      "phase": "PH0-PH3"
+    },
+    {
+      "id": "CAP-17",
+      "name": "Work Queues, Idempotency, SLAs & Dead-Letter Replay",
+      "pillar": "Orchestration",
+      "phase": "PH3"
+    },
+    {
+      "id": "CAP-18",
+      "name": "Schedules, Webhooks & Pluggable Triggers",
+      "pillar": "Orchestration",
+      "phase": "PH3"
+    },
+    {
+      "id": "CAP-19",
+      "name": "HITL Action Center & Live WebRTC/noVNC Takeover",
+      "pillar": "Orchestration",
+      "phase": "PH3"
+    },
+    {
+      "id": "CAP-20",
+      "name": "Secrets & Authenticated Session Vault (Blind Injection)",
+      "pillar": "Security",
+      "phase": "PH0-PH3"
+    },
+    {
+      "id": "CAP-21",
+      "name": "Time-Travel Trace Viewer & taskwright fix",
+      "pillar": "Observability",
+      "phase": "PH0-PH1"
+    },
+    {
+      "id": "CAP-22",
+      "name": "Swappable Orchestrators (Temporal, Airflow, ADK)",
+      "pillar": "Ecosystem",
+      "phase": "PH4"
+    },
+    {
+      "id": "CAP-23",
+      "name": "Typed Document AI & Uniform Agent/Flow Composition",
+      "pillar": "AI & Agents",
+      "phase": "PH4"
+    },
+    {
+      "id": "CAP-24",
+      "name": "Enterprise Governance, Sandboxes & Domain Packs",
+      "pillar": "Security",
+      "phase": "PH2-PH4"
+    },
+    {
+      "id": "CAP-25",
+      "name": "API & HTTP Steps (OpenAPI)",
+      "pillar": "Authoring",
+      "phase": "PH1"
+    },
+    {
+      "id": "CAP-26",
+      "name": "Office & Document Helpers",
+      "pillar": "Execution",
+      "phase": "PH1"
+    },
+    {
+      "id": "CAP-27",
+      "name": "Flow Testing (taskwright test)",
+      "pillar": "Quality",
+      "phase": "PH1"
+    },
+    {
+      "id": "CAP-28",
+      "name": "AI Step Primitives",
+      "pillar": "AI &amp; Agents",
+      "phase": "PH1"
+    }
+  ],
+  "adrs": [
+    {
+      "id": "ADR-001",
+      "title": "TypeScript Core, Playwright Model & Driver Boundary",
+      "status": "Accepted (amended by ADR-003)",
+      "path": "architecture/adr/ADR-001-core-runtime-and-plugins.html"
+    },
+    {
+      "id": "ADR-002",
+      "title": "Initial Proposed Monorepo & Package Boundaries",
+      "status": "Proposed",
+      "path": "architecture/adr/ADR-002-initial-repo-structure.html"
+    },
+    {
+      "id": "ADR-003",
+      "title": "One Plugin Model, Two Hosts (In-Process and stdio)",
+      "status": "Proposed",
+      "path": "architecture/adr/ADR-003-single-plugin-model.html"
+    },
+    {
+      "id": "ADR-004",
+      "title": "Step Execution Contract",
+      "status": "Proposed",
+      "path": "architecture/adr/ADR-004-step-execution-contract.html"
+    },
+    {
+      "id": "ADR-005",
+      "title": "Selector Lockfile Format, Keys and Healing Rules",
+      "status": "Proposed",
+      "path": "architecture/adr/ADR-005-lockfile-format.html"
+    }
+  ],
+  "requirements": []
+}

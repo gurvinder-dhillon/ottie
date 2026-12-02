@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reference Libraries &amp; Ecosystem — Taskwright Docs</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-root=".." data-page="architecture/reference-libraries.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="badge badge-blue">Tier 2 · Living Architecture</span>
+      <span class="badge">Audience: Architects, Legal/Security, Contributors</span>
+      <span class="badge badge-green">Core License Target: Apache 2.0</span>
+    </div>
+
+    <h1>Reference Libraries &amp; Ecosystem Strategy</h1>
+    <p class="lead">
+      Taskwright stands on the shoulders of the strongest modern open-source projects. This matrix documents exactly what we <strong>depend on directly</strong>, what we <strong>cherry-pick into first-party modules</strong>, what we <strong>take architectural inspiration from</strong>, and how we maintain strict license hygiene.
+    </p>
+
+    <h2>1. Direct Runtime Dependencies (Ride Actively Maintained Giants)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Project</th><th>License</th><th>Role in Taskwright</th><th>Why Depend (Not Fork)</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Playwright</strong><br /><small><code>microsoft/playwright</code></small></td>
+            <td><span class="badge badge-green">Apache 2.0</span></td>
+            <td>Default Web &amp; Electron <code>DriverProvider</code></td>
+            <td>Industry standard maintained by Microsoft; unmatched CDP, Shadow DOM, auto-wait, and network capture.</td>
+          </tr>
+          <tr>
+            <td><strong>Agent Desktop</strong><br /><small><code>vercel-labs/agent-desktop</code></small></td>
+            <td><span class="badge badge-green">Apache 2.0</span></td>
+            <td>Default Cross-OS Desktop <code>DriverProvider</code> (via <code>agent-desktop-ffi</code>)</td>
+            <td>Rust core across macOS AX, Windows UIA, Linux AT-SPI; skeleton &amp; drill traversal; background-first; isolated behind our <code>DriverProvider</code> contract so it remains swappable. <span class="badge badge-amber">Pending spike G-S01</span> before it is relied on; fallbacks are <code>cua-driver</code> and Terminator.</td>
+          </tr>
+          <tr>
+            <td><strong>Steel Browser</strong> <em>(Optional Sandbox)</em><br /><small><code>steel-dev/steel-browser</code></small></td>
+            <td><span class="badge badge-green">Apache 2.0</span></td>
+            <td>Optional managed browser pool / stealth &amp; persistent sessions</td>
+            <td>Batteries-included CDP browser sandbox for cloud/Docker fleets without reinventing session persistence.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>2. Selective Cherry-Pick &amp; First-Party Adaptation</h2>
+    <p>Where existing projects are narrow, under-maintained, or tied to legacy wrappers, we adapt their best MIT / Apache-2.0 mechanics into clean first-party Taskwright packages (preserving full copyright &amp; license attribution):</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Project</th><th>License</th><th>What We Borrow / Adapt</th><th>Why Not Depend Directly</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>PyJAB</strong><br /><small><code>gaozhao1989/pyjab</code></small></td>
+            <td><span class="badge badge-green">MIT</span> <small>(v1.6.0+)</small></td>
+            <td><code>WindowsAccessBridge-*.dll</code> struct definitions &amp; traversal logic for our first-party <code>provider-java-jab</code> sidecar.</td>
+            <td>Windows-only, bitness-coupled, narrow maintenance; wrapping in our own 32/64-bit auto-matched JSON-RPC sidecar eliminates bitness failures. <strong>Adapt only from v1.6.0 or later</strong> (earlier versions are GPLv2).</td>
+          </tr>
+          <tr>
+            <td><strong>PlatynUI</strong><br /><small><code>imbus/robotframework-PlatynUI</code></small></td>
+            <td><span class="badge badge-green">Apache 2.0</span></td>
+            <td>XPath 2.0 desktop query semantics &amp; normalized UI namespace design (<code>control</code>, <code>item</code>, <code>app</code>, <code>native</code>).</td>
+            <td>Small community, Robot-Framework-centric API surface, mid-migration from .NET to Rust.</td>
+          </tr>
+          <tr>
+            <td><strong>Terminator</strong><br /><small><code>mediar-ai/terminator</code></small></td>
+            <td><span class="badge badge-green">MIT</span></td>
+            <td>Playwright-style chained desktop selector DSL, Windows UIA edge-case lessons, and workflow-recorder event capture patterns.</td>
+            <td>Windows-heavy today (Linux/macOS less mature); we want cross-OS parity behind one provider boundary.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>3. Architectural Inspirations &amp; Ecosystem Integrations</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Project</th><th>License</th><th>Architectural Pattern Adopted / Integration</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>DeepSeek Harness</strong><br /><small><code>deepseek-ai/deepseek-harness</code></small></td>
+            <td><span class="badge badge-green">MIT</span></td>
+            <td>Cordis "everything is a service" spine, declarative plugin config, and capability-restricted context forks for safe AI execution. <em>Inspiration only:</em> Taskwright implements scoping and disposal with plain capability passing and <code>AsyncDisposableStack</code> instead of depending on Cordis (ADR-003).</td>
+          </tr>
+          <tr>
+            <td><strong>Pi &amp; Pi Durable</strong><br /><small><code>earendil-works/pi</code></small></td>
+            <td><span class="badge badge-green">MIT</span></td>
+            <td>1-file <code>.ts</code> extensions with live <code>/reload</code> &amp; interception guards (<code>permission-gate</code>) + append-only SQLite/Postgres event log (<code>commit_seq</code>), alarms, and multiplayer WebSocket session streaming. Pi Durable is a <em>candidate</em> for the step journal, evaluated against an in-house SQLite journal in spike G-S02.</td>
+          </tr>
+          <tr>
+            <td><strong>Google ADK</strong><br /><small><code>google/adk-python</code></small></td>
+            <td><span class="badge badge-green">Apache 2.0</span></td>
+            <td>Uniform <code>BaseAgent</code> / workflow composition (mixing deterministic pipelines &amp; LLM agents), global <code>BasePlugin</code> guardrails, and native <code>McpToolset</code> interoperability.</td>
+          </tr>
+          <tr>
+            <td><strong>Cua Driver &amp; Sandboxes</strong><br /><small><code>trycua/cua</code></small></td>
+            <td><span class="badge badge-green">MIT</span></td>
+            <td>Backup/alternative drop-in <code>DriverProvider</code> for cross-OS desktop control + reference for macOS Apple Silicon (Lume) &amp; Docker/QEMU sandboxes.</td>
+          </tr>
+          <tr>
+            <td><strong>Stagehand &amp; Midscene.js</strong><br /><small><code>browserbase/stagehand</code>, <code>web-infra-dev/midscene</code></small></td>
+            <td><span class="badge badge-green">MIT</span></td>
+            <td>Clean hybrid AI primitives (<code>act</code>, <code>extract</code>, <code>observe</code>, <code>assertAfter</code>) paired with deterministic action caching.</td>
+          </tr>
+          <tr>
+            <td><strong>Browser-Use</strong><br /><small><code>browser-use/browser-use</code></small></td>
+            <td><span class="badge badge-green">MIT</span></td>
+            <td>Agent-driven browser exploration and its DOM-to-model serialisation. <em>Adapt</em> allowed with attribution.</td>
+          </tr>
+          <tr>
+            <td><strong><code>workflow-use</code></strong><br /><small><code>browser-use/workflow-use</code></small></td>
+            <td><span class="badge badge-red">AGPL-3.0</span></td>
+            <td>"Explore with an agent once → compile into a deterministic, repeatable workflow" loop. <strong>Study only:</strong> no code may be copied or adapted (AGPL).</td>
+          </tr>
+          <tr>
+            <td><strong>Notte</strong><br /><small><code>nottelabs/notte</code></small></td>
+            <td><span class="badge badge-red">SSPL-1.0</span></td>
+            <td>Compact, agent-friendly page perception for web agents. <strong>Study only:</strong> source-available, not open source; no code may be copied or adapted.</td>
+          </tr>
+          <tr>
+            <td><strong>Playwright MCP</strong><br /><small><code>microsoft/playwright-mcp</code></small></td>
+            <td><span class="badge badge-green">Apache 2.0</span></td>
+            <td>Accessibility-snapshot tools with short element refs for agents: the closest prior art for our compact snapshot format and authoring MCP server.</td>
+          </tr>
+          <tr>
+            <td><strong>Temporal / Hatchet / Airflow</strong></td>
+            <td><span class="badge badge-green">MIT / Apache 2.0</span></td>
+            <td>Swappable <code>ExecutorPlugin</code> (Temporal/Hatchet) and external DAG Operator / CLI integration (Airflow, Dagster, Kestra).</td>
+          </tr>
+          <tr>
+            <td><strong>OmniParser V2 &amp; UI-TARS</strong></td>
+            <td><span class="badge badge-amber">Mixed / AGPL*</span></td>
+            <td>Optional local/private visual grounding backends invoked strictly as <strong>external/out-of-process Vision plugins</strong>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>4. Reuse Levels (check before building)</h2>
+    <p>Every GitHub task issue has a <strong>Reference / reuse</strong> section pointing to the projects above that are worth inspecting first. Each pointer carries one of three levels:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Level</th><th>Allowed licences</th><th>What you may do</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Depend</strong></td><td>Apache-2.0, MIT, BSD, ISC</td><td>Use as a pinned dependency behind our own contract (for example Playwright, agent-desktop).</td></tr>
+          <tr><td><strong>Adapt</strong></td><td>Apache-2.0, MIT, BSD, ISC, verified at the exact version or commit you copy from</td><td>Copy or port code into a first-party package. Keep the original copyright, add an SPDX header naming the source and licence, and add a <code>THIRD_PARTY_NOTICES</code> entry. Record the source version or commit in the PR.</td></tr>
+          <tr><td><strong>Study</strong></td><td>anything, including copyleft and source-available (AGPL, GPL, SSPL)</td><td>Read for ideas and behaviour only. No code, tests or data may be copied; write our own implementation from the idea.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <div class="callout-title">Licences change: verify at the version you use</div>
+      Licences above were verified against GitHub on 2026-12-01. They can change between versions: <code>pyjab</code> was GPLv2 until 1.6.0 (2026-10-08) and MIT from then on, so only 1.6.0 or later may be adapted. Re-check the licence of the exact version before adapting anything.
+    </div>
+
+    <h2>5. License Hygiene Policy</h2>
+    <div class="callout callout-warn">
+      <div class="callout-title">Strict Permissive Core Boundary</div>
+      <ul>
+        <li><strong>Core Kernel, SDKs, CLI, and First-Party Providers:</strong> Strictly <strong>Apache 2.0</strong> (compatible with MIT and Apache 2.0 dependencies).</li>
+        <li><strong>AGPL / Copyleft / Source-Available Tools (e.g., OmniParser icon models, Windmill, Skyvern, <code>workflow-use</code>, Notte):</strong> NEVER statically linked or bundled into the Taskwright core. If used at all, they run exclusively as optional, user-installed, out-of-process HTTP/stdio plugins so enterprises face zero license contamination.</li>
+        <li><strong>Attribution:</strong> Any adapted MIT/Apache-2.0 snippets (e.g., JAB bindings inspired by <code>pyjab v1.6.0+</code>) carry explicit SPDX headers and <code>THIRD_PARTY_NOTICES</code> entries.</li>
+      </ul>
+    </div>
+
+    <footer class="doc-footer">
+      <a href="plugin-and-sdk-design.html">← Plugin &amp; SDK Design</a>
+      <a href="adr/ADR-001-core-runtime-and-plugins.html">Next: ADR-001 Core Runtime →</a>
+    </footer>
+  </main>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Build and tool output
+dist/
+build/
+out/
+coverage/
+.cache/
+.turbo/
+*.tsbuildinfo
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+playwright-report/
+test-results/
+
+# Runtime state that may contain secrets or private screen content
+*.log
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.agent-desktop/
+traces/
+
+# Local settings
+.claude/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# OS files
+.DS_Store
+Thumbs.db

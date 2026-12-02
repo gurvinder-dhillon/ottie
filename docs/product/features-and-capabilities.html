@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Features &amp; Capabilities — Taskwright Docs</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-root=".." data-page="product/features-and-capabilities.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="badge badge-blue">Tier 1 · Stable Product Catalog</span>
+      <span class="badge">Audience: Product, QA, RPA Devs, Engineers, Investors</span>
+      <span class="badge badge-green">Canonical IDs: CAP-01 .. CAP-28</span>
+    </div>
+
+    <h1>Features &amp; Capabilities Catalog</h1>
+    <p class="lead">
+      The master registry of every capability Taskwright will deliver. Every item carries a permanent <strong><code>CAP-xx</code></strong> identifier that links forward to the <a href="../sdlc/roadmap.html">Phased Roadmap</a>, PRDs and GitHub issues. A capability is only marked shipped when automated tests in CI cover it. Phases shown as <em>PH0 → PH2</em> arrive in slices.
+    </p>
+
+    <h2>1. Authoring &amp; Multi-Surface Execution</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Capability</th><th>Description</th><th>Phase</th></tr>
+        </thead>
+        <tbody>
+          <tr id="CAP-01">
+            <td><span class="id-tag">CAP-01</span></td>
+            <td><strong>Unified TypeScript &amp; Python SDK</strong></td>
+            <td>Strongly typed SDKs (Zod / Pydantic) with the same workflow, locator, step and secret primitives in both languages. TypeScript first in Phase 0; the Python SDK (generated client, kernel bundled in the wheel) ships in Phase 1.</td>
+            <td><span class="badge badge-green">PH0 → PH1</span></td>
+          </tr>
+          <tr id="CAP-02">
+            <td><span class="id-tag">CAP-02</span></td>
+            <td><strong>Hybrid Multi-Surface Workflows</strong></td>
+            <td>One workflow operates across browser, native desktop, legacy Java Swing, screenshots and HTTP APIs with shared state and one trace. Web + macOS desktop in Phase 0; more surfaces each phase.</td>
+            <td><span class="badge badge-green">PH0 → PH2</span></td>
+          </tr>
+          <tr id="CAP-03">
+            <td><span class="id-tag">CAP-03</span></td>
+            <td><strong>Playwright-Style Chained Locators &amp; Auto-Wait</strong></td>
+            <td>Persistent semantic selectors (<code>role=button[name='Save']</code>, chained containers) with built-in auto-waiting, visibility/enabled checks, and transparent <code>STALE_REF</code> recovery.</td>
+            <td><span class="badge badge-green">PH0</span></td>
+          </tr>
+          <tr id="CAP-04">
+            <td><span class="id-tag">CAP-04</span></td>
+            <td><strong>XPath Structural Queries</strong></td>
+            <td>Expressive ancestor/sibling/predicate queries (<code>//Table//Row[contains(.,'Total')]/Cell[3]</code>) evaluated against the canonical UI tree for complex enterprise grids.</td>
+            <td><span class="badge badge-purple">PH2</span></td>
+          </tr>
+          <tr id="CAP-13">
+            <td><span class="id-tag">CAP-13</span></td>
+            <td><strong>Demonstrate-to-Code Workflow Recorder</strong></td>
+            <td>Records human web + desktop interactions alongside accessibility trees and emits clean, idiomatic, reviewable TypeScript/Python code + lockfiles.</td>
+            <td><span class="badge badge-purple">PH2</span></td>
+          </tr>
+          <tr id="CAP-15">
+            <td><span class="id-tag">CAP-15</span></td>
+            <td><strong>Network-to-API Promoter</strong></td>
+            <td>Captures authenticated XHR/Fetch/GraphQL traffic during exploration and lets developers/agents promote stable UI clicks into direct typed HTTP calls reusing browser sessions.</td>
+            <td><span class="badge badge-purple">PH2</span></td>
+          </tr>
+          <tr id="CAP-25">
+            <td><span class="id-tag">CAP-25</span></td>
+            <td><strong>API &amp; HTTP Steps (OpenAPI)</strong></td>
+            <td>Typed API steps generated from OpenAPI specs, reusing the flow's secrets and sessions. APIs before UIs: use an API whenever a stable one exists.</td>
+            <td><span class="badge badge-blue">PH1</span></td>
+          </tr>
+          <tr id="CAP-26">
+            <td><span class="id-tag">CAP-26</span></td>
+            <td><strong>Office &amp; Document Helpers</strong></td>
+            <td>Excel, PDF and email (IMAP/SMTP, Microsoft Graph) helpers for the everyday back-office steps around UI automation.</td>
+            <td><span class="badge badge-blue">PH1</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>2. Pluggable Drivers &amp; Extensibility</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Capability</th><th>Description</th><th>Phase</th></tr>
+        </thead>
+        <tbody>
+          <tr id="CAP-06">
+            <td><span class="id-tag">CAP-06</span></td>
+            <td><strong>Web &amp; Electron Provider (Playwright / CDP)</strong></td>
+            <td>First-class browser automation, multi-tab handling, Shadow DOM, network interception, downloads, and persistent session profiles.</td>
+            <td><span class="badge badge-green">PH0</span></td>
+          </tr>
+          <tr id="CAP-07">
+            <td><span class="id-tag">CAP-07</span></td>
+            <td><strong>Cross-Platform Desktop Provider (<code>agent-desktop</code>)</strong></td>
+            <td>Native automation via <code>agent-desktop</code>: macOS AX in Phase 0, Windows UIA and Linux AT-SPI in Phase 1, unattended Windows workers in Phase 3. Pending spike G-S01.</td>
+            <td><span class="badge badge-green">PH0 → PH3</span></td>
+          </tr>
+          <tr id="CAP-08">
+            <td><span class="id-tag">CAP-08</span></td>
+            <td><strong>Screenshot &amp; Vision Grounding Provider</strong></td>
+            <td>Screen and window capture with coordinate fallback (Phase 1); pluggable visual grounding models for Citrix, RDP and canvas UIs (Phase 2).</td>
+            <td><span class="badge badge-blue">PH1 → PH2</span></td>
+          </tr>
+          <tr id="CAP-14">
+            <td><span class="id-tag">CAP-14</span></td>
+            <td><strong>Legacy Java Swing/AWT Provider (32/64-bit JAB)</strong></td>
+            <td>First-party Windows Java Access Bridge sidecar auto-routed for <code>SunAwtFrame</code>/<code>SunAwtDialog</code> windows with automatic 32-bit vs. 64-bit JVM bitness matching.</td>
+            <td><span class="badge badge-purple">PH2</span></td>
+          </tr>
+          <tr id="CAP-09">
+            <td><span class="id-tag">CAP-09</span></td>
+            <td><strong>One Plugin Contract (In-Process + stdio)</strong></td>
+            <td>One <code>definePlugin</code> contract for drivers, hooks, tools and secret stores; TypeScript plugins run in-process, Python or any language over JSON-RPC on stdio (ADR-003). Verified by the Provider TCK.</td>
+            <td><span class="badge badge-green">PH0</span></td>
+          </tr>
+          <tr id="CAP-10">
+            <td><span class="id-tag">CAP-10</span></td>
+            <td><strong>Plugin Hooks &amp; Single-File Plugins</strong></td>
+            <td><code>beforeAction</code>, <code>afterAction</code> and <code>onTargetNotFound</code> hooks, approval gates and custom MCP tools, written as one file in <code>.taskwright/plugins/</code>.</td>
+            <td><span class="badge badge-blue">PH1</span></td>
+          </tr>
+          <tr id="CAP-27">
+            <td><span class="id-tag">CAP-27</span></td>
+            <td><strong>Flow Testing (<code>taskwright test</code>)</strong></td>
+            <td>Run flows in CI against recorded snapshots and fixture apps, so automations are tested like any other code.</td>
+            <td><span class="badge badge-blue">PH1</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>3. AI-Agent Native Authoring &amp; Self-Healing</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Capability</th><th>Description</th><th>Phase</th></tr>
+        </thead>
+        <tbody>
+          <tr id="CAP-05">
+            <td><span class="id-tag">CAP-05</span></td>
+            <td><strong>Authoring MCP Server (Snapshot / Try Step / Run)</strong></td>
+            <td><code>snapshot</code>, <code>try_step</code> and <code>run</code> over MCP so Claude Code, Codex, Cursor and Google ADK can inspect live apps and author flows (Phase 0). A run-time MCP server exposing flows as tools follows in Phase 3.</td>
+            <td><span class="badge badge-green">PH0 → PH3</span></td>
+          </tr>
+          <tr id="CAP-11">
+            <td><span class="id-tag">CAP-11</span></td>
+            <td><strong>Selector Lockfile (per flow)</strong></td>
+            <td>Per-flow lockfiles with element fingerprints, stable keys and deterministic serialization (ADR-005), so production runs make no model calls. Recording and resolution in Phase 0.</td>
+            <td><span class="badge badge-green">PH0</span></td>
+          </tr>
+          <tr id="CAP-12">
+            <td><span class="id-tag">CAP-12</span></td>
+            <td><strong>Tiered Self-Healing &amp; Automated Git PR Loop</strong></td>
+            <td>Healing ladder: alternate fingerprints and structural diff (Phase 1), then small model, local vision, budgeted frontier model and a person (Phase 2). A heal counts only if the post-condition passes; production heals become reviewed pull requests.</td>
+            <td><span class="badge badge-blue">PH1 → PH2</span></td>
+          </tr>
+          <tr id="CAP-23">
+            <td><span class="id-tag">CAP-23</span></td>
+            <td><strong>Typed Document AI &amp; Uniform Agent/Flow Composition</strong></td>
+            <td>Schema-validated PDF/invoice extraction with confidence thresholds + ADK-style uniform composition mixing deterministic code steps, reusable flows, and autonomous LLM agent nodes.</td>
+            <td><span class="badge">PH4</span></td>
+          </tr>
+          <tr id="CAP-28">
+            <td><span class="id-tag">CAP-28</span></td>
+            <td><strong>AI Step Primitives</strong></td>
+            <td>Explicit <code>ai.extract</code> and <code>ai.classify</code> steps with typed (Zod / Pydantic) outputs and confidence, through a pluggable model provider layer. Counted in the run's model-call metric.</td>
+            <td><span class="badge badge-blue">PH1</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>4. Durable Orchestration, HITL &amp; Enterprise Ops</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Capability</th><th>Description</th><th>Phase</th></tr>
+        </thead>
+        <tbody>
+          <tr id="CAP-16">
+            <td><span class="id-tag">CAP-16</span></td>
+            <td><strong>Durable Step Journal</strong></td>
+            <td>Journaled, at-least-once steps with <code>check</code> probes and idempotency keys (ADR-004). SQLite step journal and crash resume in Phase 0; sleeps, signals, Postgres and remote workers in Phase 3.</td>
+            <td><span class="badge badge-green">PH0 → PH3</span></td>
+          </tr>
+          <tr id="CAP-17">
+            <td><span class="id-tag">CAP-17</span></td>
+            <td><strong>Work Queues, Idempotency, SLAs &amp; Dead-Letter Replay</strong></td>
+            <td>Enterprise RPA transaction queues with schema validation, deduplication keys, priority lanes, retry backoff, SLA alerts, and bulk DLQ replay.</td>
+            <td><span class="badge badge-amber">PH3</span></td>
+          </tr>
+          <tr id="CAP-18">
+            <td><span class="id-tag">CAP-18</span></td>
+            <td><strong>Schedules, Webhooks &amp; Pluggable Triggers</strong></td>
+            <td>Built-in Cron and HTTP webhooks plus pluggable triggers for Email/IMAP, S3/SharePoint file arrivals, Kafka/SQS, and OS window events.</td>
+            <td><span class="badge badge-amber">PH3</span></td>
+          </tr>
+          <tr id="CAP-19">
+            <td><span class="id-tag">CAP-19</span></td>
+            <td><strong>HITL Action Center &amp; Live WebRTC/noVNC Takeover</strong></td>
+            <td>Auto-generated approval forms (from Zod/Pydantic schemas), Slack/Teams/Email routing, and live interactive browser/desktop takeover to resolve 2FA/CAPTCHA and resume execution.</td>
+            <td><span class="badge badge-amber">PH3</span></td>
+          </tr>
+          <tr id="CAP-20">
+            <td><span class="id-tag">CAP-20</span></td>
+            <td><strong>Secrets &amp; Authenticated Session Vault (Blind Injection)</strong></td>
+            <td>Secrets held as references and injected by the driver at the moment of typing, masked everywhere (Phase 0); local encrypted vault (Phase 1); session and identity vault plus CyberArk / HashiCorp / AWS plugins (Phase 3).</td>
+            <td><span class="badge badge-green">PH0 → PH3</span></td>
+          </tr>
+          <tr id="CAP-21">
+            <td><span class="id-tag">CAP-21</span></td>
+            <td><strong>Time-Travel Trace Viewer &amp; <code>taskwright fix</code></strong></td>
+            <td>Structured run events from Phase 0; trace bundle and viewer (code line, tree diff, screenshots, network, model cost) and <code>taskwright fix &lt;run-id&gt;</code> in Phase 1.</td>
+            <td><span class="badge badge-green">PH0 → PH1</span></td>
+          </tr>
+          <tr id="CAP-22">
+            <td><span class="id-tag">CAP-22</span></td>
+            <td><strong>Swappable Orchestrators (Temporal, Airflow, ADK)</strong></td>
+            <td>First-class <code>ExecutorPlugin</code> for Temporal/Hatchet, thin Python Operators/CLI for Airflow/Dagster/Kestra, and seamless <code>McpToolset</code> integration for Google ADK / LangGraph.</td>
+            <td><span class="badge">PH4</span></td>
+          </tr>
+          <tr id="CAP-24">
+            <td><span class="id-tag">CAP-24</span></td>
+            <td><strong>Enterprise Governance, Sandboxes &amp; Domain Packs</strong></td>
+            <td>PII redaction and per-flow model policy (Phase 2); RBAC, SSO and audit (Phase 3); sandbox fleets and the plugin registry (Phase 4).</td>
+            <td><span class="badge badge-purple">PH2 → PH4</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <footer class="doc-footer">
+      <a href="../strategy/gtm-and-community.html">← GTM &amp; Community</a>
+      <a href="../architecture/system-architecture.html">Next: System Architecture →</a>
+    </footer>
+  </main>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

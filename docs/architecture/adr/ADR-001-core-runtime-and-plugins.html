@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADR-001: Core Runtime &amp; Plugin Spine — Taskwright Docs</title>
+  <link rel="stylesheet" href="../../assets/styles.css" />
+</head>
+<body data-root="../.." data-page="architecture/adr/ADR-001-core-runtime-and-plugins.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="id-tag">ADR-001</span>
+      <span class="badge badge-green">Status: Accepted (language decision)</span>
+      <span class="badge badge-purple">Amended by ADR-003</span>
+      <span class="badge badge-blue">Tier 2 · Append-Only Decision Record</span>
+    </div>
+
+    <h1>ADR-001: TypeScript Cordis Spine, Pi-Style Extensions &amp; Polyglot Driver Boundary</h1>
+    <p class="lead">
+      Defines the core implementation language, internal plugin container, user extension model, and native driver integration boundary for Taskwright.
+    </p>
+
+    <div class="callout callout-warn">
+      <div class="callout-title">Amendment — 2026-12-01</div>
+      <p><strong>Still in force:</strong> decision 1 (TypeScript core, Playwright model) and decision 4 (consume Playwright and <code>agent-desktop</code> behind the <code>DriverProvider</code> contract, no forking). The core language was re-reviewed with the alternatives below and confirmed: Playwright for Python itself drives a Node engine, and Python plugins run out-of-process whatever the core language is.</p>
+      <p><strong>Replaced by ADR-003:</strong> decisions 2 (Cordis spine), 3 (Pi-style extensions as a separate system) and 5 (a separate driver protocol) are merged into one plugin contract with in-process and stdio hosts. Cordis is no longer a dependency.</p>
+      <p><strong>Added:</strong> the Python SDK is generated from the protocol schemas and ships with the kernel bundled inside the wheel (spike G-S03); it is part of the first public release. <code>agent-desktop</code> is pending spike G-S01. The latency figures in section 3 are estimates until a benchmark in the repo reproduces them.</p>
+    </div>
+
+    <h2>1. Context</h2>
+    <p>
+      Taskwright must deliver:
+    </p>
+    <ul>
+      <li>Cross-platform automation across Web, macOS, Windows, Linux, Legacy Java Swing, and Vision/Screenshots inside a single workflow.</li>
+      <li>Maximum extensibility so enterprise users and community contributors can build custom plugins (such as SAP GUI Scripting, CyberArk vaults, or Slack HITL gates) without waiting on core maintainers.</li>
+      <li>First-class ergonomics for both <strong>TypeScript</strong> and <strong>Python</strong> developers (the primary languages of modern RPA, QA, and AI agent builders), while matching the founding team's strengths (TS + Python, non-Rust).</li>
+      <li>Deterministic lifecycle cleanup for heavy OS resources (browser contexts, desktop handles, VNC streams, sidecars) and strong security boundaries for AI self-healing.</li>
+    </ul>
+
+    <h2>2. Decision</h2>
+    <ol>
+      <li><strong>Core Runtime Language: TypeScript (Node.js / Bun)</strong> — following Microsoft Playwright's proven architecture (single TS core runtime + thin multi-language RPC clients, starting with Python).</li>
+      <li><strong>Internal Plugin Spine: Cordis (MIT)</strong> — mounts core services (<code>ctx.web</code>, <code>ctx.desktop</code>, <code>ctx.vision</code>, <code>ctx.executor</code>, <code>ctx.vault</code>, <code>ctx.hitl</code>, <code>ctx.trace</code>) with explicit DI (<code>inject</code>), scoped security forks, and automatic LIFO cleanup (<code>ctx.effect</code>).</li>
+      <li><strong>User-Facing Extension DX: Pi-Style 1-File Extensions</strong> — exposes a zero-ceremony hook API (<code>beforeAction</code>, <code>afterAction</code>, <code>onSelectorFail</code>, <code>registerTool</code>) with live <code>/reload</code>, shielding everyday users from Cordis internals.</li>
+      <li><strong>Native OS Drivers via Dependency (Zero Forking):</strong> Consume <strong>Playwright</strong> natively and <strong><code>vercel-labs/agent-desktop</code></strong> via its prebuilt native FFI/CLI binary strictly behind our stable <code>DriverProvider</code> interface.</li>
+      <li><strong>Polyglot Plugin Protocol: JSON-RPC 2.0 over <code>stdio</code></strong> — enables out-of-process plugins in <strong>Python</strong> (e.g., SAP <code>win32com</code>, 32/64-bit Java JAB, Document AI) or any other language with identical capabilities to in-process TS plugins.</li>
+    </ol>
+
+    <h2>3. Why TypeScript Does NOT Sacrifice Practical RPA Speed</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Operation</th><th>Typical Latency</th><th>Executed By</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Target web/desktop application UI render</td><td>200 – 5,000 ms</td><td>Target App</td></tr>
+          <tr><td>OS Accessibility tree traversal (UIA / AX / AT-SPI)</td><td>10 – 80 ms</td><td><strong>Rust</strong> (prebuilt <code>agent-desktop-ffi</code>)</td></tr>
+          <tr><td>Browser CDP / DOM interaction</td><td>5 – 30 ms</td><td><strong>C++ / TS</strong> (Playwright)</td></tr>
+          <tr><td>Screenshot capture &amp; encoding</td><td>15 – 40 ms</td><td><strong>Native binary</strong></td></tr>
+          <tr><td>Kernel locator / XPath evaluation on 2,000-node tree</td><td>0.5 – 2 ms (TS) vs ~0.2 ms (Rust)</td><td>Taskwright Kernel</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Because heavy OS accessibility and browser work already runs in prebuilt Rust/C++ binaries, the delta between a TypeScript kernel and a Rust kernel (<code>cordis-rs</code>) is ~1 ms per step—negligible compared to real UI latency—while unlocking <strong>massively higher contributor velocity, native Playwright integration, and seamless AI coding agent authorship</strong>.
+    </p>
+
+    <h2>4. Alternatives Considered</h2>
+    <ul>
+      <li><strong>Option A — Fork <code>mediar-ai/terminator</code> in Rust:</strong> Rejected because maintaining a fork of OS-level Rust accessibility drivers adds high merge overhead, restricts contributors to Rust, and creates Windows-first imbalance on Linux/macOS.</li>
+      <li><strong>Option B — Pure Rust Microkernel on <code>dshbox/cordis-rs</code>:</strong> Strong technical merits (single static binary), deferred/rejected for v1 because core team and RPA ecosystem are TS/Python-native; our JSON-RPC/FFI boundary keeps future Rust optimization of hot modules (e.g., XPath evaluator) completely possible without changing public contracts.</li>
+      <li><strong>Option C — Pure Python Core:</strong> Rejected because Playwright's native engine, Cordis, Pi-style TS extensions, and modern web control planes are TypeScript-first; instead, Python receives a first-class thin SDK (Playwright model) plus native Python plugin authoring over JSON-RPC/stdio.</li>
+    </ul>
+
+    <h2>5. Consequences</h2>
+    <ul>
+      <li><strong>Positive:</strong> Zero Rust learning curve for core &amp; community; single-language kernel + web UI; instant Python compatibility for SAP/COM/PyJAB/Airflow/Google ADK; zero fork debt against upstream drivers.</li>
+      <li><strong>Trade-offs to manage:</strong> Enterprise desktop workers need a bundled Node/Bun runtime (solvable via single-file executable packaging or slim Docker/installer packages); native FFI bindings to <code>agent-desktop-ffi</code> must be pinned and verified in CI across macOS, Windows, and Linux.</li>
+    </ul>
+
+    <footer class="doc-footer">
+      <a href="../reference-libraries.html">← Reference Libraries</a>
+      <a href="ADR-002-initial-repo-structure.html">Next: ADR-002 Initial Repo Structure →</a>
+    </footer>
+  </main>
+  <script src="../../assets/app.js"></script>
+</body>
+</html>

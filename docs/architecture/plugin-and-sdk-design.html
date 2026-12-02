@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plugin &amp; SDK Design — Taskwright Docs</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-root=".." data-page="architecture/plugin-and-sdk-design.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="badge badge-blue">Tier 2 · Living Architecture</span>
+      <span class="badge">Audience: Architects, Plugin Authors, SDK Contributors</span>
+      <span class="badge">Linked: CAP-01, CAP-09, CAP-10, CAP-22, ADR-003</span>
+    </div>
+
+    <h1>Plugin &amp; SDK Design</h1>
+    <p class="lead">
+      Taskwright is engineered so <strong>nobody has to wait on core maintainers</strong> to support a new enterprise app, orchestrator, vault, or guardrail. This document defines the stable contracts that make plugins small to write in both TypeScript and Python.
+    </p>
+
+    <h2>1. One Plugin Model, Two Hosts (ADR-003)</h2>
+    <p>Every extension is a plugin declared with <code>definePlugin({ id, provides, setup })</code>. The same contract runs in two hosts:</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Host</th><th>How it runs</th><th>Best for</th><th>Languages</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>In-process</strong></td>
+            <td>Loaded into the kernel; resources registered on the plugin's disposal stack (<code>ctx.defer</code>, released last-in-first-out).</td>
+            <td>Hooks and guards, built-in drivers (Playwright, agent-desktop), executors, secret stores, extra MCP tools. A single file in <code>.taskwright/plugins/</code> is enough.</td>
+            <td>TypeScript</td>
+          </tr>
+          <tr>
+            <td><strong>Out-of-process (stdio)</strong></td>
+            <td>Child process speaking JSON-RPC 2.0 over stdio, with messages generated from the protocol schemas. Cleaned up by terminating its process tree.</td>
+            <td>Drivers that need native or Python bindings: <strong>SAP GUI Scripting</strong> (<code>win32com</code>), <strong>Java Access Bridge</strong> (32/64-bit), Excel COM, mainframe 3270, local document or vision models.</td>
+            <td><strong>Python, or any language</strong>; TypeScript too, for isolation</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>A plugin can <code>provide</code> any of: <code>driver</code>, <code>hooks</code> (<code>beforeAction</code>, <code>afterAction</code>, <code>onTargetNotFound</code>), <code>tools</code>, <code>secrets</code>, and later <code>executor</code>. Plugins receive only the capabilities they are granted; the healer is never granted secrets or write actions.</p>
+
+    <h2>2. The Canonical <code>UiNode</code> &amp; <code>DriverProvider</code> Contract</h2>
+    <p>
+      Every driver—whether Playwright, <code>agent-desktop</code>, Java JAB, Vision, or a user-built SAP plugin—implements this exact small surface area:
+    </p>
+
+<pre><code>export type CanonicalRole =
+  | "window" | "dialog" | "button" | "textbox" | "checkbox" | "radio"
+  | "combobox" | "menu" | "menuitem" | "tab" | "table" | "row" | "cell"
+  | "link" | "text" | "image" | "tree" | "treeitem" | "toolbar" | "custom";
+
+export interface UiNode {
+  ref: string;                            // Provider's live handle (e.g. "@s8f3k2p9:e14")
+  role: CanonicalRole;                    // Normalized semantic role
+  name?: string;                          // Accessible label / visible title
+  value?: string;                         // Current input or cell value
+  automationId?: string;                  // Stable native ID (UIA AutomationId / DOM data-testid / SAP ID)
+  bounds?: { x: number; y: number; w: number; h: number };
+  states: { enabled: boolean; visible: boolean; focused: boolean; checked?: boolean };
+  hasChildren: boolean;                   // Enables skeleton &amp; targeted drill traversal
+  children?: UiNode[];
+  nativeAttrs?: Record&lt;string, unknown&gt;;  // Escape hatch for XPath on OS/app-specific properties
+}
+
+export interface DriverProvider {
+  readonly id: string;
+  readonly capabilities: {
+    backgroundActions: boolean;
+    skeletonDrill: boolean;
+    nativeQueryPushdown: boolean;         // Optional fast-path for Playwright / SAP / direct UIA
+    screenshots: boolean;
+  };
+
+  // Auto-routing score: 0 (cannot handle) to 100 (exact specialist)
+  canHandle(target: TargetDescriptor): number;
+
+  // Discovery &amp; Observation (serves BOTH deterministic locators &amp; CUA/MCP agents)
+  listTargets(): Promise&lt;TargetDescriptor[]&gt;;
+  snapshot(targetId: string, opts?: {
+    skeleton?: boolean;
+    rootRef?: string;
+    maxDepth?: number;
+  }): Promise&lt;{ snapshotId: string; root: UiNode }&gt;;
+
+  // Optional fast-path native query pushdown
+  query?(targetId: string, parsedSelector: ParsedSelector): Promise&lt;UiNode[]&gt;;
+
+  // Execution &amp; Visual Capture
+  perform(targetId: string, ref: string, action: ActionRequest): Promise&lt;ActionResult&gt;;
+  captureScreenshot?(targetId: string, region?: Rect): Promise&lt;Buffer&gt;;
+}</code></pre>
+
+    <h3>Auto-Routing Rules (<code>canHandle</code> Scoring)</h3>
+    <ul>
+      <li><strong>URL / Chromium / Electron / WebView2</strong> → <code>provider-playwright</code> scores <strong>100</strong></li>
+      <li><strong>Windows <code>HWND</code> class <code>SunAwtFrame</code> / <code>SunAwtDialog</code></strong> → <code>provider-java-jab</code> scores <strong>100</strong> (spawns 32-bit or 64-bit sidecar matching target JVM)</li>
+      <li><strong>SAP GUI (<code>SAP_FRONTEND_SESSION</code>)</strong> → user/community <code>provider-sap</code> scores <strong>100</strong></li>
+      <li><strong>General macOS / Windows / Linux Desktop App</strong> → <code>provider-agent-desktop</code> scores <strong>80</strong></li>
+      <li><strong>Citrix / RDP / Empty Accessibility Tree / Explicit <code>.vision.*</code></strong> → <code>provider-vision</code> scores <strong>100</strong></li>
+    </ul>
+
+    <h2>3. Turning Snapshot-Ref Drivers into Playwright-Style Code</h2>
+    <p>
+      Both <code>vercel-labs/agent-desktop</code> and <code>cua-driver</code> expose snapshot-bound ephemeral refs (e.g., <code>@s8f3k2p9:e14</code>) rather than persistent selectors. Taskwright's Kernel bridges this transparently:
+    </p>
+    <ol>
+      <li>Bot calls <code>erp.locator("role=button[name='Post']").click()</code> or <code>erp.xpath("//Table//Row[2]/Cell[3]").fill("42")</code>.</li>
+      <li>Kernel's <strong>Auto-Wait Loop</strong> calls <code>provider.snapshot(targetId, { skeleton: true })</code> and drills only into matching branches.</li>
+      <li>Kernel evaluates the chained locator (or, from Phase 2, an XPath predicate) in memory to find the live <code>ref</code>. Target: under 2 ms on a 2,000-node tree, to be confirmed by a benchmark in the repo.</li>
+      <li>Kernel checks actionability (<code>visible &amp;&amp; enabled</code>) and calls <code>provider.perform(targetId, ref, action)</code>.</li>
+      <li>If the provider returns <code>STALE_REF</code>, the Kernel silently re-snapshots and retries within the timeout—so deterministic scripts never see ephemeral refs.</li>
+    </ol>
+
+    <h2>4. Swappable Orchestration Contracts</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Pattern A: <code>ExecutorService</code> Plugin</h3>
+        <p>For <strong>code-first durable engines</strong> (built-in SQLite/Postgres journal, <strong>Temporal</strong>, Hatchet, DBOS, Inngest). Every executor must pass the ADR-004 contract suite:</p>
+<pre><code>interface ExecutorService {
+  step&lt;T&gt;(name: string, fn: () =&gt; Promise&lt;T&gt;, opts?: StepOpts): Promise&lt;T&gt;; // check, idempotencyKey, postCondition, retry
+  sleep(durationMs: number): Promise&lt;void&gt;;
+  waitForSignal&lt;T&gt;(signalName: string, timeoutMs?: number): Promise&lt;T&gt;;
+  callFlow&lt;I, O&gt;(flowId: string, input: I): Promise&lt;O&gt;;
+}</code></pre>
+      </div>
+      <div class="card">
+        <h3>Pattern B: External DAG Caller</h3>
+        <p>For <strong>batch DAG schedulers</strong> (<strong>Airflow</strong>, Dagster, Prefect, Kestra, n8n, GitHub Actions):</p>
+        <ul>
+          <li>Call flows via thin <code>TaskwrightOperator</code>, Python SDK, CLI (<code>taskwright run &lt;flow&gt; --json</code>), or Worker HTTP/gRPC API.</li>
+          <li>Returns structured JSON output + trace bundle URL straight into DAG metadata/XCom.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>5. TypeScript &amp; Python SDKs (Playwright Model)</h2>
+    <p>One engine, two first-class SDKs, following Playwright's architecture:</p>
+    <ul>
+      <li><strong>TypeScript SDK (<code>@taskwright/sdk</code>):</strong> in-process interface to the kernel.</li>
+      <li><strong>Python SDK (<code>taskwright</code> on PyPI):</strong> idiomatic sync and async client speaking JSON-RPC over stdio to the kernel, which ships <em>inside the wheel</em> as a single executable, so <code>pip install taskwright</code> needs no separate Node install (proven by spike G-S03).</li>
+      <li><strong>No hand-written drift:</strong> the Python client and Pydantic models are generated from the protocol schemas; a parity test runs the same reference flows through both SDKs.</li>
+      <li><strong>Python steps run in Python:</strong> a step body written in Python executes in the Python process and its result is journaled by the kernel (ADR-004). Pytest, Pydantic, Pandas and Airflow work natively.</li>
+      <li><strong>Timing:</strong> the Python SDK ships in the first public release (Phase 1), not later.</li>
+    </ul>
+
+    <h2>6. Plugin Verification: The Provider TCK</h2>
+    <p>
+      Every official and community driver plugin ships against <code>@taskwright/provider-tck</code> (Technology Compatibility Kit): a fixture suite verifying node normalization, <code>STALE_REF</code> handling, timeout enforcement, screenshot alignment and leak-free disposal. The same suite runs against both plugin hosts. When upstream <code>agent-desktop</code> or Playwright releases a new version, CI runs the TCK automatically.
+    </p>
+
+    <footer class="doc-footer">
+      <a href="system-architecture.html">← System Architecture</a>
+      <a href="reference-libraries.html">Next: Reference Libraries →</a>
+    </footer>
+  </main>
+  <script src="../assets/app.js"></script>
+</body>
+</html>
