@@ -1,0 +1,141 @@
+{
+  "spike": "G-S03",
+  "platform": "Darwin 25.6.0 arm64",
+  "python": "3.15.2",
+  "gatekeeper": {
+    "unsigned": "exit -9",
+    "adhoc": "exit 0",
+    "spctl ad-hoc": "rejected",
+    "adhoc + quarantine (as if downloaded by a browser)": "skipped (pass --gatekeeper-dialog; it pops up a dialog). Last result: killed (exit -9)"
+  },
+  "timings": {
+    "A/node pip install": {
+      "ms": 350
+    },
+    "A/node": {
+      "firstMs": 1081,
+      "medianMs": 21,
+      "runs": 5
+    },
+    "A/bun pip install": {
+      "ms": 314
+    },
+    "A/bun": {
+      "firstMs": 767,
+      "medianMs": 11,
+      "runs": 5
+    },
+    "B/download taskwright install": {
+      "ms": 161
+    },
+    "B/download": {
+      "firstMs": 866,
+      "medianMs": 23,
+      "runs": 5
+    },
+    "B/download air-gapped": {
+      "firstMs": 873,
+      "medianMs": 22,
+      "runs": 5
+    }
+  },
+  "checks": [
+    {
+      "name": "A/node: kernel installed inside the package",
+      "ok": true,
+      "detail": "taskwright-kernel"
+    },
+    {
+      "name": "A/node: executable bit survives pip",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A/node: pip does not set the quarantine attribute",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A/node: hello() round trip through the bundled kernel",
+      "ok": true,
+      "detail": "node v26.13.0"
+    },
+    {
+      "name": "A/bun: kernel installed inside the package",
+      "ok": true,
+      "detail": "taskwright-kernel"
+    },
+    {
+      "name": "A/bun: executable bit survives pip",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A/bun: pip does not set the quarantine attribute",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "A/bun: hello() round trip through the bundled kernel",
+      "ok": true,
+      "detail": "bun 1.4.4"
+    },
+    {
+      "name": "B/download: before install, hello fails with a clear hint",
+      "ok": true,
+      "detail": "error: The Taskwright kernel is not installed. Run `taskwright install`, or set TASKWRIGHT_KERNEL to the path of a kerne"
+    },
+    {
+      "name": "B/download: `taskwright install` downloads and verifies the kernel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B/download: kernel cached per version and platform",
+      "ok": true,
+      "detail": "0.0.0/darwin-arm64/taskwright-kernel"
+    },
+    {
+      "name": "B/download: urllib download does not set the quarantine attribute",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B/download: hello() round trip through the downloaded kernel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B/download: second install reuses the verified cache",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "B/download: tampered download is rejected and nothing is cached",
+      "ok": true,
+      "detail": "error: checksum mismatch for http://127.0.0.1:51363/node-darwin-arm64: got 06c7b82cec07bb7d81a3f373933cb1a2c46e9a9090f3f"
+    },
+    {
+      "name": "B/download: offline install fails cleanly and points to TASKWRIGHT_KERNEL",
+      "ok": true,
+      "detail": "error: could not download the kernel from http://127.0.0.1:51359/node-darwin-arm64 (<urlopen error [Errno 61] Connection refused>). On an of"
+    },
+    {
+      "name": "B/download: air-gapped install works via TASKWRIGHT_KERNEL with no network",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "macOS: an unsigned single executable is killed at launch (so signing is mandatory)",
+      "ok": true,
+      "detail": "exit -9"
+    },
+    {
+      "name": "macOS: an ad-hoc signed executable runs when not quarantined",
+      "ok": true,
+      "detail": "exit 0"
+    }
+  ],
+  "passed": 19,
+  "failed": 0
+}

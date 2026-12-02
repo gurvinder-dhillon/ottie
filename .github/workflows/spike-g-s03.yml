@@ -1,0 +1,46 @@
+name: spike G-S03 (Linux)
+
+# Linux half of spike G-S03 (Python SDK delivery). CI budget: ubuntu-latest only, runs only when this
+# spike's folder changes on its spike branch, short timeout, superseded runs cancelled. Removed with the spike.
+
+on:
+  push:
+    branches: ["spike/g-s03-*"]
+    paths: ["spikes/python-delivery/**", ".github/workflows/spike-g-s03.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-g-s03-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: spikes/python-delivery
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned Bun
+        run: npm ci --no-fund --no-audit
+      - name: Fetch the official Node runtime (SHA-256 verified)
+        run: node scripts/fetch.mjs --targets=linux-x64
+      - name: Build single executables (Node SEA, Bun)
+        run: node scripts/build.mjs --targets=linux-x64
+      - name: Build wheels (option A bundled, option B download)
+        run: python3 -I scripts/build_wheels.py --targets=linux-x64
+      - name: End-to-end checks
+        run: python3 -I scripts/e2e.py
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: g-s03-linux-results
+          path: spikes/python-delivery/results/*linux*.json
+          retention-days: 30
