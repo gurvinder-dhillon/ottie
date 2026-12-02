@@ -13,6 +13,8 @@ out/
 coverage/
 .cache/
 .turbo/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
 *.tsbuildinfo
 .pytest_cache/
 .ruff_cache/

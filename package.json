@@ -15,6 +15,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:docs": "node scripts/check-docs.mjs",
+    "docs:dev": "vitepress dev docs",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs",
     "check:templates": "node packages/create-taskwright/index.mjs --check",
     "check:packages": "node scripts/check-packages.mjs",
     "test:e2e-create": "node scripts/e2e-create.mjs",
@@ -24,10 +27,13 @@
     "@eslint/js": "9.28.0",
     "@types/node": "22.20.7",
     "eslint": "9.28.0",
+    "mermaid": "11.17.2",
     "prettier": "3.10.1",
     "turbo": "2.11.13",
     "typescript": "5.8.3",
     "typescript-eslint": "8.33.1",
+    "vitepress": "1.6.4",
+    "vitepress-plugin-mermaid": "2.0.17",
     "vitest": "3.2.2"
   }
 }

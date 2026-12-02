@@ -1,0 +1,51 @@
+---
+title: "ADR-005: Selector Lockfile Format"
+---
+
+<Badge type="info" text="ADR-005" /> <Badge type="tip" text="Status: Accepted (2026-12-01)" /> <Badge type="info" text="Tier 2 · Append-Only Decision Record" /> <Badge type="info" text="Linked: CAP-11, CAP-12" />
+
+# ADR-005: Selector Lockfile Format, Keys and Healing Rules
+
+Fixes the parts of the lockfile that are expensive to change once users have them in git: file layout, entry keys, what a fingerprint contains, and when a healed entry may be written. Healing algorithms can evolve freely behind these rules.
+
+## 1. Context
+
+Code keeps a readable locator (`role=button[name='Post']`). The lockfile stores a richer fingerprint for each target so the runtime can still find it when the UI changes, and so heals are reviewable diffs. If entries are keyed badly (for example by line number), every refactor rewrites the lockfile and every branch conflicts.
+
+## 2. Decision
+
+1. **One lockfile per flow**, next to the flow: `invoice-entry.flow.ts` → `invoice-entry.lock.json`. This limits merge conflicts to people editing the same flow.
+2. **Stable keys**: `<step name> / <target name>`. Target names default to the locator's accessible name and can be set explicitly (`target("post-button")`). Never line numbers or array positions.
+3. **Deterministic serialization**: sorted keys, two-space JSON, one entry per key, no timestamps inside entries. Running a flow twice against an unchanged app produces no diff.
+4. **Fingerprint contents**: role, name, label, automation id, key attributes, structural path, nearby anchor text, sibling position, the driver that resolved it, and optionally a small visual crop stored as a separate file. Crops are taken after secret masking and never from fields marked sensitive (see Threat Model).
+5. **Environment overlays**: optional `invoice-entry.lock.staging.json` overrides entries for one environment, so staging and production UI differences do not fight in one file.
+6. **App version stamp**: each file records the target app identity and version or URL it was captured against, so drift is visible.
+7. **Healing rules**:
+  - A heal counts only if the step's `postCondition` passes (ADR-004). Without a post-condition, a heal is reported but not saved.
+  - Production runs never rewrite a committed lockfile. Heals go to the run's trace and, from Phase 2, to a pull request.
+  - In local development (`taskwright dev`), heals may update the working copy, shown as a normal git diff.
+8. **Versioned schema**: every file carries `"lockfileVersion": 1`; the CLI migrates old versions explicitly.
+
+## 3. Healing Ladder (cheapest first)
+
+| Rung | Strategy | LLM cost | Phase |
+| --- | --- | --- | --- |
+| 1 | Alternate fingerprint strategies (id, label, anchors, path) | None | PH1 |
+| 2 | Structural diff against the last good snapshot | None | PH1 |
+| 3 | Small-model element match on the accessibility tree | Small | PH2 |
+| 4 | Self-hosted vision grounding | Local compute | PH2 |
+| 5 | Frontier computer-use model on a redacted screenshot, with a per-run budget | Bounded | PH2 |
+| 6 | Ask a person | None | PH2 |
+
+## 4. Consequences
+
+- Renaming a step or target is a deliberate lockfile change; the CLI offers `taskwright lock rename`.
+- Lockfiles are safe to review in pull requests and safe to keep in public repos, provided crops respect masking rules.
+
+## 5. Proof Required (Tracked in Phase 0)
+
+Decision accepted by maintainer in G-D01 (#63); the proofs below are enforced as acceptance checks on PH0-T09 (#26):
+
+- Round-trip test: recording a fixture flow twice produces byte-identical lockfiles.
+- Refactor test: moving a step to a different line or file section produces no lockfile diff.
+- Masking test: no crop or attribute in any lockfile contains a value injected as a secret (scanned by the test).
