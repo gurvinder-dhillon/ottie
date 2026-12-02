@@ -27,64 +27,61 @@
     </div>
 
     <h2>1. Proposed Monorepo Layout</h2>
-<pre><code>taskwright/
-├── pnpm-workspace.yaml                 # TypeScript monorepo workspace (pnpm + Turborepo)
-├── package.json
-├── pyproject.toml                      # Root Python workspace config (uv) for Python SDK &amp; plugins
-├── rpa.example.yml                     # Sample declarative plugin &amp; runtime configuration
+<pre><code>taskwright/                             # [P0] = created in Phase 0; others when their phase starts
+├── pnpm-workspace.yaml                 # [P0] TypeScript workspace (pnpm + Turborepo)
+├── package.json                        # [P0]
+├── pyproject.toml                      # [P0] Python workspace (uv) for the Python plugin helper, later the SDK
+├── taskwright.config.ts                # [P0] example: plugins (pinned by version + checksum), secrets, targets
 │
-├── docs/                               # Static HTML Documentation Portal (this site)
-│   ├── index.html                      # Public Documentation Hub
-│   ├── strategy/                       # Tier 1: Evergreen Vision, MOAT, Usage, GTM
-│   ├── product/                        # Tier 1: Canonical Capability Catalog (CAP-xx)
-│   ├── architecture/                   # Tier 2: Living Architecture + ADRs
-│   └── sdlc/                           # Tier 3: Internal Roadmap, PRDs, Stories, manifest.json
+├── docs/                               # [P0] HTML documentation portal (this site)
+├── scripts/check-docs.mjs              # [P0] docs checker, run in CI
+├── spikes/                             # Gate: reproducible spike code (agent-desktop, journal, wheel, macOS CI)
 │
-├── packages/                           # CORE PLATFORM PACKAGES (Strict Apache 2.0)
-│   ├── protocol/                       # @taskwright/protocol — Canonical UiNode, DriverProvider, JSON-RPC schemas
-│   ├── core/                           # @taskwright/core — Cordis Spine, Auto-Router, Hook Pipeline, Context Forks
-│   ├── locators/                       # @taskwright/locators — Chained Locator DSL, XPath 2.0 Engine, Auto-Wait
-│   ├── self-heal/                      # @taskwright/self-heal — rpa.lock.json compiler, tiered fallback, Auto-PR
-│   ├── mcp/                            # @taskwright/mcp — Inbound &amp; Outbound MCP Server + CUA snapshot-ref mode
-│   ├── recorder/                       # @taskwright/recorder — Demonstrate-to-Code + Network-to-API promoter
-│   ├── trace/                          # @taskwright/trace — .rpatrace bundle writer &amp; Time-Travel Trace Viewer UI
-│   ├── sdk-ts/                         # @taskwright/sdk — Public TypeScript workflow &amp; extension SDK
-│   ├── cli/                            # @taskwright/cli — `taskwright init | dev | run | mcp | fix | trace`
-│   └── provider-tck/                   # @taskwright/provider-tck — Automated conformance test suite for all plugins
+├── packages/                           # CORE (Apache 2.0)
+│   ├── protocol/                       # [P0] @taskwright/protocol — UiNode, DriverProvider, plugin contract, JSON-RPC schemas
+│   ├── core/                           # [P0] @taskwright/core — kernel, plugin host (in-process + stdio), router, hooks, disposal
+│   ├── journal/                        # [P0] @taskwright/journal — step journal (SQLite; Postgres in P3), ADR-004
+│   ├── locators/                       # [P0] @taskwright/locators — chained locators, auto-wait (XPath in P2)
+│   ├── lockfile/                       # [P0] @taskwright/lockfile — per-flow lockfiles (ADR-005); healing rungs from P1
+│   ├── mcp/                            # [P0] @taskwright/mcp — authoring MCP server (snapshot, try_step, run)
+│   ├── sdk-ts/                         # [P0] @taskwright/sdk — public TypeScript SDK
+│   ├── cli/                            # [P0] @taskwright/cli — init | run | runs | dev  (fix, test, trace in P1)
+│   ├── provider-tck/                   # [P0] @taskwright/provider-tck — conformance suite for all driver plugins
+│   ├── trace/                          # P1 — trace bundle writer and viewer
+│   └── recorder/                       # P2 — recorder to code, network-to-API promotion
 │
-├── python/                             # FIRST-CLASS PYTHON ECOSYSTEM (uv workspace)
-│   ├── taskwright-sdk/                 # `taskwright` PyPI package (thin RPC client mirroring Playwright Python)
-│   ├── taskwright-plugin-sdk/          # `taskwright-plugin` helper to write 40-line Python JSON-RPC providers
-│   ├── taskwright-airflow/             # Thin Airflow TaskwrightOperator &amp; hooks
-│   └── provider-java-jab/              # First-party Windows 32/64-bit Java Access Bridge sidecar (MIT-inspired)
+├── python/                             # PYTHON (uv workspace)
+│   ├── taskwright-plugin/              # [P0] helper for Python stdio plugins
+│   ├── taskwright/                     # P1 — Python SDK, client generated from protocol, kernel bundled in wheel
+│   ├── taskwright-airflow/             # P4 — Airflow operator
+│   └── provider-java-jab/              # P2 — Java Access Bridge sidecar (32/64-bit)
 │
-├── plugins/                            # FIRST-PARTY CORE PLUGINS (Consume @taskwright/protocol ONLY)
-│   ├── provider-playwright/            # Default Web &amp; Electron DriverProvider (wraps Playwright)
-│   ├── provider-agent-desktop/         # Default Cross-OS Desktop DriverProvider (wraps agent-desktop-ffi)
-│   ├── provider-vision/                # Screenshot capture + PII redaction + pluggable VLM/OmniParser adapter
-│   ├── executor-durable-sqlite/        # Default Pi-Durable append-only SQLite/Postgres executor + alarms
-│   ├── executor-temporal/              # Swappable Temporal ExecutorPlugin
-│   ├── vault-local/                    # Default encrypted local / OS keychain vault + blind injection
-│   ├── hitl-web/                       # Default Action Center (auto-forms + noVNC/WebRTC live takeover)
-│   └── hitl-slack/                     # Reference external HITL plugin (Slack interactive approvals)
+├── plugins/                            # FIRST-PARTY PLUGINS (depend on @taskwright/protocol only)
+│   ├── provider-playwright/            # [P0] web and Electron
+│   ├── provider-agent-desktop/         # [P0] Windows; macOS and Linux in P1
+│   ├── provider-screenshot/            # P1 — capture + coordinate fallback; model grounding in P2
+│   ├── secrets-env/                    # [P0] environment-backed secret refs
+│   ├── vault-local/                    # P1 — encrypted local vault / OS keychain
+│   ├── executor-temporal/              # P4 — Temporal executor (must pass ADR-004 contract suite)
+│   └── hitl-slack/                     # P3 — reference human-approval plugin
 │
-├── apps/                               # DEPLOYABLE CONTROL PLANE &amp; UI APPS
-│   ├── control-plane/                  # Orchestrator API server (Queues, Schedules, Worker Fleet, WebSockets)
-│   └── studio-web/                     # Web UI: Dashboard, Queue Inspector, Action Center, Trace Viewer
+├── fixtures/                           # [P0] apps we control, used by tests
+│   ├── web/                            # [P0] local fixture site
+│   ├── windows-winforms/               # [P0] Windows desktop fixture
+│   └── java-swing/                     # P2
 │
-└── examples/                           # RUNNABLE MULTI-AUDIENCE EXAMPLES
-    ├── hybrid-web-desktop/             # Browser + Desktop + Vision in one workflow
-    ├── python-sap-plugin/              # Reference 40-line custom enterprise Python plugin
-    ├── pi-guard-extension/             # 20-line Pi-style approval &amp; PII guard extension
-    ├── temporal-integration/           # Swapping in Temporal with zero bot code changes
-    ├── airflow-dag/                    # Calling Taskwright from an Apache Airflow DAG
-    └── google-adk-mcp/                 # Giving Google ADK desktop + web hands via McpToolset
-</code></pre>
+├── apps/                               # P3 — control plane service and web UI
+│   ├── control-plane/
+│   └── studio-web/
+│
+└── examples/                           # runnable examples, each with tests
+    ├── hybrid-web-desktop/             # [P0] the Phase 0 exit flow
+    └── python-plugin/                  # [P0] reference Python stdio plugin</code></pre>
 
     <h2>2. Strict Package Boundary &amp; Dependency Rules</h2>
     <ol>
       <li><strong><code>packages/protocol</code> has zero runtime dependencies</strong> beyond schema validation (Zod). It is the contract boundary shared by core, plugins, Python SDK, and community repos.</li>
-      <li><strong>Plugins NEVER import <code>packages/core</code> internals:</strong> Every folder under <code>plugins/</code> and <code>python/provider-*</code> depends strictly on <code>@taskwright/protocol</code> (or <code>taskwright-plugin-sdk</code>) so third-party community plugins have the exact same privileges as first-party plugins.</li>
+      <li><strong>Plugins NEVER import <code>packages/core</code> internals:</strong> Every folder under <code>plugins/</code> and <code>python/provider-*</code> depends strictly on <code>@taskwright/protocol</code> (or <code>taskwright-plugin</code>) so third-party community plugins have the exact same privileges as first-party plugins.</li>
       <li><strong>Data Plane vs. Control Plane isolation:</strong> <code>packages/sdk-ts</code>, <code>packages/core</code>, and <code>plugins/provider-*</code> NEVER depend on <code>apps/control-plane</code>—guaranteeing the Automation Kernel remains 100% embeddable standalone in Airflow, Temporal, CI, or Google ADK.</li>
       <li><strong>AGPL quarantine:</strong> No package inside this repository may depend on an AGPL library directly. Any AGPL grounding backend (e.g., OmniParser) is configured purely as an optional external HTTP/stdio endpoint.</li>
     </ol>
@@ -93,12 +90,13 @@
     <ul>
       <li><strong>TypeScript Workspace:</strong> <code>pnpm</code> + <code>Turborepo</code>, strict TypeScript, <code>Vitest</code> for unit &amp; TCK tests.</li>
       <li><strong>Python Workspace:</strong> <code>uv</code> + <code>Pytest</code> + <code>Pydantic v2</code>, keeping Python packages light and cleanly publishable to PyPI.</li>
-      <li><strong>Cross-OS CI Matrix:</strong> GitHub Actions matrix across <code>ubuntu-latest</code> (Xvfb + AT-SPI), <code>macos-latest</code> (AX), and <code>windows-latest</code> (UIA + Java Swing fixture) running <code>@taskwright/provider-tck</code> on every PR.</li>
+      <li><strong>Cross-OS CI Matrix:</strong> GitHub Actions on <code>ubuntu-latest</code> and <code>windows-latest</code> from Phase 0, running unit tests, the Provider TCK and fixture-app tests on every PR; macOS per spike G-S04. See <a href="../../sdlc/testing-and-proof.html">Testing &amp; Proof</a>.</li>
+      <li><strong>Tests live next to code:</strong> every package has its own tests; fixture apps live in <code>fixtures/</code> and are built in CI.</li>
     </ul>
 
     <footer class="doc-footer">
       <a href="ADR-001-core-runtime-and-plugins.html">← ADR-001 Core Runtime</a>
-      <a href="../../sdlc/index.html">Next: SDLC Hub &amp; Governance →</a>
+      <a href="ADR-003-single-plugin-model.html">Next: ADR-003 Plugin Model →</a>
     </footer>
   </main>
   <script src="../../assets/app.js"></script>

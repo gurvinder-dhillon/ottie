@@ -9,243 +9,210 @@
 <body data-root=".." data-page="sdlc/roadmap.html">
   <main class="content">
     <div class="doc-meta">
-      <span class="badge badge-amber">Tier 3 · SDLC Delivery Plan</span>
-      <span class="badge">No Time Estimates · Dependency &amp; Exit-Criteria Driven</span>
-      <span class="badge badge-blue">Task IDs: PH0-T01 .. PH4-T06</span>
+      <span class="badge badge-blue">Tier 3 · SDLC Delivery Plan</span>
+      <span class="badge badge-amber">No Time Estimates · Dependency &amp; Exit-Test Driven</span>
+      <span class="badge">Tracked in GitHub Issues · one milestone per phase</span>
     </div>
 
-    <h1>Phased Roadmap &amp; High-Level Task Breakdown</h1>
+    <h1>Phased Roadmap &amp; High-Level Tasks</h1>
     <p class="lead">
-      Taskwright is sequenced into five incremental phases—starting with a viral, zero-friction developer &amp; AI-agent wedge and layering self-healing, enterprise durability, and ecosystem scale without architectural rewrites.
+      Taskwright is built as a series of thin, working slices. Each phase ends with an <strong>automated exit test</strong> in CI (see <a href="testing-and-proof.html">Testing &amp; Proof</a>). Every task ID maps one-to-one to a GitHub issue, which holds the acceptance checks, the proof plan and the evidence.
     </p>
 
     <div class="diagram-box">
       <div class="mermaid">
 flowchart LR
-    P0["Phase 0\nFoundation &amp; Contracts"] --> P1["Phase 1\nUniversal Kernel &amp; MCP"]
-    P1 --> P2["Phase 2\nSelf-Healing, Java &amp; Recorder"]
-    P2 --> P3["Phase 3\nDurable Control Plane &amp; HITL"]
-    P3 --> P4["Phase 4\nEnterprise Scale &amp; Ecosystem"]
+  G["Gate\nSpikes &amp; Decisions"] --> P0["Phase 0\nWalking Skeleton"]
+  P0 --> P1["Phase 1\nDeveloper Alpha"]
+  P1 --> P2["Phase 2\nHealing PRs &amp; Legacy Reach"]
+  P2 --> P3["Phase 3\nControl Plane &amp; Unattended Ops"]
+  P3 --> P4["Phase 4\nEcosystem &amp; Scale"]
       </div>
-      <div class="diagram-caption">Each phase ships a standalone, immediately valuable release with clear exit criteria.</div>
+      <div class="diagram-caption">Each phase ships something usable and proves it with a CI exit test before the next begins.</div>
     </div>
 
-    <!-- PHASE 0 -->
-    <h2>Phase 0 — Foundation, Contracts &amp; Monorepo Bootstrap</h2>
-    <p><strong>Goal:</strong> Establish the clean repository skeleton, core protocol schemas, Cordis spine, and cross-OS CI/TCK harness so all subsequent providers and features develop in parallel with high engineering discipline.</p>
+    <div class="callout callout-warn">
+      <div class="callout-title">No local Windows machine</div>
+      Windows work is developed and proven on GitHub Actions <code>windows-latest</code> runners, which support desktop UI automation, with a cloud Windows VM as the fallback for interactive debugging. Spike G-S01 confirms this loop is workable; if it is not, Phase 0's desktop target switches to macOS (developed locally) and Windows moves to Phase 1. Windows runner minutes count double against the private repository's Actions quota.
+    </div>
+
+    <h2>Gate — Spikes &amp; Decisions (before Phase 0 code)</h2>
+    <p><strong>Goal:</strong> Remove the risks that would force a rewrite: unverified dependencies, packaging, CI limits, and the contracts that are expensive to change later. There is no local Windows machine, so all Windows work runs on GitHub Actions <code>windows-latest</code> runners (optionally a cloud Windows VM for interactive debugging).</p>
     <div class="table-wrap">
       <table>
-        <thead>
-          <tr><th>Task ID</th><th>High-Level Task</th><th>Linked Capabilities / ADRs</th><th>Status</th></tr>
-        </thead>
+        <thead><tr><th>ID</th><th>Task</th><th>Linked</th><th>Issue</th><th>Status</th></tr></thead>
         <tbody>
-          <tr id="PH0-T01">
-            <td><span class="id-tag">PH0-T01</span></td>
-            <td><strong>Monorepo &amp; Cross-OS CI Setup:</strong> Initialize <code>pnpm</code>/Turborepo + Python <code>uv</code> workspaces, linting, strict TS config, and GitHub Actions matrix (Linux Xvfb, macOS, Windows).</td>
-            <td><a href="../architecture/adr/ADR-002-initial-repo-structure.html">ADR-002</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH0-T02">
-            <td><span class="id-tag">PH0-T02</span></td>
-            <td><strong>Canonical Protocol Package (<code>@taskwright/protocol</code>):</strong> Define versioned Zod/JSON schemas for <code>UiNode</code>, <code>DriverProvider</code>, <code>ActionRequest</code>, <code>TargetDescriptor</code>, and JSON-RPC/stdio transport.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-09">CAP-09</a>, <a href="../architecture/adr/ADR-001-core-runtime-and-plugins.html">ADR-001</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH0-T03">
-            <td><span class="id-tag">PH0-T03</span></td>
-            <td><strong>Provider Conformance Test Kit (<code>@taskwright/provider-tck</code>):</strong> Build automated fixture suite validating node normalization, <code>STALE_REF</code> handling, timeouts, and clean LIFO disposal.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-09">CAP-09</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
+          <tr><td><span class="id-tag">G-S01</span></td><td><strong>Spike: agent-desktop from Node on Windows (GitHub Actions).</strong> Confirm <code>vercel-labs/agent-desktop</code> can be the default desktop driver, and decide the Phase 0 desktop OS. There is no local Windows machine, so the spike runs on GitHub Actions <code>windows-latest</code> runners; a cloud Windows VM is the fallback for interactive debugging.</td><td>CAP-07, ADR-001</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/60">#60</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">G-S02</span></td><td><strong>Spike: step journal — Pi Durable vs in-house SQLite journal.</strong> Choose how to implement the Phase 0 subset of ADR-004 (journaled steps, resume, <code>check</code> probes).</td><td>CAP-16, ADR-004</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/4">#4</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">G-S03</span></td><td><strong>Spike: Python SDK delivery — kernel bundled inside a wheel.</strong> Prove that <code>pip install taskwright</code> can work with no separate Node install, by bundling the TypeScript kernel as a single executable inside platform wheels (the Playwright model).</td><td>CAP-01, ADR-001</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/61">#61</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">G-S04</span></td><td><strong>Spike: macOS accessibility automation in CI.</strong> Decide how macOS desktop automation is tested in CI. Local development on a Mac is fine; the question is whether hosted runners can grant accessibility permissions.</td><td>CAP-07</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/62">#62</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">G-D01</span></td><td><strong>Accept ADR-003, ADR-004, ADR-005 and Threat Model v0.</strong> Turn the drafted contracts into accepted decisions, backed by spike evidence.</td><td>ADR-003, ADR-004, ADR-005</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/63">#63</a></td><td><span class="badge badge-amber">Drafted</span></td></tr>
         </tbody>
       </table>
     </div>
-    <p><strong>Phase 0 Exit Criteria:</strong> Mock provider passes <code>@taskwright/provider-tck</code> across Linux, macOS, and Windows in CI.</p>
+    <div class="callout">
+      <div class="callout-title">Gate exit</div>
+      All four spikes have findings and runnable evidence linked in their issues, and ADR-003, ADR-004 and ADR-005 are Accepted.
+    </div>
 
-    <!-- PHASE 1 -->
-    <h2>Phase 1 — Universal Automation Kernel, Dual SDKs &amp; MCP (Developer Wedge)</h2>
-    <p><strong>Goal:</strong> Deliver a standalone, code-first, cross-platform automation engine that AI coding agents and developers can use immediately across Web, Native Desktop, and Vision—plus effortless custom plugin creation.</p>
+    <h2>Phase 0 — Walking Skeleton (web + Windows desktop, durable, agent-authored)</h2>
+    <p><strong>Goal:</strong> The thinnest version of the whole product that works end to end: a coding agent authors a flow across a browser and a Windows app, it runs deterministically, survives a crash, and a third-party Python plugin plugs in.</p>
     <div class="table-wrap">
       <table>
-        <thead>
-          <tr><th>Task ID</th><th>High-Level Task</th><th>Linked Capabilities</th><th>Status</th></tr>
-        </thead>
+        <thead><tr><th>ID</th><th>Task</th><th>Linked</th><th>Issue</th><th>Status</th></tr></thead>
         <tbody>
-          <tr id="PH1-T01">
-            <td><span class="id-tag">PH1-T01</span></td>
-            <td><strong>Cordis Core Kernel &amp; Auto-Router:</strong> Implement Cordis service spine, <code>ctx.effect()</code> resource management, capability-scoped forks, and <code>canHandle</code> target routing.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-02">CAP-02</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH1-T02">
-            <td><span class="id-tag">PH1-T02</span></td>
-            <td><strong>Locator, XPath 2.0 &amp; Auto-Wait Engine:</strong> Implement Playwright-style chained locators, PlatynUI-style XPath structural queries, actionability checks, and transparent <code>STALE_REF</code> retry loop.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-03">CAP-03</a>, <a href="../product/features-and-capabilities.html#CAP-04">CAP-04</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH1-T03">
-            <td><span class="id-tag">PH1-T03</span></td>
-            <td><strong>Core Providers (Playwright + <code>agent-desktop</code> + Vision/Screenshots):</strong> Ship the three default non-overlapping providers passing the TCK across Web, macOS, Windows, Linux, and pixel fallback.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-06">CAP-06</a>, <a href="../product/features-and-capabilities.html#CAP-07">CAP-07</a>, <a href="../product/features-and-capabilities.html#CAP-08">CAP-08</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH1-T04">
-            <td><span class="id-tag">PH1-T04</span></td>
-            <td><strong>Pi-Style Extensions &amp; Polyglot Plugin Host:</strong> Ship <code>.taskwright/extensions/*.ts</code> with live <code>/reload</code> + JSON-RPC/stdio plugin host and Python <code>taskwright-plugin</code> helper (validated with reference SAP/custom plugin example).</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-09">CAP-09</a>, <a href="../product/features-and-capabilities.html#CAP-10">CAP-10</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH1-T05">
-            <td><span class="id-tag">PH1-T05</span></td>
-            <td><strong>TypeScript &amp; Python SDKs + CLI:</strong> Ship ergonomic <code>@taskwright/sdk</code>, thin RPC Python SDK (<code>taskwright</code>), and CLI (<code>init</code>, <code>run</code>, <code>inspect</code>).</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-01">CAP-01</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH1-T06">
-            <td><span class="id-tag">PH1-T06</span></td>
-            <td><strong>CUA Snapshot-Ref Mode &amp; Inbound/Outbound MCP Server:</strong> Expose <code>taskwright mcp</code> so Claude Code, Codex, Antigravity, Cursor, Pi, and Google ADK can inspect live Web+Desktop apps and author bots.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-05">CAP-05</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
+          <tr><td><span class="id-tag">PH0-T01</span></td><td><strong>Monorepo, CI and repository basics.</strong> Set up the repository so every later task starts from a tested, CI-checked base.</td><td>ADR-002</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/3">#3</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T02</span></td><td><strong>Protocol package (@taskwright/protocol).</strong> Define the versioned contracts every plugin, SDK and host depends on.</td><td>CAP-09, ADR-003</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/17">#17</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T03</span></td><td><strong>Provider TCK v0.</strong> A conformance suite that any driver plugin, first-party or community, must pass.</td><td>CAP-09</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/64">#64</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T04</span></td><td><strong>Kernel and plugin host (in-process + stdio).</strong> The small kernel that loads plugins, routes targets and guarantees cleanup.</td><td>CAP-02, ADR-003</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/65">#65</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T05</span></td><td><strong>Step journal (SQLite).</strong> Implement the Phase 0 subset of the step execution contract.</td><td>CAP-16, ADR-004</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/6">#6</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T06</span></td><td><strong>Locator engine v0 (chained locators, auto-wait).</strong> Playwright-style locators over any driver's <code>UiNode</code> tree.</td><td>CAP-03</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/66">#66</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T07</span></td><td><strong>Playwright provider.</strong> The default web and Electron driver plugin.</td><td>CAP-06</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/9">#9</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T08</span></td><td><strong>agent-desktop provider (Windows).</strong> The default desktop driver plugin, Windows first, wrapping <code>vercel-labs/agent-desktop</code>.</td><td>CAP-07, ADR-001</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/18">#18</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T09</span></td><td><strong>Selector lockfile v0.</strong> Record fingerprints on the first run and resolve targets from them; no healing yet.</td><td>CAP-11, ADR-005</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/26">#26</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T10</span></td><td><strong>Secret references and masking.</strong> Secrets never reach a model, log, trace or lockfile.</td><td>CAP-20</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/10">#10</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T11</span></td><td><strong>Structured run events.</strong> Agent-legible run, step and action events, the basis for traces and for proving "zero model calls".</td><td>CAP-21</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/11">#11</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T12</span></td><td><strong>CLI: init, run, runs, dev.</strong> The command line for local development.</td><td>CAP-01</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/12">#12</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T13</span></td><td><strong>Compact UI snapshot format with short refs.</strong> A compact, model-friendly view of web and desktop trees.</td><td>CAP-05</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/8">#8</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T14</span></td><td><strong>Authoring MCP server: snapshot, try_step, run.</strong> Let coding agents explore apps and author flows.</td><td>CAP-05</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/14">#14</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T15</span></td><td><strong>Desktop targets in the authoring MCP server.</strong> The same MCP tools work on Windows desktop apps.</td><td>CAP-05, CAP-07</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/19">#19</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T16</span></td><td><strong>TypeScript SDK surface: workflow() and ctx.step().</strong> The public TypeScript API for writing flows.</td><td>CAP-01, ADR-004</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/5">#5</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T17</span></td><td><strong>Reference Python stdio plugin.</strong> Prove Python plugins work from day one.</td><td>CAP-09, ADR-003</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/67">#67</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T18</span></td><td><strong>Phase 0 exit test suite.</strong> The automated test whose green run proves Phase 0 is done. Committed early; it fails until the phase is complete.</td><td>—</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/15">#15</a></td><td><span class="badge">Planned</span></td></tr>
         </tbody>
       </table>
     </div>
-    <p><strong>Phase 1 Exit Criteria:</strong> A single TypeScript or Python workflow automates a hybrid Browser + Native Desktop + Screenshot journey deterministically, and an AI coding agent authors it end-to-end via <code>taskwright mcp</code>.</p>
+    <div class="callout callout-success">
+      <div class="callout-title">Phase 0 exit test (automated)</div>
+      <ol><li>A hybrid flow (web fixture → Windows fixture app) runs green on the <code>windows-latest</code> CI runner.</li><li>The second run records <strong>zero model calls</strong> in its event log.</li><li>Killing the process mid-run and restarting resumes from the last completed step; the fixture's side-effect counter proves no step ran twice.</li><li>The reference Python plugin and the in-process mock pass the same TCK.</li><li>No artifact contains an injected secret value.</li></ol>Plus an agent eval: Claude Code authors the hybrid flow through MCP from a one-paragraph prompt; transcript, generated code and trace attached to the milestone.
+    </div>
 
-    <!-- PHASE 2 -->
-    <h2>Phase 2 — Self-Healing Compiler, Recorder &amp; Legacy Enterprise Reach</h2>
-    <p><strong>Goal:</strong> Unlock Taskwright's core competitive moat—zero-token deterministic compilation, automatic self-healing PRs, demonstrate-to-code authoring, Network-to-API promotion, and legacy Windows Java Swing support.</p>
+    <h2>Phase 1 — Developer Alpha (public on npm and PyPI)</h2>
+    <p><strong>Goal:</strong> Something developers can adopt: both SDKs, three desktop OSes, first healing, traces, API steps and tests for flows.</p>
     <div class="table-wrap">
       <table>
-        <thead>
-          <tr><th>Task ID</th><th>High-Level Task</th><th>Linked Capabilities</th><th>Status</th></tr>
-        </thead>
+        <thead><tr><th>ID</th><th>Task</th><th>Linked</th><th>Issue</th><th>Status</th></tr></thead>
         <tbody>
-          <tr id="PH2-T01">
-            <td><span class="id-tag">PH2-T01</span></td>
-            <td><strong>Lockfile Compiler (<code>rpa.lock.json</code>):</strong> Bind semantic intents (<code>act</code>, <code>vision.click</code>) to versioned deterministic locators/anchors with strict post-condition assertions (<code>assertAfter</code>).</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-11">CAP-11</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH2-T02">
-            <td><span class="id-tag">PH2-T02</span></td>
-            <td><strong>Tiered Self-Healing &amp; Auto-PR Bot:</strong> Implement fallback ladder (Lockfile → Fuzzy A11y → Read-Only Cordis Fork Vision/VLM with PII redaction) that updates <code>rpa.lock.json</code> and opens a Git PR with diffs/screenshots.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-12">CAP-12</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH2-T03">
-            <td><span class="id-tag">PH2-T03</span></td>
-            <td><strong>Demonstrate-to-Code Recorder:</strong> Capture human web + desktop actions and accessibility trees into clean, idiomatic TS/Python workflow code.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-13">CAP-13</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH2-T04">
-            <td><span class="id-tag">PH2-T04</span></td>
-            <td><strong>Legacy Java Swing/AWT Provider (32/64-bit JAB Sidecar):</strong> Build first-party Windows JAB JSON-RPC provider with automatic 32-bit/64-bit JVM bitness detection and dispatch for <code>SunAwtFrame</code>/<code>SunAwtDialog</code>.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-14">CAP-14</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH2-T05">
-            <td><span class="id-tag">PH2-T05</span></td>
-            <td><strong>Network-to-API Promoter:</strong> Capture authenticated HAR/XHR/GraphQL traffic during browser runs and generate typed HTTP steps reusing active session cookies.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-15">CAP-15</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
+          <tr><td><span class="id-tag">PH1-T01</span></td><td><strong>Python SDK (generated client, kernel bundled in wheel).</strong> First-class Python SDK built the Playwright way.</td><td>CAP-01</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/49">#49</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T02</span></td><td><strong>Post-conditions on steps.</strong> Steps declare what must be true afterwards.</td><td>CAP-12, ADR-004</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/27">#27</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T03</span></td><td><strong>Healing rung 1: alternate fingerprint strategies.</strong> Recover moved or renamed elements without any model call.</td><td>CAP-12, ADR-005</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/28">#28</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T04</span></td><td><strong>Healing rung 2: structural diff against the last good snapshot.</strong> Recover from layout changes by diffing trees.</td><td>CAP-12, ADR-005</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/29">#29</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T05</span></td><td><strong>Desktop on macOS (agent-desktop, AX).</strong> macOS desktop automation.</td><td>CAP-07</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/50">#50</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T06</span></td><td><strong>Desktop on Linux (agent-desktop, AT-SPI).</strong> Linux desktop automation.</td><td>CAP-07</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/52">#52</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T07</span></td><td><strong>Screenshot provider with coordinate fallback.</strong> Capture and coordinate actions for UIs with no accessibility tree.</td><td>CAP-08</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/68">#68</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T08</span></td><td><strong>Local encrypted vault and OS keychain.</strong> A built-in secret store plugin.</td><td>CAP-20</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/33">#33</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T09</span></td><td><strong>Trace bundle and OpenTelemetry export.</strong> A portable record of every run.</td><td>CAP-21</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/31">#31</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T10</span></td><td><strong>Trace viewer v1.</strong> Inspect failed and healed runs.</td><td>CAP-21</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/32">#32</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T11</span></td><td><strong><code>taskwright fix &lt;run-id&gt;</code> v1.</strong> Let a coding agent repair a failed run.</td><td>CAP-21</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/35">#35</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T12</span></td><td><strong>API steps from OpenAPI specs.</strong> APIs before UIs: typed API steps.</td><td>CAP-25</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/21">#21</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T13</span></td><td><strong>Excel helpers.</strong> Read and write spreadsheets in flows.</td><td>CAP-26</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/22">#22</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T14</span></td><td><strong>PDF helpers.</strong> Read, fill and generate PDFs in flows.</td><td>CAP-26</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/23">#23</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T15</span></td><td><strong>Email helpers: IMAP/SMTP and Microsoft Graph.</strong> Send and read email in flows.</td><td>CAP-26</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/24">#24</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T16</span></td><td><strong><code>taskwright test</code>: run flows against recorded snapshots.</strong> Flows are tested like code.</td><td>CAP-27</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/34">#34</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T17</span></td><td><strong>AI step primitives and model provider layer.</strong> Explicit, typed AI steps.</td><td>CAP-28</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/25">#25</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T18</span></td><td><strong>Plugin hooks and single-file plugins.</strong> Guards and extensions in one file.</td><td>CAP-10, ADR-003</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/69">#69</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T19</span></td><td><strong>Ten reference automations with tests.</strong> Realistic examples that prove the product.</td><td>—</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/36">#36</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T20</span></td><td><strong>Quickstart and concepts docs.</strong> Users can start without help.</td><td>—</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/16">#16</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T21</span></td><td><strong>Public alpha release (npm and PyPI).</strong> Ship the alpha.</td><td>—</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/37">#37</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T22</span></td><td><strong>Phase 1 exit test suite.</strong> The automated test whose green run proves Phase 1 is done.</td><td>—</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/70">#70</a></td><td><span class="badge">Planned</span></td></tr>
         </tbody>
       </table>
     </div>
-    <p><strong>Phase 2 Exit Criteria:</strong> Intentionally mutating a target UI triggers automatic self-healing, succeeds with verified post-conditions, updates <code>rpa.lock.json</code>, and generates a clean Git PR; a Windows Java Swing fixture passes the TCK.</p>
+    <div class="callout callout-success">
+      <div class="callout-title">Phase 1 exit test (automated)</div>
+      All ten reference automations pass in CI on their target OS in both TypeScript and Python; mutated fixture UIs are recovered by rungs 1–2 with post-conditions passing; packages install cleanly from npm and PyPI on all three OSes.
+    </div>
 
-    <!-- PHASE 3 -->
-    <h2>Phase 3 — Durable Orchestration Plane, HITL &amp; Observability</h2>
-    <p><strong>Goal:</strong> Deliver a turnkey, self-hostable open-source RPA Control Plane matching legacy enterprise ops (durability, queues, schedules, vault, live human takeover, and time-travel debugging).</p>
-    <div class="table-wrap">
+    <h2>Phase 2 — Healing Pull Requests &amp; Legacy Reach</h2>
+    <p><strong>Goal:</strong> The full self-healing loop and the hard enterprise surfaces.</p>
+    <p><em>Epics: split into task issues when this phase starts.</em></p>
+<div class="table-wrap">
       <table>
-        <thead>
-          <tr><th>Task ID</th><th>High-Level Task</th><th>Linked Capabilities</th><th>Status</th></tr>
-        </thead>
+        <thead><tr><th>ID</th><th>Task</th><th>Linked</th><th>Issue</th><th>Status</th></tr></thead>
         <tbody>
-          <tr id="PH3-T01">
-            <td><span class="id-tag">PH3-T01</span></td>
-            <td><strong>Pi-Durable Execution Backend (SQLite / Postgres):</strong> Build append-only event log (<code>commit_seq</code>), crash recovery, multi-day sleeps/alarms, and real-time WebSocket session streaming behind <code>ExecutorService</code>.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-16">CAP-16</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH3-T02">
-            <td><span class="id-tag">PH3-T02</span></td>
-            <td><strong>Work Queues, Triggers &amp; Worker Fleet Dispatch:</strong> Implement transactional queues (idempotency, priorities, SLAs, DLQ replay), Cron/Webhook/Event triggers, and Control Plane ↔ remote OS Worker dispatch.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-17">CAP-17</a>, <a href="../product/features-and-capabilities.html#CAP-18">CAP-18</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH3-T03">
-            <td><span class="id-tag">PH3-T03</span></td>
-            <td><strong>HITL Action Center &amp; Live Takeover:</strong> Ship auto-generated approval forms (from Zod/Pydantic), Slack/Teams webhook plugin, and live WebRTC/noVNC browser/desktop takeover with pause/resume.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-19">CAP-19</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH3-T04">
-            <td><span class="id-tag">PH3-T04</span></td>
-            <td><strong>Secrets &amp; Persistent Authenticated Session Vault:</strong> Implement encrypted credential store with blind injection (<code>vault.fillSecret</code>), pluggable vault interface, and managed SSO browser profile storage.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-20">CAP-20</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH3-T05">
-            <td><span class="id-tag">PH3-T05</span></td>
-            <td><strong>Time-Travel Trace Viewer &amp; <code>taskwright fix</code>:</strong> Build synchronized <code>.rpatrace</code> bundle format, interactive web trace viewer, and CLI workflow letting coding agents inspect and patch failed production runs.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-21">CAP-21</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
+          <tr><td><span class="id-tag">PH2-T01</span></td><td><strong>Healing rung 3: small-model element match.</strong> Recover elements a deterministic rung cannot, using a small model on the accessibility tree.</td><td>CAP-12</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/30">#30</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH2-T02</span></td><td><strong>Healing rungs 4–6 and healing pull requests.</strong> Local vision grounding, budgeted frontier model on redacted screenshots, then a person; accepted heals open reviewed pull requests.</td><td>CAP-08, CAP-12</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/47">#47</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH2-T03</span></td><td><strong>PII redaction, per-flow model policy and Threat Model v1.</strong> Nothing sensitive leaves the machine without policy; threat model covers prompt injection and heal permissions.</td><td>CAP-24</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/44">#44</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH2-T04</span></td><td><strong>Recorder to code.</strong> Record human web and desktop actions into idiomatic TypeScript or Python plus lockfile.</td><td>CAP-13</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/46">#46</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH2-T05</span></td><td><strong>Java Swing/AWT provider (Java Access Bridge sidecar).</strong> Automate legacy Java apps with a 32/64-bit Access Bridge sidecar.</td><td>CAP-14</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/71">#71</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH2-T06</span></td><td><strong>Network-to-API promotion.</strong> Turn UI steps into direct typed HTTP calls using captured traffic.</td><td>CAP-15</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/54">#54</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH2-T07</span></td><td><strong>XPath structural queries.</strong> Expressive structural queries for complex grids.</td><td>CAP-04</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/72">#72</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH2-T08</span></td><td><strong>Healing benchmark, canary runs and AI step evaluation.</strong> Published heal success rate and continuous evaluation of AI steps.</td><td>CAP-12, CAP-28</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/48">#48</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH2-T09</span></td><td><strong>Phase 2 exit test suite.</strong> The automated test whose green run proves Phase 2 is done.</td><td>—</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/73">#73</a></td><td><span class="badge">Planned</span></td></tr>
         </tbody>
       </table>
     </div>
-    <p><strong>Phase 3 Exit Criteria:</strong> Single-command <code>taskwright dev</code> and Docker Compose Control Plane survive mid-run worker crashes, pause for live human takeover on a 2FA screen, resume cleanly, and produce a replayable trace bundle.</p>
+    <div class="callout callout-success">
+      <div class="callout-title">Phase 2 exit test (automated)</div>
+      A mutated fixture UI is healed with the post-condition passing and a pull request is opened containing the lockfile diff and evidence; the Java Swing fixture passes the TCK on Windows CI; the healing benchmark result is published.
+    </div>
 
-    <!-- PHASE 4 -->
-    <h2>Phase 4 — Enterprise Scale, Orchestrator Plugins &amp; Ecosystem</h2>
-    <p><strong>Goal:</strong> Cement Taskwright as the enterprise-ready, ecosystem-connected standard with swappable orchestrators, document/agent intelligence, compliance governance, and a community plugin registry.</p>
-    <div class="table-wrap">
+    <h2>Phase 3 — Control Plane &amp; Unattended Operations</h2>
+    <p><strong>Goal:</strong> Teams run production automations unattended, with queues, people in the loop and audit.</p>
+    <p><em>Epics: split into task issues when this phase starts.</em></p>
+<div class="table-wrap">
       <table>
-        <thead>
-          <tr><th>Task ID</th><th>High-Level Task</th><th>Linked Capabilities</th><th>Status</th></tr>
-        </thead>
+        <thead><tr><th>ID</th><th>Task</th><th>Linked</th><th>Issue</th><th>Status</th></tr></thead>
         <tbody>
-          <tr id="PH4-T01">
-            <td><span class="id-tag">PH4-T01</span></td>
-            <td><strong>Temporal Executor Plugin &amp; Airflow / ADK Connectors:</strong> Ship <code>@taskwright/executor-temporal</code>, <code>taskwright-airflow</code> Operator, and official Google ADK <code>McpToolset</code> integration guides.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-22">CAP-22</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH4-T02">
-            <td><span class="id-tag">PH4-T02</span></td>
-            <td><strong>Typed Document AI &amp; Uniform Agent/Flow Composition:</strong> Ship schema-validated PDF/invoice extraction + ADK-style composable Agentic Nodes unified on the durable event log.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-23">CAP-23</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH4-T03">
-            <td><span class="id-tag">PH4-T03</span></td>
-            <td><strong>Enterprise Vault, Governance &amp; Audit Plugins:</strong> Ship HashiCorp/AWS/CyberArk vault adapters, SSO/RBAC, OpenTelemetry/SIEM immutable audit exports, and policy guardrails.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-24">CAP-24</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH4-T04">
-            <td><span class="id-tag">PH4-T04</span></td>
-            <td><strong>Snapshot-Forkable Sandbox Fleets:</strong> Integrate Steel Browser, containerized Linux Xvfb desktops, and microVM/Lume snapshot-forking ("login once, fork many parallel workers").</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-24">CAP-24</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
-          <tr id="PH4-T05">
-            <td><span class="id-tag">PH4-T05</span></td>
-            <td><strong>Community Plugin &amp; Domain Pack Registry:</strong> Launch curated catalog for community providers (SAP, Mainframe, Excel) and reusable ERP flow packs with automated TCK badges.</td>
-            <td><a href="../product/features-and-capabilities.html#CAP-24">CAP-24</a></td>
-            <td><span class="badge">Planned</span></td>
-          </tr>
+          <tr><td><span class="id-tag">PH3-T01</span></td><td><strong>Full journal: sleeps, signals, Postgres, remote dispatch.</strong> Long-running flows across workers on Postgres.</td><td>CAP-16, ADR-004</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/7">#7</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH3-T02</span></td><td><strong>Control plane service with scheduler and triggers.</strong> A self-hostable service for schedules, webhooks and event triggers.</td><td>CAP-18</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/38">#38</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH3-T03</span></td><td><strong>Work queues with idempotency keys.</strong> Transactional queues with priorities, retries and dead-letter replay.</td><td>CAP-17</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/39">#39</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH3-T04</span></td><td><strong>Human task inbox and live takeover.</strong> People approve, correct and take over runs, then hand back.</td><td>CAP-19</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/41">#41</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH3-T05</span></td><td><strong>Session and identity vault, external vault plugins.</strong> Managed sessions and CyberArk / HashiCorp / AWS plugins.</td><td>CAP-20</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/43">#43</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH3-T06</span></td><td><strong>RBAC, audit log and release approvals.</strong> Who can run, change and approve what — recorded.</td><td>CAP-24</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/42">#42</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH3-T07</span></td><td><strong>Machine pool and unattended Windows workers.</strong> Workers that run unattended: locked screens, RDP, auto-logon, hardening guide.</td><td>CAP-07</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/40">#40</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH3-T08</span></td><td><strong>Run-time MCP server exposing flows as tools.</strong> Other agents can call published flows as tools.</td><td>CAP-05</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/45">#45</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH3-T09</span></td><td><strong>Phase 3 exit test suite.</strong> The automated test whose green run proves Phase 3 is done.</td><td>—</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/74">#74</a></td><td><span class="badge">Planned</span></td></tr>
         </tbody>
       </table>
     </div>
-    <p><strong>Phase 4 Exit Criteria:</strong> Same workflow executes interchangeably on local Pi-Durable and Temporal; enterprises deploy governed multi-worker fleets with external vaults, SSO, and community Domain Packs.</p>
+    <div class="callout callout-success">
+      <div class="callout-title">Phase 3 exit test (automated)</div>
+      With the Docker Compose control plane: a worker killed mid-run is resumed on another worker without repeating side effects; a 2FA screen pauses for live takeover and resumes; every action appears in the audit log.
+    </div>
+
+    <h2>Phase 4 — Ecosystem &amp; Scale</h2>
+    <p><strong>Goal:</strong> Taskwright as an ecosystem: other orchestrators, document intelligence, more drivers, shared plugins and a hosted offering.</p>
+    <p><em>Epics: split into task issues when this phase starts.</em></p>
+<div class="table-wrap">
+      <table>
+        <thead><tr><th>ID</th><th>Task</th><th>Linked</th><th>Issue</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td><span class="id-tag">PH4-T01</span></td><td><strong>Temporal executor, Airflow operator and ADK guide.</strong> Adopt Taskwright inside existing orchestrators.</td><td>CAP-22</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/51">#51</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH4-T02</span></td><td><strong>Document AI and agent nodes on the durable log.</strong> Schema-validated document extraction and agent steps in the same journal.</td><td>CAP-23</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/75">#75</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH4-T03</span></td><td><strong>SAP GUI, Citrix and terminal drivers.</strong> First-party or community drivers for the hardest enterprise surfaces.</td><td>CAP-09</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/53">#53</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH4-T04</span></td><td><strong>Sandbox fleets: log in once, fork many workers.</strong> Snapshot-forkable browser and desktop sandboxes.</td><td>CAP-24</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/55">#55</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH4-T05</span></td><td><strong>Plugin and domain pack registry.</strong> A curated catalog with TCK badges.</td><td>CAP-24</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/56">#56</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH4-T06</span></td><td><strong>Generated low-code view of flows.</strong> A visual view generated from code, never the source of truth.</td><td>—</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/57">#57</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH4-T07</span></td><td><strong>Process mining and SOP or video to automation.</strong> Draft flows from recorded work and documents.</td><td>—</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/58">#58</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH4-T08</span></td><td><strong>Hosted cloud offering.</strong> Managed control plane and sandboxes as the sustainability model.</td><td>—</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/59">#59</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH4-T09</span></td><td><strong>Phase 4 exit test suite.</strong> The automated test whose green run proves Phase 4 is done.</td><td>—</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/76">#76</a></td><td><span class="badge">Planned</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout callout-success">
+      <div class="callout-title">Phase 4 exit test (automated)</div>
+      The same workflow passes the identical ADR-004 contract suite on the built-in journal and on Temporal; a community plugin installed from the registry passes the TCK in CI.
+    </div>
+
+    <h2>Risks</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Risk</th><th>Mitigation</th></tr></thead>
+        <tbody>
+          <tr><td>agent-desktop is young (first release 2026) and concentrated on one main maintainer</td><td>Spike G-S01 first; every driver sits behind the <code>DriverProvider</code> contract and the TCK, so it can be swapped (cua-driver, Terminator).</td></tr>
+          <tr><td>No local Windows machine for the Windows-first desktop work</td><td>Develop and prove on GitHub Actions Windows runners with uploaded screenshots and logs; cloud VM for debugging; G-S01 decides whether Phase 0 desktop stays on Windows.</td></tr>
+          <tr><td>Desktop reliability varies widely across legacy apps</td><td>Fixture apps in CI; screenshot fallback; "supported" only means covered by a test.</td></tr>
+          <tr><td>Healing becomes untrustworthy</td><td>Post-conditions required for any heal; production never rewrites lockfiles; heals go through reviewed pull requests; published benchmark.</td></tr>
+          <tr><td>Scope too broad for a small team</td><td>Strict phase exit tests; later-phase items stay as epics until their phase starts.</td></tr>
+          <tr><td>Licence contamination</td><td>Only permissive dependencies in core; copyleft tools only as optional out-of-process plugins.</td></tr>
+          <tr><td>Two-runtime friction for Python users</td><td>Kernel bundled in the wheel (spike G-S03); Python SDK ships in the first public release.</td></tr>
+        </tbody>
+      </table>
+    </div>
 
     <footer class="doc-footer">
-      <a href="index.html">← SDLC Hub</a>
+      <a href="testing-and-proof.html">← Testing &amp; Proof</a>
       <a href="requirements/_template-prd.html">Next: PRD Template →</a>
     </footer>
   </main>

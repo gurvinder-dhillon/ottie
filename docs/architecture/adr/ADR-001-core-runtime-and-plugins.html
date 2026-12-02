@@ -10,7 +10,8 @@
   <main class="content">
     <div class="doc-meta">
       <span class="id-tag">ADR-001</span>
-      <span class="badge badge-green">Status: Accepted</span>
+      <span class="badge badge-green">Status: Accepted (language decision)</span>
+      <span class="badge badge-purple">Amended by ADR-003</span>
       <span class="badge badge-blue">Tier 2 · Append-Only Decision Record</span>
     </div>
 
@@ -18,6 +19,13 @@
     <p class="lead">
       Defines the core implementation language, internal plugin container, user extension model, and native driver integration boundary for Taskwright.
     </p>
+
+    <div class="callout callout-warn">
+      <div class="callout-title">Amendment — 2026-12-01</div>
+      <p><strong>Still in force:</strong> decision 1 (TypeScript core, Playwright model) and decision 4 (consume Playwright and <code>agent-desktop</code> behind the <code>DriverProvider</code> contract, no forking). The core language was re-reviewed with the alternatives below and confirmed: Playwright for Python itself drives a Node engine, and Python plugins run out-of-process whatever the core language is.</p>
+      <p><strong>Replaced by ADR-003:</strong> decisions 2 (Cordis spine), 3 (Pi-style extensions as a separate system) and 5 (a separate driver protocol) are merged into one plugin contract with in-process and stdio hosts. Cordis is no longer a dependency.</p>
+      <p><strong>Added:</strong> the Python SDK is generated from the protocol schemas and ships with the kernel bundled inside the wheel (spike G-S03); it is part of the first public release. <code>agent-desktop</code> is pending spike G-S01. The latency figures in section 3 are estimates until a benchmark in the repo reproduces them.</p>
+    </div>
 
     <h2>1. Context</h2>
     <p>

@@ -1,0 +1,5 @@
+# Local Claude Code settings (preview server config etc.)
+.claude/
+
+# OS / editor
+.DS_Store

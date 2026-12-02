@@ -28,21 +28,32 @@
       title: "Architecture",
       tier: "Living",
       items: [
-        { title: "System Architecture", path: "architecture/system-architecture.html", keywords: "cordis two-plane kernel orchestrator pi-durable adk mcp" },
-        { title: "Plugin & SDK Design", path: "architecture/plugin-and-sdk-design.html", keywords: "DriverProvider UiNode json-rpc sap python typescript sdk" },
+        { title: "System Architecture", path: "architecture/system-architecture.html", keywords: "two-plane kernel control plane journal mcp healing" },
+        { title: "Plugin & SDK Design", path: "architecture/plugin-and-sdk-design.html", keywords: "definePlugin DriverProvider UiNode json-rpc stdio sap python typescript sdk" },
         { title: "Reference Libraries", path: "architecture/reference-libraries.html", keywords: "playwright agent-desktop cua terminator platynui pyjab licenses" },
-        { title: "ADR-001: Core Runtime", path: "architecture/adr/ADR-001-core-runtime-and-plugins.html", keywords: "adr typescript cordis rust latency benchmark" },
-        { title: "ADR-002: Repo Structure", path: "architecture/adr/ADR-002-initial-repo-structure.html", keywords: "adr monorepo folder structure packages plugins" }
+        { title: "Threat Model", path: "architecture/threat-model.html", keywords: "security secrets mcp prompt injection plugins redaction" },
+        { title: "ADR-001: Core Runtime", path: "architecture/adr/ADR-001-core-runtime-and-plugins.html", keywords: "adr typescript playwright model latency python" },
+        { title: "ADR-002: Repo Structure", path: "architecture/adr/ADR-002-initial-repo-structure.html", keywords: "adr monorepo folder structure packages plugins fixtures" },
+        { title: "ADR-003: Plugin Model", path: "architecture/adr/ADR-003-single-plugin-model.html", keywords: "adr plugin definePlugin stdio in-process disposal hooks" },
+        { title: "ADR-004: Step Contract", path: "architecture/adr/ADR-004-step-execution-contract.html", keywords: "adr durable journal at-least-once idempotency check resume" },
+        { title: "ADR-005: Lockfile Format", path: "architecture/adr/ADR-005-lockfile-format.html", keywords: "adr lockfile fingerprint healing keys merge" }
       ]
     },
     {
       title: "SDLC & Delivery",
       tier: "Internal",
       items: [
-        { title: "SDLC Hub & Governance", path: "sdlc/index.html", keywords: "sdlc staleness traceability requirements stories workflow" },
-        { title: "Phased Roadmap & Tasks", path: "sdlc/roadmap.html", keywords: "phases tasks PH0 PH1 PH2 PH3 PH4 exit criteria" },
-        { title: "PRD Template", path: "sdlc/requirements/_template-prd.html", keywords: "prd requirement template FR NFR" },
-        { title: "Story Template", path: "sdlc/stories/_template-story.html", keywords: "epic user story template acceptance criteria" }
+        { title: "SDLC Hub & Governance", path: "sdlc/index.html", keywords: "sdlc github issues milestones labels traceability workflow" },
+        { title: "Testing & Proof", path: "sdlc/testing-and-proof.html", keywords: "testing definition of done proof ci tck fixtures evals" },
+        { title: "Phased Roadmap & Tasks", path: "sdlc/roadmap.html", keywords: "phases tasks gate spikes PH0 PH1 PH2 PH3 PH4 exit tests" },
+        { title: "PRD Template", path: "sdlc/requirements/_template-prd.html", keywords: "prd requirement template FR NFR proof plan" }
+      ]
+    },
+    {
+      title: "Research",
+      tier: "Archive",
+      items: [
+        { title: "Code-First RPA Blueprint", path: "research/code-first-rpa-blueprint.html", keywords: "research landscape uipath robocorp sources build fork" }
       ]
     }
   ];
@@ -138,7 +149,7 @@
   backdrop.className = "search-backdrop";
   backdrop.innerHTML = `
     <div class="search-modal">
-      <input class="search-input" id="tw-search-input" type="text" placeholder="Jump to any Taskwright doc (e.g., moat, sap, cordis, roadmap, ADR)..." />
+      <input class="search-input" id="tw-search-input" type="text" placeholder="Jump to any Taskwright doc (e.g., moat, sap, plugin, roadmap, ADR)..." />
       <div class="search-results" id="tw-search-results"></div>
     </div>
   `;

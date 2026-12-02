@@ -27,7 +27,7 @@
     <div class="diagram-box">
       <div class="mermaid">
 flowchart LR
-    W1["1. Zero-Friction CLI + MCP\n(npx taskwright init)"] --> W2["2. AI Coding Agent Builds 1st Bot\n(Web + Desktop in 5 mins)"]
+    W1["1. Zero-Friction CLI + MCP\n(npx taskwright init)"] --> W2["2. AI Coding Agent Builds 1st Bot\n(Web + Desktop, verified by tests)"]
     W2 --> W3["3. Team Commits Bots to Git\n(Self-Healing Lockfile + Trace Viewer)"]
     W3 --> W4["4. Ops Deploys Control Plane\n(Queues, Vault, HITL Takeover)"]
     W4 --> W5["5. Enterprise Expansion\n(SSO, RBAC, Audit, Fleet, Cloud/SLA)"]
@@ -86,7 +86,7 @@ flowchart LR
           <tr>
             <td><strong>Taskwright OSS (Core)</strong></td>
             <td><strong>Apache 2.0</strong> (Self-Hosted / Local / CI)</td>
-            <td>Full Automation Kernel, TS &amp; Python SDKs, MCP Server, Playwright + agent-desktop + Java JAB + Vision providers, Self-Healing Lockfile, Pi-Durable SQLite/Postgres runner, Basic Web UI, Queues, Trace Viewer, Temporal/Airflow connectors.</td>
+            <td>Full Automation Kernel, TS &amp; Python SDKs, MCP Server, Playwright + agent-desktop + Java Access Bridge + screenshot plugins, self-healing lockfiles, built-in SQLite/Postgres step journal, Basic Web UI, Queues, Trace Viewer, Temporal/Airflow connectors.</td>
             <td>Individual devs, QA engineers, startups, OSS community, internal teams.</td>
           </tr>
           <tr>
@@ -108,8 +108,8 @@ flowchart LR
     <h2>4. Investor Narrative (Why This Category Is Massive)</h2>
     <ul>
       <li><strong>Proven Multi-Billion-Dollar Demand:</strong> Enterprise RPA is already a massive, entrenched budget line—unlike speculative AI categories, buyers already have allocated headcount and ROI metrics for UI process automation.</li>
-      <li><strong>Structural Architectural Disruption:</strong> AI coding agents broke the legacy drag-and-drop moat overnight, while token economics and reliability constraints block pure LLM agents from owning enterprise ops. Taskwright captures the synthesis.</li>
-      <li><strong>Superior Economics &amp; Retention:</strong> Once a company builds 50+ workflows, reusable Domain Packs, and <code>rpa.lock.json</code> fleets on Taskwright's Control Plane and Trace/Vault layer, retention is extraordinarily sticky—without resorting to anti-developer lock-in.</li>
+      <li><strong>Structural Architectural Disruption:</strong> AI coding agents are eroding the legacy drag-and-drop moat, while token economics and reliability constraints block pure LLM agents from owning enterprise ops. Taskwright captures the synthesis.</li>
+      <li><strong>Superior Economics &amp; Retention:</strong> Once a company builds dozens of workflows, reusable domain packs and lockfile histories on Taskwright's control plane, trace and vault layer, switching costs are real—without relying on a proprietary format.</li>
     </ul>
 
     <footer class="doc-footer">

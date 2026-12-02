@@ -1,0 +1,31 @@
+name: Spike
+description: A time-boxed investigation that ends in written findings and a decision.
+title: "G-Sxx: Spike: "
+labels: ["type: spike"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question to answer
+      description: The decision this spike unblocks.
+    validations:
+      required: true
+  - type: textarea
+    id: approach
+    attributes:
+      label: Approach
+      description: What will be built or measured. Spike code lives in the repo (spikes/) so results are reproducible.
+    validations:
+      required: true
+  - type: textarea
+    id: success
+    attributes:
+      label: Evidence that settles it
+      description: The runnable script, CI job, recording or numbers that will back the conclusion.
+    validations:
+      required: true
+  - type: textarea
+    id: findings
+    attributes:
+      label: Findings and decision
+      description: Fill in before closing. Link the ADR it confirms or amends.

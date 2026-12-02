@@ -21,7 +21,7 @@
 
     <h2>1. Real-World Hybrid Workflow (One Script, All Surfaces)</h2>
     <p>
-      In Taskwright, a single workflow seamlessly crosses Web, Native Desktop, Legacy Java, Vision, and Human-in-the-Loop approvals with shared state, secrets, durability, and one synchronized trace timeline:
+      In Taskwright, one workflow can cross web, native desktop, legacy Java, screenshots and human approvals with shared state, secrets, durability and one trace timeline. This is the <strong>target state</strong>; the comments show the phase in which each part arrives (see <a href="../sdlc/roadmap.html">Roadmap</a>).
     </p>
 
 <pre><code>import { workflow, z } from "@taskwright/sdk";
@@ -34,23 +34,23 @@ const InvoiceSchema = z.object({
 
 export const reconcileVendorInvoice = workflow({
   id: "finance.reconcile-invoice",
-  queue: "ap-invoices",
+  queue: "ap-invoices",                              // queues: Phase 3
   async run(ctx, item: { portalUrl: string }) {
-    // 1. Web Browser (Playwright Provider — deterministic, $0 LLM)
-    const pdfPath = await ctx.step("download-invoice", async () => {
+    // 1. Web (Playwright plugin, no model calls) — Phase 0
+    const pdfPath = await ctx.step("download-invoice", async () =&gt; {
       const page = await ctx.web.open(item.portalUrl, { sessionProfile: "vendor-prod" });
-      await ctx.vault.fillSecret(page, "#pin", "VENDOR_PORTAL_PIN"); // Blind injection
+      await page.locator("#pin").fill(ctx.secrets.ref("VENDOR_PORTAL_PIN")); // value injected by the driver
       return page.getByRole("link", { name: "Download Latest PDF" }).download();
     });
 
-    // 2. Typed Document AI + Confidence Routing
-    const { data: invoice, confidence } = await ctx.step("parse-pdf", () =>
-      ctx.doc.extract(pdfPath, InvoiceSchema)
+    // 2. Typed AI extraction with confidence — Phase 1
+    const { data: invoice, confidence } = await ctx.step("parse-pdf", () =&gt;
+      ctx.ai.extract(pdfPath, InvoiceSchema)
     );
 
-    // 3. Durable Human-in-the-Loop (pauses cleanly for hours/days with zero compute held)
+    // 3. Durable human approval, no compute held while waiting — Phase 3
     if (confidence &lt; 0.92 || invoice.amount &gt; 10_000) {
-      const decision = await ctx.hitl.approve({
+      const decision = await ctx.human.approve({
         title: `Approve #${invoice.invoiceNo} ($${invoice.amount})`,
         schema: InvoiceSchema,
         initialData: invoice,
@@ -58,20 +58,24 @@ export const reconcileVendorInvoice = workflow({
       if (!decision.approved) return { status: "rejected" };
     }
 
-    // 4. Native Desktop ERP (agent-desktop Provider — Playwright locators + XPath)
-    await ctx.step("enter-in-erp", async () => {
-      const erp = await ctx.desktop.attach({ app: "AcmeERP" });
+    // 4. Windows desktop ERP (agent-desktop plugin) — Phase 0
+    const erp = await ctx.desktop.attach({ app: "AcmeERP" });
+    await ctx.step("enter-invoice", async () =&gt; {
       await erp.locator("role=textbox[name='Vendor']").fill(invoice.vendor);
-      await erp.xpath("//Table[@name='Lines']//Row[last()]/Cell[3]").fill(String(invoice.amount));
-      await erp.act("Post Document", { assertAfter: "Document posted banner is visible" });
+      await erp.locator("role=textbox[name='Amount']").fill(String(invoice.amount));
+    });
+    await ctx.step("post-invoice", async () =&gt; {           // state-changing: safe to resume (ADR-004)
+      await erp.locator("role=button[name='Post']").click();
+    }, {
+      check: () =&gt; erp.locator(`role=row[name*='${invoice.invoiceNo}'] &gt;&gt; text=Posted`).isVisible(),
+      postCondition: () =&gt; erp.locator("text=Document posted").isVisible(),
     });
 
-    // 5. Legacy Java Swing Treasury App (auto-routed to Java JAB Provider) + Vision fallback
-    await ctx.step("authorize-payment", async () => {
+    // 5. Legacy Java Swing app (Java Access Bridge plugin) — Phase 2
+    await ctx.step("authorize-payment", async () =&gt; {
       const bank = await ctx.desktop.attach({ title: "Treasury Client" });
       await bank.locator("role=button[name='Authorize']").click();
-      await bank.vision.click("green confirm checkmark", { redactPii: true });
-    });
+    }, { retry: "never" });                               // never auto-retry a payment
 
     return { status: "reconciled", invoiceNo: invoice.invoiceNo };
   },
@@ -79,12 +83,12 @@ export const reconcileVendorInvoice = workflow({
 
     <h2>2. User Journeys by Audience</h2>
 
-    <h3>A. AI Coding Agent + Developer (Authoring in Minutes)</h3>
+    <h3>A. AI Coding Agent + Developer</h3>
     <ol>
-      <li>Developer runs <code>npx taskwright init</code> and enables the built-in <strong>Taskwright MCP Server</strong> in Claude Code, Cursor, Antigravity, or Pi.</li>
+      <li>Developer runs <code>npx taskwright init</code> and enables the built-in <strong>Taskwright MCP Server</strong> in Claude Code, Cursor, Codex or another MCP-capable agent.</li>
       <li>Developer tells the agent: <em>"Log into our staging portal, export the monthly CSV, open it in LibreOffice/Excel, and upload the summary."</em></li>
-      <li>The agent uses Taskwright's live <strong>CUA / Snapshot-Ref MCP tools</strong> to explore both the browser and desktop app, verifies each step, and writes clean, typed TypeScript or Python code + <code>rpa.lock.json</code> into Git.</li>
-      <li>The workflow now runs in production deterministically at zero LLM cost—and if a button moves next month, Taskwright self-heals and opens a Git PR.</li>
+      <li>The agent uses Taskwright's <strong>MCP tools</strong> (<code>snapshot</code>, <code>try_step</code>, <code>run</code>) to explore both the browser and the desktop app, verifies each step, and writes typed TypeScript or Python code plus the flow's lockfile into Git.</li>
+      <li>The workflow runs deterministically with no model calls. If a button moves next month, Taskwright heals it, checks the post-condition, and proposes the fix as a pull request.</li>
     </ol>
 
     <h3>B. QA &amp; Test Automation Teams</h3>
@@ -96,58 +100,59 @@ export const reconcileVendorInvoice = workflow({
     <h3>C. Enterprise RPA &amp; Ops Teams</h3>
     <ul>
       <li>Deploy Taskwright Control Plane via Docker/Kubernetes with <strong>Work Queues</strong>, <strong>Cron/Event Triggers</strong>, <strong>CyberArk/HashiCorp Vault</strong>, and <strong>Slack/Teams HITL approvals</strong>.</li>
-      <li>When an unattended bot hits unexpected 2FA or a CAPTCHA, an operator clicks <strong>Take Control</strong> in the Web Action Center (live WebRTC/noVNC takeover), resolves the prompt in 10 seconds, and hands control straight back to the bot.</li>
+      <li>When an unattended bot hits unexpected 2FA or a CAPTCHA, an operator clicks <strong>Take Control</strong> in the Web Action Center (live WebRTC/noVNC takeover), resolves the prompt, and hands control back to the bot. Taskwright does not try to bypass CAPTCHAs.</li>
     </ul>
 
     <h3>D. Platform Teams Already Running Temporal, Airflow, or Google ADK</h3>
     <ul>
-      <li><strong>Temporal users:</strong> Add <code>@taskwright/executor-temporal</code> in <code>rpa.yml</code>—every <code>ctx.step()</code> runs as a Temporal Activity automatically.</li>
+      <li><strong>Temporal users:</strong> Add <code>@taskwright/executor-temporal</code> in <code>taskwright.config.ts</code>—every <code>ctx.step()</code> runs as a Temporal Activity, and the executor passes the same ADR-004 contract suite as the built-in journal.</li>
       <li><strong>Airflow / Dagster / Kestra users:</strong> Invoke Taskwright flows from existing DAGs via the thin <code>TaskwrightOperator</code>, Python SDK, or CLI.</li>
-      <li><strong>Google ADK / LangGraph / Pi users:</strong> Mount Taskwright's MCP Server via <code>McpToolset</code> to give existing AI agents rock-solid Web + Desktop + Java + Vision hands.</li>
+      <li><strong>Google ADK / LangGraph users:</strong> Mount Taskwright's MCP server via <code>McpToolset</code> to give existing AI agents reliable web and desktop hands.</li>
     </ul>
 
-    <h2>3. How Users Extend Taskwright (Zero Gatekeeping)</h2>
+    <h2>3. How Users Extend Taskwright</h2>
     <p>
-      Users never wait on core maintainers to support a proprietary enterprise app, custom guardrail, or internal tool. Taskwright provides <strong>three clean extension surfaces</strong>:
+      Users never wait on core maintainers to support a proprietary enterprise app, custom guardrail, or internal tool. Taskwright has <strong>one plugin contract</strong> (ADR-003), used three ways:
     </p>
 
     <div class="grid-3">
       <div class="card">
-        <h3>1. Pi-Style 1-File Extensions</h3>
-        <p>Drop a <code>.ts</code> file into <code>.taskwright/extensions/</code> with live <code>/reload</code> for approval gates, domain allowlists, PII scrubbing, or custom telemetry hooks.</p>
+        <h3>1. Single-File Plugins</h3>
+        <p>Drop a <code>.ts</code> file into <code>.taskwright/plugins/</code> for approval gates, domain allow-lists, masking rules or custom telemetry hooks.</p>
       </div>
       <div class="card">
-        <h3>2. Polyglot Driver Plugins</h3>
-        <p>Write a 40-line <strong>Python or TypeScript</strong> JSON-RPC/stdio plugin (e.g., SAP GUI Scripting via <code>win32com</code>, Mainframe 3270, custom ERP) and register it in <code>rpa.yml</code>.</p>
+        <h3>2. Driver Plugins in Any Language</h3>
+        <p>Write a small <strong>Python or TypeScript</strong> driver that runs over stdio (for example SAP GUI Scripting via <code>win32com</code>, mainframe 3270, an in-house ERP) and register it, pinned, in <code>taskwright.config.ts</code>.</p>
       </div>
       <div class="card">
         <h3>3. Reusable Domain Packs</h3>
-        <p>Publish versioned npm/PyPI packs (e.g., <code>@acme/taskwright-sap</code>) bundling reusable sub-flows, pre-verified <code>rpa.lock.json</code> selectors, and MCP tool descriptions.</p>
+        <p>Publish versioned npm/PyPI packs (e.g., <code>@acme/taskwright-sap</code>) bundling reusable sub-flows, their lockfiles and tests, and MCP tool descriptions.</p>
       </div>
     </div>
 
-    <h3>Example: User-Built 20-Line Security Gate (Pi Style)</h3>
-<pre><code>// .taskwright/extensions/wire-transfer-guard.ts
-import { defineExtension } from "@taskwright/sdk";
+    <h3>Example: A Security Guard in One File</h3>
+<pre><code>// .taskwright/plugins/wire-transfer-guard.ts
+import { definePlugin } from "@taskwright/sdk";
 
-export default defineExtension((tw) =&gt; {
-  tw.beforeAction(async (ctx, action, next) =&gt; {
-    if (action.targetName?.match(/wire transfer|delete account/i)) {
-      const ok = await ctx.hitl.confirm(`Allow sensitive action: "${action.targetName}"?`);
-      if (!ok) throw new Error("Blocked by wire-transfer-guard");
-    }
-    return next();
-  });
+export default definePlugin({
+  id: "wire-transfer-guard",
+  provides: {
+    hooks: {
+      async beforeAction(ctx, action) {
+        if (/wire transfer|delete account/i.test(action.targetName ?? "")) {
+          await ctx.human.confirm(`Allow sensitive action: "${action.targetName}"?`); // throws if refused
+        }
+      },
+    },
+  },
 });</code></pre>
 
-    <h3>Example: User-Built Python SAP Plugin (Zero Core Changes)</h3>
-<pre><code># plugins/sap_gui_provider.py — plugs into Taskwright via JSON-RPC over stdio
+    <h3>Example: A Python SAP GUI Driver (no core changes)</h3>
+<pre><code># plugins/sap_gui.py — runs out-of-process, speaks the same contract over stdio
 import win32com.client
-from taskwright_plugin import DriverProvider, serve_plugin
+from taskwright_plugin import Driver, define_plugin
 
-class SapGuiProvider(DriverProvider):
-    id = "sap-gui"
-
+class SapGui(Driver):
     def can_handle(self, target):
         return 100 if target.window_class == "SAP_FRONTEND_SESSION" else 0
 
@@ -160,7 +165,8 @@ class SapGuiProvider(DriverProvider):
         if action["type"] == "click": el.press()
         elif action["type"] == "fill": el.text = action["value"]
 
-serve_plugin(SapGuiProvider())</code></pre>
+define_plugin(id="sap-gui", provides={"driver": SapGui()}).serve()</code></pre>
+    <p>Both examples run against the Provider TCK in CI before they are published as reference plugins.</p>
 
     <footer class="doc-footer">
       <a href="moat-and-positioning.html">← MOAT &amp; Positioning</a>

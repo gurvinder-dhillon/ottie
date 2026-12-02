@@ -1,0 +1,46 @@
+name: Task
+description: A unit of work sized for one engineer or one AI coding agent.
+title: "PHx-Txx: "
+labels: ["type: task"]
+body:
+  - type: input
+    id: roadmap
+    attributes:
+      label: Roadmap task and capability
+      description: IDs from docs/sdlc/roadmap.html and docs/product/features-and-capabilities.html
+      placeholder: "PH0-T05 · CAP-16 · ADR-004"
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What this task delivers and why, in a few sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance checks
+      description: Written before work starts, as Given / When / Then or named tests. Each must be automatable.
+      placeholder: |
+        - [ ] Given ..., when ..., then ...
+        - [ ] Test `journal.resume.skips-completed-steps` passes on Linux and Windows
+    validations:
+      required: true
+  - type: textarea
+    id: proof
+    attributes:
+      label: Proof plan
+      description: Which tests, fixtures, CI jobs and artifacts (trace, recording, benchmark) will prove this is done.
+    validations:
+      required: true
+  - type: textarea
+    id: deps
+    attributes:
+      label: Depends on / blocks
+      placeholder: "Depends on #12. Blocks #20."
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes and out of scope

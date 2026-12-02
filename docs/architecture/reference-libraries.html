@@ -36,13 +36,7 @@
             <td><strong>Agent Desktop</strong><br /><small><code>vercel-labs/agent-desktop</code></small></td>
             <td><span class="badge badge-green">Apache 2.0</span></td>
             <td>Default Cross-OS Desktop <code>DriverProvider</code> (via <code>agent-desktop-ffi</code>)</td>
-            <td>Rust core across macOS AX, Windows UIA, Linux AT-SPI; skeleton &amp; drill traversal; headless/background-first; isolated behind our <code>DriverProvider</code> contract so it remains swappable.</td>
-          </tr>
-          <tr>
-            <td><strong>Cordis</strong><br /><small><code>shigma/cordis</code></small></td>
-            <td><span class="badge badge-green">MIT</span></td>
-            <td>Internal TypeScript IoC Service &amp; Lifecycle Spine</td>
-            <td>Proven in Koishi &amp; DeepSeek Harness; gives typed DI, scoped security forks, and leak-free LIFO <code>ctx.effect()</code> disposal.</td>
+            <td>Rust core across macOS AX, Windows UIA, Linux AT-SPI; skeleton &amp; drill traversal; background-first; isolated behind our <code>DriverProvider</code> contract so it remains swappable. <span class="badge badge-amber">Pending spike G-S01</span> before it is relied on; fallbacks are <code>cua-driver</code> and Terminator.</td>
           </tr>
           <tr>
             <td><strong>Steel Browser</strong> <em>(Optional Sandbox)</em><br /><small><code>steel-dev/steel-browser</code></small></td>
@@ -94,12 +88,12 @@
           <tr>
             <td><strong>DeepSeek Harness</strong><br /><small><code>deepseek-ai/deepseek-harness</code></small></td>
             <td><span class="badge badge-green">MIT</span></td>
-            <td>Cordis "everything is a service" spine, declarative plugin config, and capability-restricted context forks for safe AI execution.</td>
+            <td>Cordis "everything is a service" spine, declarative plugin config, and capability-restricted context forks for safe AI execution. <em>Inspiration only:</em> Taskwright implements scoping and disposal with plain capability passing and <code>AsyncDisposableStack</code> instead of depending on Cordis (ADR-003).</td>
           </tr>
           <tr>
             <td><strong>Pi &amp; Pi Durable</strong><br /><small><code>earendil-works/pi</code></small></td>
             <td><span class="badge badge-green">MIT</span></td>
-            <td>1-file <code>.ts</code> extensions with live <code>/reload</code> &amp; interception guards (<code>permission-gate</code>) + append-only SQLite/Postgres event log (<code>commit_seq</code>), alarms, and multiplayer WebSocket session streaming.</td>
+            <td>1-file <code>.ts</code> extensions with live <code>/reload</code> &amp; interception guards (<code>permission-gate</code>) + append-only SQLite/Postgres event log (<code>commit_seq</code>), alarms, and multiplayer WebSocket session streaming. Pi Durable is a <em>candidate</em> for the step journal, evaluated against an in-house SQLite journal in spike G-S02.</td>
           </tr>
           <tr>
             <td><strong>Google ADK</strong><br /><small><code>google/adk-python</code></small></td>

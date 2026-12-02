@@ -1,0 +1,31 @@
+name: Epic
+description: Later-phase work, split into tasks when its phase starts.
+title: "Epic: "
+labels: ["type: epic"]
+body:
+  - type: input
+    id: roadmap
+    attributes:
+      label: Roadmap task and capability
+      placeholder: "PH3-T02 · CAP-17, CAP-18"
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What users can do when this epic is done.
+    validations:
+      required: true
+  - type: textarea
+    id: exit
+    attributes:
+      label: How it will be proven
+      description: The automated test or phase exit check this epic contributes to.
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Task issues
+      description: Added when the phase starts.

@@ -11,42 +11,38 @@
     <div class="doc-meta">
       <span class="badge badge-blue">Tier 2 · Living Architecture</span>
       <span class="badge">Audience: Architects, Plugin Authors, SDK Contributors</span>
-      <span class="badge">Linked: CAP-01, CAP-09, CAP-10, CAP-22</span>
+      <span class="badge">Linked: CAP-01, CAP-09, CAP-10, CAP-22, ADR-003</span>
     </div>
 
     <h1>Plugin &amp; SDK Design</h1>
     <p class="lead">
-      Taskwright is engineered so <strong>nobody ever has to wait on core maintainers</strong> to support a new enterprise app, orchestrator, vault, or guardrail. This document defines the stable contracts that make plugins trivial to write in both TypeScript and Python.
+      Taskwright is engineered so <strong>nobody has to wait on core maintainers</strong> to support a new enterprise app, orchestrator, vault, or guardrail. This document defines the stable contracts that make plugins small to write in both TypeScript and Python.
     </p>
 
-    <h2>1. Two-Tier Plugin Model (Cordis Internals + Pi-Style External DX)</h2>
+    <h2>1. One Plugin Model, Two Hosts (ADR-003)</h2>
+    <p>Every extension is a plugin declared with <code>definePlugin({ id, provides, setup })</code>. The same contract runs in two hosts:</p>
     <div class="table-wrap">
       <table>
         <thead>
-          <tr><th>Layer</th><th>Mechanism</th><th>Best For</th><th>Languages</th></tr>
+          <tr><th>Host</th><th>How it runs</th><th>Best for</th><th>Languages</th></tr>
         </thead>
         <tbody>
           <tr>
-            <td><strong>Core Services</strong></td>
-            <td><strong>Cordis <code>Service</code></strong> registered on <code>Context</code> with <code>inject</code> &amp; <code>ctx.effect()</code></td>
-            <td>Heavy built-in &amp; enterprise services: Execution backends (SQLite/Temporal), Vaults, Queues, HITL, Trace Store, Browser/Desktop drivers.</td>
-            <td>TypeScript (in-process)</td>
-          </tr>
-          <tr>
-            <td><strong>User Extensions</strong></td>
-            <td><strong>Pi-style</strong> single-file modules (<code>.taskwright/extensions/*.ts</code>) with live <code>/reload</code></td>
-            <td>Approval gates, PII scrubbers, domain allowlists, custom alerts, custom MCP tools, helper commands.</td>
+            <td><strong>In-process</strong></td>
+            <td>Loaded into the kernel; resources registered on the plugin's disposal stack (<code>ctx.defer</code>, released last-in-first-out).</td>
+            <td>Hooks and guards, built-in drivers (Playwright, agent-desktop), executors, secret stores, extra MCP tools. A single file in <code>.taskwright/plugins/</code> is enough.</td>
             <td>TypeScript</td>
           </tr>
           <tr>
-            <td><strong>Polyglot Driver Plugins</strong></td>
-            <td><strong>JSON-RPC 2.0 over <code>stdio</code></strong> (identical transport philosophy to MCP)</td>
-            <td>Enterprise desktop drivers requiring native OS/Python bindings: <strong>SAP GUI Scripting</strong> (<code>win32com</code>), <strong>Java JAB</strong> (32/64-bit), Excel COM, Mainframe 3270, local Python Vision/Doc AI.</td>
-            <td><strong>Python, TypeScript, C#, Go, Rust — any language</strong></td>
+            <td><strong>Out-of-process (stdio)</strong></td>
+            <td>Child process speaking JSON-RPC 2.0 over stdio, with messages generated from the protocol schemas. Cleaned up by terminating its process tree.</td>
+            <td>Drivers that need native or Python bindings: <strong>SAP GUI Scripting</strong> (<code>win32com</code>), <strong>Java Access Bridge</strong> (32/64-bit), Excel COM, mainframe 3270, local document or vision models.</td>
+            <td><strong>Python, or any language</strong>; TypeScript too, for isolation</td>
           </tr>
         </tbody>
       </table>
     </div>
+    <p>A plugin can <code>provide</code> any of: <code>driver</code>, <code>hooks</code> (<code>beforeAction</code>, <code>afterAction</code>, <code>onTargetNotFound</code>), <code>tools</code>, <code>secrets</code>, and later <code>executor</code>. Plugins receive only the capabilities they are granted; the healer is never granted secrets or write actions.</p>
 
     <h2>2. The Canonical <code>UiNode</code> &amp; <code>DriverProvider</code> Contract</h2>
     <p>
@@ -115,18 +111,18 @@ export interface DriverProvider {
     <ol>
       <li>Bot calls <code>erp.locator("role=button[name='Post']").click()</code> or <code>erp.xpath("//Table//Row[2]/Cell[3]").fill("42")</code>.</li>
       <li>Kernel's <strong>Auto-Wait Loop</strong> calls <code>provider.snapshot(targetId, { skeleton: true })</code> and drills only into matching branches.</li>
-      <li>Kernel evaluates the chained locator or XPath 2.0 predicate in memory (sub-2ms in V8/Bun) to find the live <code>ref</code>.</li>
+      <li>Kernel evaluates the chained locator (or, from Phase 2, an XPath predicate) in memory to find the live <code>ref</code>. Target: under 2 ms on a 2,000-node tree, to be confirmed by a benchmark in the repo.</li>
       <li>Kernel checks actionability (<code>visible &amp;&amp; enabled</code>) and calls <code>provider.perform(targetId, ref, action)</code>.</li>
-      <li>If the provider returns <code>STALE_REF</code>, the Kernel silently re-snapshots and retries within the timeout—making ephemeral refs completely invisible to deterministic scripts.</li>
+      <li>If the provider returns <code>STALE_REF</code>, the Kernel silently re-snapshots and retries within the timeout—so deterministic scripts never see ephemeral refs.</li>
     </ol>
 
-    <h2>4. Swappable Orchestration Contracts (Temporal vs. Airflow vs. Pi-Durable)</h2>
+    <h2>4. Swappable Orchestration Contracts</h2>
     <div class="grid-2">
       <div class="card">
         <h3>Pattern A: <code>ExecutorService</code> Plugin</h3>
-        <p>For <strong>code-first durable engines</strong> (built-in Pi-Durable SQLite/Postgres, <strong>Temporal</strong>, Hatchet, DBOS, Inngest):</p>
+        <p>For <strong>code-first durable engines</strong> (built-in SQLite/Postgres journal, <strong>Temporal</strong>, Hatchet, DBOS, Inngest). Every executor must pass the ADR-004 contract suite:</p>
 <pre><code>interface ExecutorService {
-  step&lt;T&gt;(name: string, fn: () =&gt; Promise&lt;T&gt;, opts?: RetryOpts): Promise&lt;T&gt;;
+  step&lt;T&gt;(name: string, fn: () =&gt; Promise&lt;T&gt;, opts?: StepOpts): Promise&lt;T&gt;; // check, idempotencyKey, postCondition, retry
   sleep(durationMs: number): Promise&lt;void&gt;;
   waitForSignal&lt;T&gt;(signalName: string, timeoutMs?: number): Promise&lt;T&gt;;
   callFlow&lt;I, O&gt;(flowId: string, input: I): Promise&lt;O&gt;;
@@ -137,23 +133,24 @@ export interface DriverProvider {
         <p>For <strong>batch DAG schedulers</strong> (<strong>Airflow</strong>, Dagster, Prefect, Kestra, n8n, GitHub Actions):</p>
         <ul>
           <li>Call flows via thin <code>TaskwrightOperator</code>, Python SDK, CLI (<code>taskwright run &lt;flow&gt; --json</code>), or Worker HTTP/gRPC API.</li>
-          <li>Returns structured JSON output + <code>.rpatrace</code> URL straight into DAG metadata/XCom.</li>
+          <li>Returns structured JSON output + trace bundle URL straight into DAG metadata/XCom.</li>
         </ul>
       </div>
     </div>
 
-    <h2>5. TypeScript &amp; Python SDK Parity (Playwright Model)</h2>
-    <p>
-      To avoid maintaining two divergent automation engines, Taskwright mirrors <strong>Playwright's proven architecture</strong>:
-    </p>
+    <h2>5. TypeScript &amp; Python SDKs (Playwright Model)</h2>
+    <p>One engine, two first-class SDKs, following Playwright's architecture:</p>
     <ul>
-      <li><strong>TypeScript SDK (<code>@taskwright/sdk</code>):</strong> Native in-process interface to the Cordis Microkernel.</li>
-      <li><strong>Python SDK (<code>taskwright</code> on PyPI):</strong> Thin idiomatic async/sync Python client speaking JSON-RPC over stdio/WebSocket to the bundled Taskwright engine—giving 100% behavioral parity, zero logic duplication, and native ergonomics with <strong>Pytest, Pydantic, Pandas, Airflow, and Google ADK</strong>.</li>
+      <li><strong>TypeScript SDK (<code>@taskwright/sdk</code>):</strong> in-process interface to the kernel.</li>
+      <li><strong>Python SDK (<code>taskwright</code> on PyPI):</strong> idiomatic sync and async client speaking JSON-RPC over stdio to the kernel, which ships <em>inside the wheel</em> as a single executable, so <code>pip install taskwright</code> needs no separate Node install (proven by spike G-S03).</li>
+      <li><strong>No hand-written drift:</strong> the Python client and Pydantic models are generated from the protocol schemas; a parity test runs the same reference flows through both SDKs.</li>
+      <li><strong>Python steps run in Python:</strong> a step body written in Python executes in the Python process and its result is journaled by the kernel (ADR-004). Pytest, Pydantic, Pandas and Airflow work natively.</li>
+      <li><strong>Timing:</strong> the Python SDK ships in the first public release (Phase 1), not later.</li>
     </ul>
 
     <h2>6. Plugin Verification: The Provider TCK</h2>
     <p>
-      Every official and community driver plugin ships against <code>@taskwright/provider-tck</code> (Technology Compatibility Kit): a fixture suite verifying node normalization, <code>STALE_REF</code> handling, timeout enforcement, screenshot alignment, and leak-free disposal. When upstream <code>agent-desktop</code> or Playwright releases a new version, CI runs the TCK automatically.
+      Every official and community driver plugin ships against <code>@taskwright/provider-tck</code> (Technology Compatibility Kit): a fixture suite verifying node normalization, <code>STALE_REF</code> handling, timeout enforcement, screenshot alignment and leak-free disposal. The same suite runs against both plugin hosts. When upstream <code>agent-desktop</code> or Playwright releases a new version, CI runs the TCK automatically.
     </p>
 
     <footer class="doc-footer">

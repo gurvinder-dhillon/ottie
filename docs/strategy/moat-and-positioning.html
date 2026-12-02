@@ -76,7 +76,7 @@
             <td>Extreme</td>
             <td>Medium (cloud/model dependency)</td>
             <td>Low</td>
-            <td><strong>Zero (Apache 2.0 core, pluggable Temporal/Airflow/SAP)</strong></td>
+            <td><strong>Low (Apache 2.0 core, plain code in Git, pluggable executors and drivers)</strong></td>
           </tr>
         </tbody>
       </table>
@@ -89,7 +89,7 @@
         <span class="id-tag">MOAT-01</span>
         <h3>Explore → Compile → Lock → Self-Heal Flywheel</h3>
         <p>
-          Pure AI agents burn tokens on every run; legacy RPA breaks on every UI update. Taskwright's <code>rpa.lock.json</code> + tiered fallback (Cache → Fuzzy A11y → Vision/VLM → <strong>Automated Git PR</strong>) means an LLM is invoked <em>only once per UI change</em>. Every production run gets faster, cheaper, and more reliable over time.
+          Pure AI agents burn tokens on every run; legacy RPA breaks on every UI update. Taskwright's per-flow lockfile and healing ladder (alternate fingerprints → structural diff → models → a person, ending in a <strong>reviewed pull request</strong>) mean a model is called <em>at most once per UI change</em>, not per run. Each accepted heal makes the next run cheaper. <strong>Strength: high</strong> — this is the hardest part to copy well, and the heal history compounds.
         </p>
       </div>
 
@@ -97,15 +97,15 @@
         <span class="id-tag">MOAT-02</span>
         <h3>Unified Multi-Surface Engine (Zero Fragmentation)</h3>
         <p>
-          Real enterprise workflows never stay inside one browser tab. They jump from Chrome → native OS File Dialog → Excel/SAP → Legacy Java Swing → Citrix → back to Chrome. Taskwright is the only open-source platform uniting all of them behind <strong>one canonical UI graph, one locator/XPath engine, one durable trace, and one SDK</strong>.
+          Real enterprise workflows never stay inside one browser tab. They jump from Chrome → native OS File Dialog → Excel/SAP → Legacy Java Swing → Citrix → back to Chrome. Taskwright aims to unite them behind <strong>one UI node model, one locator engine, one durable trace and one SDK</strong>. <strong>Strength: medium</strong> — valuable, but built on public drivers others can also adopt; the edge is in execution quality.
         </p>
       </div>
 
       <div class="card" id="moat-03">
         <span class="id-tag">MOAT-03</span>
-        <h3>Polyglot Plugin Ecosystem (TS + Python, Zero Gatekeeping)</h3>
+        <h3>Polyglot Plugin Ecosystem (TypeScript + Python)</h3>
         <p>
-          By combining a <strong>Cordis IoC spine</strong>, <strong>Pi-style 1-file TS extensions</strong>, and an <strong>MCP-like JSON-RPC/stdio plugin protocol</strong>, any enterprise engineer can write a 40-line Python SAP, Mainframe, or proprietary ERP plugin in an afternoon—inheriting locators, durability, self-healing, and MCP automatically. This creates a compounding community marketplace moat.
+          With <strong>one plugin contract</strong> that runs in-process (TypeScript) or over stdio (Python or any language), an enterprise engineer can write a small SAP, mainframe or in-house ERP plugin and inherit locators, durability, healing and MCP. <strong>Strength: grows with adoption</strong> — an ecosystem is a moat only once it exists.
         </p>
       </div>
 
@@ -113,7 +113,7 @@
         <span class="id-tag">MOAT-04</span>
         <h3>AI-Coding-Agent Distribution Channel</h3>
         <p>
-          Legacy RPA cannot ride the explosion of AI coding agents because Claude Code, Codex, Antigravity, and Cursor cannot draw UiPath flowcharts. Taskwright's native <strong>MCP Inspector + compact TS/Python SDK</strong> turns every AI coding agent on Earth into a built-in Taskwright bot builder—dramatically lowering customer acquisition cost.
+          Legacy RPA cannot ride the explosion of AI coding agents because Claude Code, Codex, Antigravity, and Cursor cannot draw UiPath flowcharts. Taskwright's <strong>authoring MCP server and compact TS/Python SDK</strong> let any MCP-capable coding agent build Taskwright flows, which lowers the cost of acquiring users. <strong>Strength: medium</strong> — a strong channel, but open to any code-first competitor.
         </p>
       </div>
 
@@ -121,7 +121,7 @@
         <span class="id-tag">MOAT-05</span>
         <h3>"Adopt Anywhere" Dual-Plane Architecture</h3>
         <p>
-          Enterprises rarely rip and replace existing orchestrators. Because Taskwright's Automation Kernel runs standalone inside <strong>Airflow, Temporal, Google ADK, or CI pipelines</strong>—yet upgrades seamlessly into a full UiPath-class Control Plane (Queues, Vault, Live WebRTC Takeover)—adoption faces zero organizational wall.
+          Enterprises rarely rip and replace existing orchestrators. Because Taskwright's Automation Kernel runs standalone inside <strong>Airflow, Temporal, Google ADK, or CI pipelines</strong>—and can later grow into a full control plane (queues, vault, live takeover)—teams can adopt it without replacing what they run today. <strong>Strength: medium</strong> — lowers adoption friction rather than locking anyone in.
         </p>
       </div>
 
@@ -129,7 +129,7 @@
         <span class="id-tag">MOAT-06</span>
         <h3>Enterprise Trust &amp; Security by Architecture</h3>
         <p>
-          Blind credential injection (<code>vault.fillSecret</code>), automatic PII redaction before vision calls, Cordis capability-isolated healing forks, air-gapped local model support, and immutable Git-linked audit trails make Taskwright deployable in banking, healthcare, and government—where experimental browser agents are banned.
+          Secrets injected below the model, redaction before any model call, a read-only healer, local-model support and Git-linked audit trails are designed to make Taskwright deployable in banking, healthcare and government, where experimental browser agents are often banned. <strong>Strength: high</strong> once proven — trust takes time to earn and is hard to fake.
         </p>
       </div>
     </div>
@@ -137,8 +137,22 @@
     <h2>3. Why Incumbents Struggle to Copy This</h2>
     <ul>
       <li><strong>Innovator's Dilemma for UiPath / Automation Anywhere:</strong> Their multi-billion-dollar revenue is tied to per-bot Studio/Orchestrator seat licenses and closed ecosystems. Embracing permissive Apache 2.0, Git-native TypeScript/Python bots written by third-party AI coding agents directly cannibalizes their core business model.</li>
-      <li><strong>Structural Gap for Pure AI Agent Startups:</strong> Startups built around autonomous LLM loops optimize for flashy one-off demos, not 99.99% deterministic finance pipelines, 32-bit Windows Java Swing bridges, CyberArk vaults, or Temporal/Airflow interoperability.</li>
+      <li><strong>Structural Gap for Pure AI Agent Startups:</strong> Startups built around autonomous LLM loops optimize for flashy one-off demos, not deterministic finance pipelines, 32-bit Windows Java Swing bridges, CyberArk vaults, or Temporal/Airflow interoperability.</li>
     </ul>
+
+    <h2>4. Lessons From Code-First Predecessors</h2>
+    <p>Code-first and open-source RPA has been tried before. Taskwright's positioning has to explain what is different this time:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Project</th><th>What it showed</th><th>What Taskwright does differently</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Robocorp</strong> (now Sema4.ai)</td><td>Open-source, Python, code-first RPA with a hosted control room found real users, then the company pivoted towards AI agents.</td><td>Authoring by AI coding agents removes the "developers must hand-write bots" barrier; healing and the lockfile target the maintenance cost that made bots expensive.</td></tr>
+          <tr><td><strong>Robot Framework / RPA Framework</strong></td><td>A large keyword-driven ecosystem with broad library coverage.</td><td>Plain TypeScript and Python instead of a keyword language, so coding agents and normal tooling work unchanged.</td></tr>
+          <tr><td><strong>TagUI, OpenRPA</strong></td><td>Free alternatives attract users but struggle to sustain development and enterprise features.</td><td>An open-core plan (Enterprise, Cloud) from the start, so the core can be sustained.</td></tr>
+          <tr><td><strong>Stagehand, Browser-Use, Skyvern</strong></td><td>AI-native browser automation with action caching is popular, but mostly web-only.</td><td>Desktop, legacy apps and enterprise operations in the same engine, deterministic by default.</td></tr>
+        </tbody>
+      </table>
+    </div>
 
     <footer class="doc-footer">
       <a href="product-vision.html">← Product Vision</a>

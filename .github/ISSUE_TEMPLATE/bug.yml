@@ -1,0 +1,27 @@
+name: Bug
+description: Something does not behave as documented.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Smallest flow or command that shows it. Attach the run's trace bundle if you have one (check it contains no secrets).
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "Taskwright version, OS, driver (web/desktop), target app"
+  - type: textarea
+    id: fix-proof
+    attributes:
+      label: Regression test
+      description: For the fixer — the test that fails before the fix and passes after.

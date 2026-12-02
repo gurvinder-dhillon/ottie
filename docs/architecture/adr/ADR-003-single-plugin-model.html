@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADR-003: One Plugin Model, Two Hosts — Taskwright Docs</title>
+  <link rel="stylesheet" href="../../assets/styles.css" />
+</head>
+<body data-root="../.." data-page="architecture/adr/ADR-003-single-plugin-model.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="id-tag">ADR-003</span>
+      <span class="badge badge-amber">Status: Proposed</span>
+      <span class="badge badge-blue">Tier 2 · Append-Only Decision Record</span>
+      <span class="badge badge-purple">Amends ADR-001 decisions 2, 3 and 5</span>
+    </div>
+
+    <h1>ADR-003: One Plugin Model, Two Hosts (In-Process and stdio)</h1>
+    <p class="lead">
+      Replaces the three overlapping extension mechanisms in ADR-001 (Cordis services, Pi-style single-file extensions, and a separate JSON-RPC driver protocol) with one plugin contract that can run in-process (TypeScript) or out-of-process over JSON-RPC on stdio (Python or any language).
+    </p>
+
+    <h2>1. Context</h2>
+    <p>ADR-001 introduced three ways to extend Taskwright. Each was reasonable on its own, but together they create three concepts for contributors to learn, three code paths to test, and a third-party framework (Cordis) at the centre of the kernel. Cordis is mature and widely used (MIT, since 2022, about 10k GitHub stars, used by Koishi), but its v4 line is still in release candidates and nearly all of its commits come from one maintainer. We still need all three properties they were chosen for:</p>
+    <ul>
+      <li><strong>Leak-free cleanup</strong> of browsers, OS handles, sidecar processes and streams, in reverse order of creation, on success, failure, timeout or crash.</li>
+      <li><strong>Easy contributor extensions</strong>: a hook, guard or tool should be one small file.</li>
+      <li><strong>Python plugins</strong> for enterprise targets that only have Python or COM bindings (SAP GUI Scripting via <code>win32com</code>, Java Access Bridge via <code>ctypes</code>).</li>
+      <li><strong>Scoped access</strong>: an AI healer or untrusted plugin must not be able to reach the vault or destructive actions.</li>
+    </ul>
+
+    <h2>2. Decision</h2>
+    <ol>
+      <li><strong>One contract.</strong> Every plugin is declared with <code>definePlugin({ id, provides, setup })</code>. <code>provides</code> can contain any of: <code>driver</code> (a <code>DriverProvider</code>), <code>hooks</code> (<code>beforeAction</code>, <code>afterAction</code>, <code>onTargetNotFound</code>), <code>tools</code> (extra MCP tools), <code>secrets</code> (a secret store) and later <code>executor</code>. The schema lives in <code>@taskwright/protocol</code>.</li>
+      <li><strong>Two hosts, same contract.</strong> TypeScript plugins may run in-process. Plugins in any other language run as a child process speaking JSON-RPC 2.0 over stdio, using messages generated from the same protocol schemas. A TypeScript plugin can also be run out-of-process for isolation. The kernel cannot tell the difference beyond latency.</li>
+      <li><strong>Hooks are a plugin capability, not a second system.</strong> A "single-file extension" is just a plugin file without a package around it, placed in <code>.taskwright/plugins/</code>. Live reload is a later convenience, not part of the contract.</li>
+      <li><strong>Cleanup uses the language, not a framework.</strong> The kernel gives each plugin, run and step its own <code>AsyncDisposableStack</code> (TypeScript 5.2 explicit resource management, <code>await using</code>). Resources register with <code>ctx.defer(resource)</code> and are disposed last-in-first-out. Out-of-process plugins are additionally cleaned up by terminating their whole process tree, which is the most reliable cleanup available.</li>
+      <li><strong>Scoping is capability passing.</strong> A plugin or healer receives only the capability objects it is granted. The healer's context is built without <code>secrets</code> or write actions, so it cannot reach them even by mistake. No dependency-injection framework is required.</li>
+      <li><strong>Cordis is not a dependency.</strong> It remains a design reference. If the kernel grows enough to need a service container, that is a separate ADR.</li>
+    </ol>
+
+    <h2>3. Sketch</h2>
+<pre><code>// .taskwright/plugins/wire-transfer-guard.ts  (in-process, one file)
+import { definePlugin } from "@taskwright/sdk";
+
+export default definePlugin({
+  id: "wire-transfer-guard",
+  provides: {
+    hooks: {
+      async beforeAction(ctx, action) {
+        if (/wire transfer|delete account/i.test(action.targetName ?? "")) {
+          await ctx.human.confirm(`Allow "${action.targetName}"?`); // throws if refused
+        }
+      },
+    },
+  },
+});</code></pre>
+<pre><code># plugins/sap_gui.py  (out-of-process, same contract over stdio)
+from taskwright_plugin import define_plugin, Driver
+
+class SapGui(Driver):
+    def can_handle(self, target): return 100 if target.window_class == "SAP_FRONTEND_SESSION" else 0
+    def snapshot(self, target_id, opts): ...
+    def perform(self, target_id, ref, action): ...
+
+define_plugin(id="sap-gui", provides={"driver": SapGui()}).serve()</code></pre>
+
+    <h2>4. Alternatives Considered</h2>
+    <ul>
+      <li><strong>Keep Cordis + Pi-style extensions + JSON-RPC (ADR-001 as written):</strong> rejected for v0.x: three concepts for contributors, a kernel tied to a framework whose next major version is still in release candidates with a bus factor of one, and every property we wanted is available from the language and the OS. <em>What we give up:</em> Cordis&#39;s dependency-tracked service hot-swapping and reload, and patterns proven in Koishi. Revisit if the kernel needs those.</li>
+      <li><strong>Out-of-process only:</strong> simplest isolation, but adds latency and packaging weight to trivial TypeScript hooks. Kept as an option per plugin instead.</li>
+      <li><strong>WebAssembly plugins:</strong> strong sandboxing, but no access to COM, Java Access Bridge or native drivers, which are the main reason enterprise users write plugins.</li>
+    </ul>
+
+    <h2>5. Consequences</h2>
+    <ul>
+      <li><strong>Positive:</strong> one concept to document and test; the Provider TCK tests both hosts with the same suite; Python and TypeScript plugins have equal privileges; no third-party framework in the kernel, so plugins depend only on <code>@taskwright/protocol</code>.</li>
+      <li><strong>Trade-offs:</strong> we write our own small plugin host and lifecycle code; out-of-process plugins pay a serialization cost per call (acceptable next to 200–5,000 ms UI latency, measured in the Phase 0 TCK).</li>
+      <li><strong>Security:</strong> out-of-process plugins run arbitrary code with the worker's OS permissions. Plugin trust rules are covered in the <a href="../threat-model.html">Threat Model</a>.</li>
+    </ul>
+
+    <h2>6. Proof Required to Accept</h2>
+    <ul>
+      <li>The same Provider TCK suite passes for one in-process TypeScript plugin and one Python stdio plugin, in CI on Windows, macOS and Linux.</li>
+      <li>A disposal test kills a run at random points and asserts no browser, child process or file handle survives (checked from the OS process table).</li>
+    </ul>
+
+    <footer class="doc-footer">
+      <a href="ADR-002-initial-repo-structure.html">← ADR-002 Repo Structure</a>
+      <a href="ADR-004-step-execution-contract.html">Next: ADR-004 Step Contract →</a>
+    </footer>
+  </main>
+  <script src="../../assets/app.js"></script>
+</body>
+</html>

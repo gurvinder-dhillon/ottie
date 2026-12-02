@@ -35,7 +35,7 @@
     <div class="callout callout-success">
       <div class="callout-title">The Inflection Point</div>
       <p>
-        Modern AI coding agents (Claude Code, Codex, Antigravity, Cursor, Pi) are extraordinarily good at writing, testing, and repairing real TypeScript and Python code. The winning automation platform no longer needs a proprietary drag-and-drop studio—it needs a <strong>clean, unified, code-first runtime</strong> that coding agents can drive, compile, lock, and maintain autonomously.
+        Modern AI coding agents (Claude Code, Codex, Cursor and others) are now good at writing, testing and repairing real TypeScript and Python code. The winning automation platform no longer needs a proprietary drag-and-drop studio—it needs a <strong>clean, unified, code-first runtime</strong> that coding agents can drive, compile, lock, and maintain autonomously.
       </p>
     </div>
 
@@ -43,7 +43,7 @@
     <div class="grid-2">
       <div class="card">
         <h3>Vision</h3>
-        <p>Become the <strong>open-source standard for universal software automation</strong>—unifying Web, Desktop, Legacy Enterprise Apps, APIs, and AI Agents under one Git-native, infinitely extensible platform.</p>
+        <p>Become the <strong>open-source standard for universal software automation</strong>—unifying Web, Desktop, Legacy Enterprise Apps, APIs, and AI Agents under one Git-native, extensible platform.</p>
       </div>
       <div class="card">
         <h3>Mission</h3>
@@ -65,7 +65,7 @@
           <tr>
             <td><strong>Software &amp; AI Engineers</strong></td>
             <td>Hate legacy drag-and-drop RPA studios; tired of gluing together Playwright, custom desktop scripts, cron, and flaky LLM loops.</td>
-            <td>Idiomatic TS &amp; Python SDK, Git-native workflows, MCP server for coding agents, 1-file Pi-style extensions.</td>
+            <td>Idiomatic TS &amp; Python SDK, Git-native workflows, MCP server for coding agents, single-file plugins in TypeScript or Python.</td>
           </tr>
           <tr>
             <td><strong>RPA Developers &amp; CoE Teams</strong></td>
@@ -80,12 +80,12 @@
           <tr>
             <td><strong>Startups &amp; Lean Ops Teams</strong></td>
             <td>Need to automate vendor portals, onboarding, billing, and data syncs without hiring a dedicated RPA consulting team.</td>
-            <td>Zero-config <code>taskwright dev</code> (embedded SQLite durability), AI coding agent writes bots in minutes, Apache 2.0 open source.</td>
+            <td>Zero-config <code>taskwright dev</code> (embedded SQLite durability), an AI coding agent drafts the bot, Apache 2.0 open source.</td>
           </tr>
           <tr>
             <td><strong>Enterprise Architects &amp; Tech Leaders</strong></td>
             <td>Require governance, RBAC, PII redaction, audit trails, air-gapped LLMs, and integration with existing Temporal, Airflow, or CyberArk stacks.</td>
-            <td>Zero vendor lock-in, swappable orchestrator/vault plugins, capability-isolated Cordis forks, blind secret injection.</td>
+            <td>No proprietary format to be locked into, swappable orchestrator and vault plugins, read-only healer, secrets injected below the model.</td>
           </tr>
           <tr>
             <td><strong>Investors &amp; Strategic Partners</strong></td>
@@ -100,7 +100,9 @@
     <ol>
       <li><strong>Deterministic by Default, Agentic on Ambiguity:</strong> Compile AI explorations into deterministic code that runs at zero LLM token cost on the happy path; invoke AI only when layouts change or unstructured reasoning is genuinely required.</li>
       <li><strong>Code-First, Git-Native, Agent-Friendly:</strong> Real TypeScript and Python code—versioned in Git, reviewed in PRs, tested in CI, and authored effortlessly by AI coding agents.</li>
-      <li><strong>Extensible Without Waiting on Core:</strong> Everything from OS drivers (SAP, Java, Citrix) to durability (Temporal, Pi-Durable), vaults (CyberArk, AWS), and approvals (Slack, Teams) is a clean plugin.</li>
+      <li><strong>Extensible Without Waiting on Core:</strong> Everything from OS drivers (SAP, Java, Citrix) to durability (built-in journal, Temporal), vaults (CyberArk, AWS), and approvals (Slack, Teams) is a plugin under one contract.</li>
+      <li><strong>APIs Before UIs:</strong> When a stable API exists, use it. UI automation is the fallback for systems without one, not the product's identity.</li>
+      <li><strong>Proven, Not Claimed:</strong> Every capability is backed by automated tests in CI; "supported" means tested.</li>
       <li><strong>Build on Giants, Never Fork High-Churn Drivers:</strong> Consume well-maintained upstream drivers (Playwright, <code>vercel-labs/agent-desktop</code>) behind a stable contract; own the permanent RPA brain.</li>
       <li><strong>Dual-Plane Simplicity:</strong> One process locally (<code>taskwright dev</code>), cleanly separable into Worker Fleet + Durable Control Plane in production—or embeddable as a standalone kernel inside Airflow, Temporal, or Google ADK.</li>
       <li><strong>Security by Architecture, Not Prompts:</strong> Blind secret injection, automatic PII redaction before vision fallback, and capability-restricted execution scopes.</li>

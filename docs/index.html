@@ -16,7 +16,7 @@
 
     <h1>Taskwright Documentation</h1>
     <p class="lead">
-      <strong>Taskwright</strong> is a next-generation, open-source, code-first Robotic Process Automation (RPA) and Agentic Automation platform—built to be <strong>authored by AI coding agents, compiled to deterministic TypeScript &amp; Python code, self-healed on UI change, and infinitely extensible through plugins</strong> across Web, Desktop, Legacy Enterprise Apps, and Vision.
+      <strong>Taskwright</strong> is a next-generation, open-source, code-first Robotic Process Automation (RPA) and Agentic Automation platform—built to be <strong>authored by AI coding agents as plain TypeScript &amp; Python code, run deterministically, healed on UI change through reviewed pull requests, and extended through one plugin contract</strong> across Web, Desktop, Legacy Enterprise Apps, and Vision. <strong>Status: pre-alpha</strong>, at the spike-and-decision gate before Phase 0.
     </p>
 
     <div class="callout">
@@ -42,7 +42,7 @@
         <div class="card">
           <span class="badge badge-blue" style="margin-bottom:8px;">Enterprise Architects &amp; Buyers</span>
           <h3>Architecture, Security &amp; Stack</h3>
-          <p>Explore the <strong>Two-Plane Cordis Architecture</strong>, <strong>Plugin &amp; SDK Design</strong> (SAP, Java, Temporal, Airflow), and <strong>Reference Libraries &amp; License Hygiene</strong>.</p>
+          <p>Explore the <strong>Two-Plane Architecture</strong>, <strong>Plugin &amp; SDK Design</strong> (SAP, Java, Temporal, Airflow), the <strong>Threat Model</strong>, and <strong>Reference Libraries &amp; License Hygiene</strong>.</p>
         </div>
       </a>
 
@@ -50,14 +50,14 @@
         <div class="card">
           <span class="badge badge-green" style="margin-bottom:8px;">RPA, QA &amp; Automation Developers</span>
           <h3>Usage, Capabilities &amp; Plugins</h3>
-          <p>See hybrid <strong>Web + Desktop + Java + Vision</strong> workflows in action, browse the <strong>Capability Catalog</strong>, and learn how to build custom plugins in minutes.</p>
+          <p>See hybrid <strong>Web + Desktop + Java + Vision</strong> workflows in action, browse the <strong>Capability Catalog</strong>, and learn how to build your own plugins in TypeScript or Python.</p>
         </div>
       </a>
 
       <a class="card-link" href="sdlc/index.html">
         <div class="card">
           <span class="badge badge-amber" style="margin-bottom:8px;">Core Team &amp; OSS Contributors</span>
-          <h3>SDLC, ADRs, Requirements &amp; Stories</h3>
+          <h3>SDLC, ADRs, Roadmap &amp; Testing</h3>
           <p>Review <strong>ADR-001 &amp; ADR-002 (Initial Repo Structure)</strong>, then jump into the <strong>SDLC Hub</strong>, <strong>Phased Roadmap</strong>, and PRD/Story templates.</p>
         </div>
       </a>
@@ -91,7 +91,7 @@
           <tr>
             <td><strong>Tier 1 · Product</strong><br /><code>docs/product/</code></td>
             <td>
-              <a href="product/features-and-capabilities.html">Features &amp; Capabilities (CAP-01..24)</a>
+              <a href="product/features-and-capabilities.html">Features &amp; Capabilities (CAP-01..28)</a>
             </td>
             <td>Product, QA, RPA Devs, Engineers, Investors</td>
             <td>Low (Capability Additions)</td>
@@ -103,7 +103,11 @@
               <a href="architecture/plugin-and-sdk-design.html">Plugin &amp; SDK Design</a>,
               <a href="architecture/reference-libraries.html">Reference Libraries</a>,
               <a href="architecture/adr/ADR-001-core-runtime-and-plugins.html">ADR-001</a>,
-              <a href="architecture/adr/ADR-002-initial-repo-structure.html">ADR-002</a>
+              <a href="architecture/adr/ADR-002-initial-repo-structure.html">ADR-002</a>,
+              <a href="architecture/adr/ADR-003-single-plugin-model.html">ADR-003</a>,
+              <a href="architecture/adr/ADR-004-step-execution-contract.html">ADR-004</a>,
+              <a href="architecture/adr/ADR-005-lockfile-format.html">ADR-005</a>,
+              <a href="architecture/threat-model.html">Threat Model</a>
             </td>
             <td>Architects, Core Engineers, Plugin Authors, Security</td>
             <td>Medium (Living Contracts) &amp; Append-Only (ADRs)</td>
@@ -112,26 +116,32 @@
             <td><strong>Tier 3 · SDLC</strong><br /><code>docs/sdlc/</code></td>
             <td>
               <a href="sdlc/index.html">SDLC Hub</a>,
-              <a href="sdlc/roadmap.html">Phased Roadmap (PH0..PH4)</a>,
-              <a href="sdlc/requirements/_template-prd.html">Requirements / PRDs</a>,
-              <a href="sdlc/stories/_template-story.html">Epics &amp; Stories</a>
+              <a href="sdlc/testing-and-proof.html">Testing &amp; Proof</a>,
+              <a href="sdlc/roadmap.html">Phased Roadmap (Gate, PH0..PH4)</a>,
+              <a href="sdlc/requirements/_template-prd.html">Requirements / PRDs</a>;
+              tasks and stories live in GitHub Issues
             </td>
             <td>Core Builders, PMs, QA, AI Coding Agents</td>
-            <td>High (Active Delivery — Excluded from Public Site)</td>
+            <td>High (Active Delivery)</td>
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <div class="callout">
+      <div class="callout-title">Background research</div>
+      The original market and technology research that preceded these docs (landscape of commercial and open-source RPA, AI-native automation, build-vs-fork analysis, and sources) is kept as the <a href="research/code-first-rpa-blueprint.html">Code-First RPA Blueprint</a>. Where it differs from these docs, these docs win.
     </div>
 
     <h2>Taskwright at a Glance</h2>
     <div class="diagram-box">
       <div class="mermaid">
 flowchart LR
-    A["AI Coding Agents / Developers\n(TS & Python SDK, MCP, Recorder)"] --> B["Taskwright Kernel\n(Cordis Spine + Locators/XPath + Auto-Wait + Lockfile Self-Heal)"]
-    B --> C["Pluggable Drivers\n(Playwright, agent-desktop, Java JAB, Vision, BYO SAP)"]
-    B <--> D["Durable Orchestration Plane\n(Pi-Durable SQLite/PG, Queues, HITL, or Temporal / Airflow)"]
+    A["AI Coding Agents / Developers\n(TS & Python SDK, MCP)"] --> B["Taskwright Kernel\n(Plugin Host + Step Journal + Locators + Lockfile Healing)"]
+    B --> C["Driver Plugins\n(Playwright, agent-desktop, Java Access Bridge, Screenshot, your SAP plugin)"]
+    B <--> D["Control Plane (optional)\n(Queues, Human Tasks, Vault, Audit, or Temporal / Airflow)"]
       </div>
-      <div class="diagram-caption">One code-first kernel uniting deterministic automation, AI agents, pluggable OS drivers, and enterprise durability.</div>
+      <div class="diagram-caption">One code-first kernel: deterministic automation, AI only by exception, pluggable drivers, durable steps.</div>
     </div>
 
     <footer class="doc-footer">

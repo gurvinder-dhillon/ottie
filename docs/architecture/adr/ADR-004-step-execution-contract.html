@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADR-004: Step Execution Contract — Taskwright Docs</title>
+  <link rel="stylesheet" href="../../assets/styles.css" />
+</head>
+<body data-root="../.." data-page="architecture/adr/ADR-004-step-execution-contract.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="id-tag">ADR-004</span>
+      <span class="badge badge-amber">Status: Proposed</span>
+      <span class="badge badge-blue">Tier 2 · Append-Only Decision Record</span>
+      <span class="badge badge-purple">Linked: CAP-16, CAP-17</span>
+    </div>
+
+    <h1>ADR-004: Step Execution Contract — Journaled, At-Least-Once, Verified Before Retry</h1>
+    <p class="lead">
+      Defines what <code>ctx.step()</code> guarantees, so workflow code is safe to resume after a crash and safe to run on any executor (built-in journal now, Temporal later). This is decided before Phase 0 code because it shapes the public SDK and is very hard to change later.
+    </p>
+
+    <h2>1. Context</h2>
+    <p>
+      Durable execution engines replay a workflow after a crash and skip steps whose results are already recorded. That works for pure computation and idempotent API calls. It does not work for UI actions: if a worker crashes just after clicking <strong>Pay</strong> but before the result is recorded, a naive replay clicks <strong>Pay</strong> again. Exactly-once execution of a UI action is impossible to guarantee; the contract has to say what happens instead.
+    </p>
+
+    <h2>2. Decision</h2>
+    <ol>
+      <li><strong>The step is the unit of durability.</strong> Workflow code between steps must be deterministic (no clock, random or I/O outside a step). Each step has a stable name unique within the run.</li>
+      <li><strong>Results are journaled.</strong> When a step finishes, its serializable result is written to the run's journal before the next step starts. On resume, completed steps return their journaled result without running again.</li>
+      <li><strong>Execution is at-least-once.</strong> A step that started but has no journaled result may run again on resume. The SDK documents this plainly.</li>
+      <li><strong>Side-effecting steps declare how to stay safe</strong>, using one or more of:
+        <ul>
+          <li><code>idempotencyKey</code>: passed to APIs and queues that support it.</li>
+          <li><code>check</code>: a read-only probe run <em>before</em> a retry ("is invoice 123 already posted?"). If it reports done, the step is marked complete without acting again.</li>
+          <li><code>postCondition</code>: what must be true after the step (also used to verify heals, see ADR-005).</li>
+          <li><code>retry: "never"</code>: the run pauses and asks a person instead of retrying.</li>
+        </ul>
+      </li>
+      <li><strong>Default for UI steps that change state:</strong> without <code>check</code> or <code>idempotencyKey</code>, an interrupted state-changing UI step is <em>not</em> retried automatically; the run pauses for a person. Read-only steps retry freely. Safe beats fast.</li>
+      <li><strong>Python steps run in Python.</strong> The journal lives in the kernel; a Python step body executes in the Python process and its result is sent to the kernel over RPC to be journaled.</li>
+      <li><strong>Phase 0 scope:</strong> <code>step</code>, journaling and resume on SQLite. <code>sleep</code>, <code>waitForSignal</code>, Postgres and the Temporal executor come later behind the same contract.</li>
+    </ol>
+
+    <h2>3. Sketch</h2>
+<pre><code>await ctx.step("post-invoice", async () => {
+  await erp.locator("role=button[name='Post']").click();
+}, {
+  check: async () => erp.locator(`role=row[name*='${invoice.no}'] >> text=Posted`).isVisible(),
+  postCondition: async () => erp.locator("text=Document posted").isVisible(),
+});</code></pre>
+
+    <h2>4. Alternatives Considered</h2>
+    <ul>
+      <li><strong>Claim exactly-once:</strong> rejected; it is not true for UI actions and would mislead users in finance workflows.</li>
+      <li><strong>Always retry:</strong> rejected; duplicate payments and records are worse than a paused run.</li>
+      <li><strong>No durability in Phase 0:</strong> rejected; retrofitting step semantics breaks every workflow already written.</li>
+    </ul>
+
+    <h2>5. Consequences</h2>
+    <ul>
+      <li>Authors think about side effects explicitly; the coding agent prompts and MCP <code>try_step</code> tool should suggest <code>check</code> probes for state-changing steps.</li>
+      <li>Every executor plugin must pass the same contract test suite (below), which is how "runs identically on the built-in journal and Temporal" is proven rather than claimed.</li>
+    </ul>
+
+    <h2>6. Proof Required to Accept</h2>
+    <ul>
+      <li>Contract test: kill the process (SIGKILL) at every step boundary and mid-step of a fixture workflow; assert completed steps never re-run, read-only steps retry, and a state-changing step without <code>check</code> pauses instead of repeating.</li>
+      <li>Contract test: a step with <code>check</code> that reports done is not re-executed after a crash (the fixture counts side effects).</li>
+    </ul>
+
+    <footer class="doc-footer">
+      <a href="ADR-003-single-plugin-model.html">← ADR-003 Plugin Model</a>
+      <a href="ADR-005-lockfile-format.html">Next: ADR-005 Lockfile →</a>
+    </footer>
+  </main>
+  <script src="../../assets/app.js"></script>
+</body>
+</html>
