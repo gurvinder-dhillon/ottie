@@ -78,6 +78,12 @@
       <p><strong>Decision:</strong> PH0-T05 builds the in-house journal; the crash test becomes this ADR's contract suite. Pi Durable remains the design reference for sleeps, signals and child tasks in Phase 3. Details: <code>spikes/journal/README.md</code>.</p>
     </div>
 
+    <h2>8. Amendment Proposed by G-S06 (2026-12-02)</h2>
+    <div class="callout callout-warn">
+      <div class="callout-title">Allow a conservative pause for external executors</div>
+      <p>External executors (the Workflow SDK, Temporal) record an attempt before user code runs. If the process dies in that instant, they cannot tell a step that never began from one that was interrupted, so they pause an unprotected state-changing step that may not have started. That is safe (nothing is repeated) but stricter than the in-house journal. Proposal: the contract suite accepts a <em>conservative pause</em> in that window for executor plugins, and still fails any executor that repeats a side effect. The in-house journal stays strict. To be decided with G-D02.</p>
+    </div>
+
     <footer class="doc-footer">
       <a href="ADR-003-single-plugin-model.html">← ADR-003 Plugin Model</a>
       <a href="ADR-005-lockfile-format.html">Next: ADR-005 Lockfile →</a>

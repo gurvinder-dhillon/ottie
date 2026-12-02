@@ -113,7 +113,15 @@
       <li><strong>Distribution for organisations:</strong> bundles and profiles let a partner or Centre of Excellence publish a curated Taskwright (drivers, packs, policies) that no-code users install as one thing.</li>
     </ul>
 
-    <h2>8. Consequences</h2>
+    <h2>8. Spike Evidence So Far</h2>
+    <div class="callout">
+      <div class="callout-title">G-S06: Vercel Workflow SDK as the executor (2026-12-02)</div>
+      <p>The G-S02 fixture ran on the Workflow SDK's local World in a plain Node process, through the unchanged crash test: <strong>19 / 21</strong>, identical in three runs, with <strong>no side effect ever repeated</strong>. The two failures are conservative pauses: when the process dies at the instant an unprotected step begins, the SDK has already recorded the attempt, so the run pauses although nothing happened. Costs: a compile step for flow code, an embedded HTTP flow route, and 39 MB / 62 packages of runtime, against none for the in-house journal (21 / 21).</p>
+      <p><strong>Outcome:</strong> the in-house journal stays the Phase 0 default; the Workflow SDK becomes a candidate <code>executor</code> plugin and is reconsidered at PH3-T01. Details: <code>spikes/workflow-sdk/README.md</code>.</p>
+    </div>
+    <p>G-S05 (registry implementation) is still open.</p>
+
+    <h2>9. Consequences</h2>
     <ul>
       <li>More contracts to version and document; each needs a conformance kit.</li>
       <li>The plugin registry becomes a supply-chain surface: pinning, checksums and provenance are mandatory (Threat Model T4).</li>
@@ -121,7 +129,7 @@
       <li>Merged work is kept: <code>UiNode</code>, <code>DriverProvider</code> and the stdio protocol become service contracts; only the plugin host of PH0-T04 may be replaced.</li>
     </ul>
 
-    <h2>9. Proof Required to Accept</h2>
+    <h2>10. Proof Required to Accept</h2>
     <ul>
       <li>G-S05 decides the registry implementation, with a third-party-style plugin defining a <strong>new</strong> service and a Python plugin providing an existing one.</li>
       <li>G-S06 decides the default executor against the ADR-004 crash test.</li>

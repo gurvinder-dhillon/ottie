@@ -20,6 +20,11 @@ coverage/
 *.egg-info/
 playwright-report/
 test-results/
+# Workflow SDK build output, compiler cache and local World data
+**/.well-known/workflow/
+.swc/
+.workflow-data/
+workflow-data/
 
 # Runtime state that may contain secrets or private screen content
 *.log
