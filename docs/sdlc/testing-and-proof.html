@@ -44,7 +44,7 @@
           <tr><td><strong>Contract suites</strong></td><td>Executors satisfy ADR-004 (crash and resume); lockfiles satisfy ADR-005 (round-trip, masking).</td><td>Every PR</td></tr>
           <tr><td><strong>Fixture-app integration</strong></td><td>Real flows against apps we control: a local web fixture site, and small desktop fixture apps (a macOS app first, then WinForms on Windows and a Linux app, a Java Swing app for JAB).</td><td>Web: every PR in Linux CI. Desktop: on the target OS per the CI budget</td></tr>
           <tr><td><strong>Mutation (healing)</strong></td><td>Fixture apps can be "broken" on purpose (renamed button, moved field, new layout). Healing must recover with the post-condition passing, or fail loudly.</td><td>Every PR touching healing</td></tr>
-          <tr><td><strong>Chaos</strong></td><td>Killing workers and plugins at random points leaves no leaked processes and never repeats a completed step.</td><td>Weekly on Linux; desktop chaos tests on macOS locally or self-hosted</td></tr>
+          <tr><td><strong>Chaos</strong></td><td>Killing workers and plugins at random points leaves no leaked processes and never repeats a completed step.</td><td>Weekly on Linux; desktop chaos tests on macOS locally</td></tr>
           <tr><td><strong>Security</strong></td><td>Each threat-model control has a test (for example, scanning all artifacts for injected secret values).</td><td>Every PR</td></tr>
           <tr><td><strong>Agent evals</strong></td><td>A coding agent builds flows through MCP from fixed prompts. LLM output varies, so these are tracked as success rates over a benchmark set, not as a pass/fail gate.</td><td>Nightly / before releases; results published</td></tr>
         </tbody>
@@ -68,7 +68,7 @@
       <div class="callout-title">Budget rules (lowest GitHub plan)</div>
       <ul>
         <li>Pull requests and pushes run on <code>ubuntu-latest</code> only. Every job sets <code>timeout-minutes</code>, uses cancel-in-progress concurrency and path filters.</li>
-        <li>Hosted <strong>macOS</strong> runners are not used (10× minutes). macOS desktop tests run on the maintainer's Mac: as a self-hosted runner (no minutes, per spike G-S04) or locally with the test report and a screen recording attached.</li>
+        <li>Hosted <strong>macOS</strong> runners are not used (10× minutes). No self-hosted runners either (maintainer decision, G-S04). macOS desktop tests run locally on a developer Mac, with the test report and a screen recording attached.</li>
         <li>Hosted <strong>Windows</strong> runners (2× minutes) run only through <code>workflow_dispatch</code>, triggered by hand, one batched job per checkpoint. Budget so far: <strong>one run</strong>, in the Gate (G-S01 together with the Windows part of G-S03). Any further Windows run needs explicit approval.</li>
         <li>Before a Windows run is triggered, the workflow is validated with actionlint and everything that can run on Linux or macOS has already passed, so the one run counts.</li>
         <li>"Local evidence" is acceptable proof only for OSes without affordable CI, and is labelled as such in the issue.</li>
@@ -76,7 +76,7 @@
     </div>
     <ul>
       <li><strong>Linux</strong> (ubuntu-latest, every PR): unit, contract suites, TCK, web fixtures, docs check; Xvfb + AT-SPI desktop fixtures from Phase 1.</li>
-      <li><strong>macOS</strong> (maintainer's Mac, self-hosted or local): Phase 0 desktop target; agent-desktop fixtures and the Phase 0 exit test.</li>
+      <li><strong>macOS</strong> (developer's Mac, local runs): Phase 0 desktop target; agent-desktop fixtures and the Phase 0 exit test.</li>
       <li><strong>Windows</strong> (hosted, manual only): one batched run in the Gate; Windows desktop provider in Phase 1 and the Java Swing fixture in Phase 2 are verified in budgeted batched runs, each uploading screenshots and logs as artifacts.</li>
     </ul>
 

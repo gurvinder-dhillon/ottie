@@ -91,7 +91,7 @@
     <ul>
       <li><strong>TypeScript Workspace:</strong> <code>pnpm</code> + <code>Turborepo</code>, strict TypeScript, <code>Vitest</code> for unit &amp; TCK tests.</li>
       <li><strong>Python Workspace:</strong> <code>uv</code> + <code>Pytest</code> + <code>Pydantic v2</code>, keeping Python packages light and cleanly publishable to PyPI.</li>
-      <li><strong>Cross-OS CI Matrix:</strong> GitHub Actions on <code>ubuntu-latest</code> for every PR (unit tests, Provider TCK, web fixtures, docs check); macOS desktop tests on a self-hosted runner on the maintainer's Mac or locally (spike G-S04); hosted Windows only via manual <code>workflow_dispatch</code> under the CI budget. See <a href="../../sdlc/testing-and-proof.html">Testing &amp; Proof</a>.</li>
+      <li><strong>Cross-OS CI Matrix:</strong> GitHub Actions on <code>ubuntu-latest</code> for every PR (unit tests, Provider TCK, web fixtures, docs check); macOS desktop tests run locally on a developer Mac with attached evidence (G-S04); hosted Windows only via manual <code>workflow_dispatch</code> under the CI budget. See <a href="../../sdlc/testing-and-proof.html">Testing &amp; Proof</a>.</li>
       <li><strong>Tests live next to code:</strong> every package has its own tests; fixture apps live in <code>fixtures/</code> and are built in CI.</li>
     </ul>
 
