@@ -36,7 +36,8 @@
         { title: "ADR-002: Repo Structure", path: "architecture/adr/ADR-002-initial-repo-structure.html", keywords: "adr monorepo folder structure packages plugins fixtures" },
         { title: "ADR-003: Plugin Model", path: "architecture/adr/ADR-003-single-plugin-model.html", keywords: "adr plugin definePlugin stdio in-process disposal hooks" },
         { title: "ADR-004: Step Contract", path: "architecture/adr/ADR-004-step-execution-contract.html", keywords: "adr durable journal at-least-once idempotency check resume" },
-        { title: "ADR-005: Lockfile Format", path: "architecture/adr/ADR-005-lockfile-format.html", keywords: "adr lockfile fingerprint healing keys merge" }
+        { title: "ADR-005: Lockfile Format", path: "architecture/adr/ADR-005-lockfile-format.html", keywords: "adr lockfile fingerprint healing keys merge" },
+        { title: "ADR-006: Replaceable Services", path: "architecture/adr/ADR-006-replaceable-services.html", keywords: "adr plugin services registry activities packs ecosystem cordis workflow temporal airflow" }
       ]
     },
     {
