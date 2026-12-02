@@ -11,7 +11,7 @@ cd spikes/agent-desktop
 npm ci               # installs the pinned agent-desktop 1.4.0 from the lockfile
 npm run spike        # writes results/darwin.json, exit code 0 only if every check passes
 node spike.mjs --discover   # also dumps trimmed trees of the spike's own apps
-node spike-windows.mjs      # Windows: needs the fixture running first (see .github/workflows/gate-windows.yml)
+node spike-windows.mjs      # Windows: needs the fixture running first (see `.github/workflows/gate-windows.yml` in git history, removed in PH0-T19)
 ```
 
 macOS needs **Accessibility** permission for the app that launches the script (Terminal, or Claude.app when run from Claude). `npx agent-desktop status` shows the state. Screen Recording is not needed.

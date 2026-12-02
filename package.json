@@ -15,7 +15,10 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:docs": "node scripts/check-docs.mjs",
-    "check:templates": "node scripts/new-from-template.mjs --check"
+    "check:templates": "node packages/create-taskwright/index.mjs --check",
+    "check:packages": "node scripts/check-packages.mjs",
+    "test:e2e-create": "node scripts/e2e-create.mjs",
+    "new": "node packages/create-taskwright/index.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.28.0",

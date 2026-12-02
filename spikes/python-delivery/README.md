@@ -21,7 +21,7 @@ python3 -I scripts/e2e.py                # installs each wheel into a fresh venv
                                          # add --gatekeeper-dialog on macOS to re-test a quarantined copy (shows a dialog)
 ```
 
-The kernel is a stand-in (`kernel/main.mjs`, JSON-RPC over stdio): what matters for delivery is the embedded runtime, not the kernel's code. The wheel builder and the tests use only the Python standard library. Linux runs in CI (`.github/workflows/spike-g-s03.yml`, `ubuntu-latest`, only on changes to this folder).
+The kernel is a stand-in (`kernel/main.mjs`, JSON-RPC over stdio): what matters for delivery is the embedded runtime, not the kernel's code. The wheel builder and the tests use only the Python standard library. Linux ran in CI (`.github/workflows/spike-g-s03.yml`, `ubuntu-latest`; the workflow was removed in PH0-T19 once G-S03 closed and is in git history).
 
 ## Results
 

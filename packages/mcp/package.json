@@ -1,7 +1,21 @@
 {
   "name": "@taskwright/mcp",
   "version": "0.0.0",
+  "description": "Taskwright helpers for the authoring MCP server, such as compact snapshots with short refs for coding agents",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "packages/mcp"
+  },
+  "keywords": [
+    "taskwright",
+    "rpa",
+    "automation"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -11,6 +25,11 @@
       "import": "./dist/index.js"
     }
   },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
   "dependencies": {
     "@taskwright/protocol": "workspace:*"
   },

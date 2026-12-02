@@ -26,3 +26,9 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# The issue spec is prose data: long strings are the content, not code.
+"scripts/roadmap/issues_spec.py" = ["E501", "E741"]  # `I` is the issue list, used by every script here
+# The roadmap page template is HTML prose until PH0-T20 moves it to Markdown.
+"scripts/roadmap/gen_roadmap.py" = ["E501"]

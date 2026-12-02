@@ -6,5 +6,5 @@ pnpm-lock.yaml
 uv.lock
 **/results/
 LICENSE
-# Generated from templates/ and checked by `node scripts/new-from-template.mjs --check`.
+# Generated from packages/create-taskwright/templates and checked by `pnpm check:templates`.
 examples/

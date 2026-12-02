@@ -1,7 +1,21 @@
 {
   "name": "@taskwright/protocol",
   "version": "0.0.0",
+  "description": "Versioned public contracts for Taskwright plugins, services, activities and drivers (TypeScript types, Zod schemas and JSON Schema)",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "packages/protocol"
+  },
+  "keywords": [
+    "taskwright",
+    "rpa",
+    "automation"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -12,6 +26,12 @@
     },
     "./schemas/*": "./schemas/*"
   },
+  "files": [
+    "dist",
+    "schemas",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
   "dependencies": {
     "zod": "4.6.7"
   },

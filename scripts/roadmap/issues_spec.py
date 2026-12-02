@@ -1,0 +1,1363 @@
+# Single source for the GitHub issue reconciliation and the roadmap task tables.
+# Each entry: key, existing issue number (or None = create), title, links, labels(areas), deps, and body parts.
+# Phase 0/1 and Gate items are tasks/spikes; Phase 2-4 items are epics.
+
+MILESTONES = {
+    "gate": {
+        "title": "Gate: Spikes & Decisions",
+        "number": None,
+        "description": "Reopened for ADR-006 (G-S05, G-S06, G-D02). Remove rewrite risks before the code that depends on them: verify agent-desktop (macOS locally, Windows in one batched CI run), the step journal, Python wheel delivery and a free macOS CI path; accept ADR-003/004/005. Exit: spike findings linked and ADRs Accepted. See docs/sdlc/roadmap.html.",
+    },
+    "0": {
+        "title": "Phase 0: Walking skeleton",
+        "number": 1,
+        "description": "Thinnest end-to-end product: agent-authored hybrid web + macOS desktop flow, deterministic, crash-resumable, with a third-party Python plugin. Exit: automated Phase 0 exit test green in CI. See docs/sdlc/roadmap.html.",
+    },
+    "1": {
+        "title": "Phase 1: Developer alpha",
+        "number": 2,
+        "description": "Public alpha on npm and PyPI: both SDKs, Windows and Linux desktop added, first healing rungs, traces, API steps, flow tests. Exit: Phase 1 exit test green. See docs/sdlc/roadmap.html.",
+    },
+    "2": {
+        "title": "Phase 2: Healing PRs & legacy reach",
+        "number": 3,
+        "description": "Full self-healing loop ending in reviewed pull requests, Java Swing, recorder, network-to-API, XPath. Exit: Phase 2 exit test green. See docs/sdlc/roadmap.html.",
+    },
+    "3": {
+        "title": "Phase 3: Control plane & unattended ops",
+        "number": 4,
+        "description": "Queues, triggers, human tasks with live takeover, vault, RBAC and audit, unattended Windows workers. Exit: Phase 3 exit test green. See docs/sdlc/roadmap.html.",
+    },
+    "4": {
+        "title": "Phase 4: Ecosystem & scale",
+        "number": None,
+        "description": "Temporal and Airflow, document AI and agent nodes, SAP/Citrix/terminal drivers, sandbox fleets, plugin registry, hosted offering. Exit: Phase 4 exit test green. See docs/sdlc/roadmap.html.",
+    },
+}
+
+NEW_LABELS = {
+    "phase: gate": ("5319e7", "Spikes and decisions before Phase 0 code"),
+    "phase: 4": ("c5def5", "Phase 4: ecosystem and scale"),
+    "type: spike": ("fbca04", "Time-boxed investigation ending in findings and a decision"),
+    "area: plugins": ("0e8a16", "Plugin contract, plugin host and Provider TCK"),
+}
+
+PHASE_GOALS = {
+    "gate": "Remove the risks that would force a rewrite: unverified dependencies, packaging, CI limits, and the contracts that are expensive to change later. The CI budget is tight (lowest GitHub plan): exactly <strong>one</strong> hosted Windows run is allowed in the Gate, and no hosted macOS runs (they cost 10× minutes); macOS work runs on the maintainer's Mac.",
+    "0": "The thinnest version of the whole product that works end to end: a coding agent authors a flow across a browser and a macOS app, it runs deterministically, survives a crash, and a third-party Python plugin plugs in.",
+    "1": "Something developers can adopt: both SDKs, Windows and Linux desktop added to macOS, first healing, traces, API steps and tests for flows.",
+    "2": "The full self-healing loop and the hard enterprise surfaces.",
+    "3": "Teams run production automations unattended, with queues, people in the loop and audit.",
+    "4": "Taskwright as an ecosystem: other orchestrators, document intelligence, more drivers, shared plugins and a hosted offering.",
+}
+
+PHASE_TITLES = {
+    "gate": "Gate — Spikes &amp; Decisions (before Phase 0 code)",
+    "0": "Phase 0 — Walking Skeleton (web + macOS desktop, durable, agent-authored)",
+    "1": "Phase 1 — Developer Alpha (public on npm and PyPI)",
+    "2": "Phase 2 — Healing Pull Requests &amp; Legacy Reach",
+    "3": "Phase 3 — Control Plane &amp; Unattended Operations",
+    "4": "Phase 4 — Ecosystem &amp; Scale",
+}
+
+EXIT_TESTS = {
+    "gate": "All spikes have findings and runnable evidence linked in their issues; ADR-003, ADR-004 and ADR-005 are Accepted (done), and ADR-006 is Accepted after G-S05 and G-S06.",
+    "0": "<ol><li>A hybrid flow (web fixture → macOS fixture app) runs green on macOS in a local run on the maintainer's Mac, with the test report and a screen recording attached. Everything that does not need a desktop runs green in Linux CI.</li><li>The second run records <strong>zero model calls</strong> in its event log.</li><li>Killing the process mid-run and restarting resumes from the last completed step; the fixture's side-effect counter proves no step ran twice.</li><li>The reference Python plugin and the in-process mock pass the same TCK.</li><li>No artifact contains an injected secret value.</li></ol>Plus an agent eval: Claude Code authors the hybrid flow through MCP from a one-paragraph prompt; transcript, generated code and trace attached to the milestone.",
+    "1": "All ten reference automations pass on their target OS in both TypeScript and Python (Linux in CI, macOS locally with attached evidence, Windows in one budgeted batched run); mutated fixture UIs are recovered by rungs 1–2 with post-conditions passing; packages install cleanly from npm and PyPI on all three OSes.",
+    "2": "A mutated fixture UI is healed with the post-condition passing and a pull request is opened containing the lockfile diff and evidence; the Java Swing fixture passes the TCK in a budgeted Windows run; the healing benchmark result is published.",
+    "3": "With the Docker Compose control plane: a worker killed mid-run is resumed on another worker without repeating side effects; a 2FA screen pauses for live takeover and resumes; every action appears in the audit log.",
+    "4": "The same workflow passes the identical ADR-004 contract suite on the built-in journal and on Temporal; a community plugin installed from the registry passes the TCK in CI.",
+}
+
+I = []  # issues
+
+
+def add(key, num, phase, title, links, areas, goal, checks, proof, deps=(), kind=None, comment=None):
+    I.append(
+        dict(
+            key=key,
+            num=num,
+            phase=phase,
+            title=title,
+            links=links,
+            areas=areas,
+            goal=goal,
+            checks=checks,
+            proof=proof,
+            deps=list(deps),
+            kind=kind,
+            comment=comment,
+        )
+    )
+
+
+# ---------------- Gate ----------------
+add(
+    "G-S01",
+    None,
+    "gate",
+    "Spike: agent-desktop on macOS (local) and Windows (one batched CI run)",
+    "CAP-07 · ADR-001",
+    ["desktop"],
+    "Confirm `vercel-labs/agent-desktop` can be the default desktop driver. macOS is the Phase 0 desktop target and is explored locally on the maintainer's Mac. Windows gets exactly **one** hosted CI run (budget), batched with the Windows part of G-S03, so it must be fully prepared before it is triggered.",
+    [
+        "macOS (local): spike code in `spikes/agent-desktop/` drives TextEdit and a tiny fixture app from Node: list windows, snapshot the tree, fill a field, click a button, read the result.",
+        "macOS: the accessibility permissions a developer must grant are documented (feeds G-S04).",
+        "Binding approach chosen and documented (CLI vs native binding from Node), with measured latency per snapshot and per action.",
+        "Background behaviour recorded: does it work when the window is not focused?",
+        "Project health recorded: release cadence, maintainer concentration, API changes across the last releases.",
+        "Windows (one run): a `workflow_dispatch`-only job, validated with actionlint and dry-run on Linux first, drives a WinForms fixture and Notepad, uploads screenshots and logs, and also runs the G-S03 Windows wheel check. Triggered once, by the maintainer.",
+    ],
+    "Local macOS run: test output plus a short screen recording attached here. Windows: link the single workflow run and its artifacts. Post findings; amend ADR-001 if needed.",
+    kind="spike",
+    comment="Updated for the CI budget: macOS is now the Phase 0 desktop target (explored locally); Windows gets one batched hosted run shared with G-S03.",
+)
+add(
+    "G-S02",
+    4,
+    "gate",
+    "Spike: step journal — Pi Durable vs in-house SQLite journal",
+    "CAP-16 · ADR-004",
+    ["runtime"],
+    "Choose how to implement the Phase 0 subset of ADR-004 (journaled steps, resume, `check` probes).",
+    [
+        "Two prototypes in `spikes/journal/`: one on Pi Durable (`packages/durable`), one minimal in-house SQLite journal.",
+        "Both pass the same crash test: SIGKILL at every step boundary and mid-step; completed steps never re-run.",
+        "Compared on: dependency weight, API fit with `ctx.step`, journaling results of steps that run in a Python process, path to Postgres and Temporal.",
+        "Decision recorded and ADR-004 updated.",
+    ],
+    "Link the CI run of the shared crash test against both prototypes and post the comparison table here.",
+    kind="spike",
+    comment="Re-scoped from the old executor ADR to a spike comparing Pi Durable with an in-house journal, per the new docs (ADR-004).",
+)
+add(
+    "G-S03",
+    None,
+    "gate",
+    "Spike: Python SDK delivery — bundled kernel vs download-on-install",
+    "CAP-01 · ADR-001",
+    ["infra", "sdk"],
+    "Choose how `pip install taskwright` gets the TypeScript kernel with no separate Node install. Compare two options: **(A)** a single-executable kernel bundled inside per-platform wheels, and **(B)** a small wheel that downloads a pinned, checksum-verified kernel binary on first `taskwright install`. Note: Playwright for Python actually does both: it bundles its Node driver in platform wheels (A) and downloads browsers on `playwright install` (B). PyPI's default per-file limit is 100 MB, and a Node or Bun single executable is tens of MB per OS, so size matters.",
+    [
+        "Build the kernel as a single executable (compare Node SEA and Bun compile) for macos-arm64, linux-x64 and windows-x64; record raw and compressed sizes against PyPI's 100 MB default limit.",
+        "Option A: platform wheels built and installed into a clean virtualenv; a Python hello flow calls the kernel over stdio.",
+        "Option B: a small wheel plus `taskwright install` that downloads the pinned binary, verifies its SHA-256, caches it per version, and fails safely when offline; document the air-gapped install path.",
+        "macOS (local Mac): for both options, test whether the binary runs unsigned, needs ad-hoc signing, or needs Developer ID signing and notarization; check the quarantine attribute and Gatekeeper behaviour for binaries delivered by pip vs downloaded at install.",
+        "Windows: both options checked inside the single batched G-S01 Windows run (SmartScreen / Defender behaviour noted).",
+        "Recommendation recorded, covering size, signing cost, offline installs, supply-chain risk (Threat Model T4) and start-up time.",
+    ],
+    "Linux results from CI (cheap ubuntu runner), macOS results from a local run with output attached, Windows results from the single G-S01 run. Post the comparison table here.",
+    kind="spike",
+    comment="Expanded: compare a bundled kernel with Playwright-style download-on-install, including wheel size against PyPI's 100 MB limit and macOS signing/Gatekeeper friction.",
+)
+add(
+    "G-S04",
+    None,
+    "gate",
+    "Spike: macOS accessibility setup and test path (decided: local runs)",
+    "CAP-07",
+    ["testing", "desktop"],
+    "Decide how macOS desktop tests run. Hosted macOS runners cost 10× minutes and are not used. Decision by the maintainer (2026-12-01): no self-hosted runner either; macOS desktop tests run **locally** on a developer Mac, with the test report and a screen recording attached as evidence.",
+    [
+        "Accessibility (TCC) permissions needed by the process that runs the tests are documented (done in G-S01: Accessibility for the launching app only; Screen Recording not needed).",
+        "Decision recorded: macOS desktop tests run locally with attached evidence; no hosted or self-hosted macOS runners.",
+        "Docs updated: Testing & Proof, the roadmap and AGENTS.md state the local-run rule.",
+    ],
+    "Link the docs commit that records the decision.",
+    kind="spike",
+    comment="Decided by the maintainer: no self-hosted runner. macOS desktop tests run locally, with the test report and a screen recording attached as evidence.",
+)
+add(
+    "G-D01",
+    None,
+    "gate",
+    "Accept ADR-003, ADR-004, ADR-005 and Threat Model v0",
+    "ADR-003 · ADR-004 · ADR-005",
+    ["docs"],
+    "Turn the drafted contracts into accepted decisions, backed by spike evidence.",
+    [
+        "Each ADR links the spike evidence that supports it and is moved from Proposed to Accepted (or amended).",
+        "Open questions raised by the spikes are resolved in the ADR text.",
+        "`node scripts/check-docs.mjs` passes.",
+    ],
+    "Link the merged docs PR.",
+    deps=["G-S01", "G-S02", "G-S03", "G-S04"],
+)
+
+add(
+    "G-S05",
+    None,
+    "gate",
+    "Service registry: decided — own minimal registry (Pi path), no Cordis",
+    "ADR-006 · ADR-003",
+    ["plugins", "runtime"],
+    "Decide how ADR-006's open service registry is implemented. Decided by the maintainer without prototypes (2026-12-02): take the Pi path, a minimal core with low maintenance and maximum flexibility. Neither Cordis as a dependency nor a vendored copy: DeepSeek Harness vendors 12 Cordis-related packages with a log of over 25 local changes re-applied on every sync, and Cordis v4 has shipped only as release candidates.",
+    [
+        "Decision recorded in ADR-006: the registry is a minimal extension of our kernel (PH0-T04), with named services, provide/replace, new service names and observe-or-wrap events.",
+        "Rule recorded in ADR-006 and AGENTS.md: a new third-party runtime dependency in a core package needs a recorded reason; a framework-level dependency needs an ADR.",
+        "Distribution recorded in ADR-006: one-file plugins, packages from npm, PyPI or Git, pinned; an agent skill writes plugins and packs.",
+        "The proof that the registry works (new service, Python provider, chaos test) moves to G-D02.",
+    ],
+    "Link the merged docs PR that records the decision.",
+    kind="spike",
+    comment="Decided without a spike: the Pi path (own minimal registry), no Cordis. See ADR-006 section 8.",
+)
+add(
+    "G-S06",
+    None,
+    "gate",
+    "Spike: Vercel Workflow SDK as the default executor",
+    "ADR-006 · ADR-004 · CAP-16",
+    ["runtime"],
+    "Decide whether a Workflow SDK World (Apache-2.0) becomes the default `executor` instead of our own journal. G-S02 compared only Pi Durable with an in-house journal.",
+    [
+        "The fixture workflow from `spikes/journal` runs on the Workflow SDK with `@workflow/world-local` in a plain Node process (no web framework), using the SDK's standalone build.",
+        "It runs through the unchanged shared crash test (`spikes/journal/shared/crash-test.mjs`): SIGKILL at 4 points in each of 5 steps; target 21/21 including `check` probes and pause-instead-of-repeat for unprotected state-changing steps.",
+        "The Postgres World is tried against the same test, or the reason it is not is recorded.",
+        "Compared with the in-house journal: dependency weight, build-time transform requirements, journaling steps that run in a Python process, observability, and the path to Temporal.",
+        "Decision recorded in ADR-006 and ADR-004.",
+    ],
+    "Link the CI run (Linux) of the crash test against the Workflow SDK and post the comparison table here.",
+    kind="spike",
+)
+add(
+    "G-D02",
+    None,
+    "gate",
+    "Accept ADR-006 (every RPA component is a replaceable service)",
+    "ADR-006",
+    ["docs", "plugins"],
+    "Turn ADR-006 from Proposed into an accepted decision. G-S05 (Pi path, no Cordis) and G-S06 (in-house journal as default executor) are done; what remains is proof that the minimal registry works and one contract decision.",
+    [
+        "Through the kernel's registry, using only public contracts: a community-style plugin defines a new service and another plugin consumes it, without core changes.",
+        "A Python plugin provides an existing service over stdio through the registry, and the PH0-T04 chaos test still passes.",
+        "One activity pack and one driver plugin are each built from a template using only public contracts, with tests passing.",
+        'The ADR-004 "conservative pause" amendment (proposed by G-S06) is decided and the contract suite updated to match.',
+        "ADR-003 is marked amended by ADR-006; the blocked Phase 0 tasks are updated to the accepted design; `node scripts/check-docs.mjs` passes.",
+    ],
+    "Link the merged PRs with the registry proof, the template-built pack and plugin, and the ADR updates.",
+    deps=["G-S05", "G-S06"],
+)
+
+# ---------------- Phase 0 ----------------
+add(
+    "PH0-T01",
+    3,
+    "0",
+    "Monorepo, CI and repository basics",
+    "ADR-002",
+    ["infra", "docs"],
+    "Set up the repository so every later task starts from a tested, CI-checked base.",
+    [
+        "pnpm + Turborepo TypeScript workspace with strict TS, lint and format; uv Python workspace; Vitest and Pytest wired up.",
+        "CI on every PR runs on `ubuntu-latest` only (lint, unit tests, docs check), with `timeout-minutes` and cancel-in-progress concurrency; macOS desktop tests run locally (no hosted or self-hosted macOS runners); hosted Windows jobs exist only as `workflow_dispatch`.",
+        "A deliberately failing test fails CI (shown once in the PR).",
+        "LICENSE (Apache-2.0), CONTRIBUTING (with the Definition of Done), CODE_OF_CONDUCT and SECURITY.md are present.",
+    ],
+    "Link the green CI run and the red run from the deliberate failure.",
+    deps=["G-D01"],
+    comment="Re-scoped from a Python package scaffold to the TypeScript + Python monorepo in ADR-002. Absorbs #2 (repository basics).",
+)
+add(
+    "PH0-T02",
+    17,
+    "0",
+    "Protocol package (@taskwright/protocol)",
+    "CAP-09 · ADR-003",
+    ["sdk", "plugins"],
+    "Define the versioned contracts every plugin, SDK and host depends on.",
+    [
+        "Zod schemas for `UiNode`, `TargetDescriptor`, `ActionRequest`/`ActionResult`, `DriverProvider`, the `definePlugin` manifest and JSON-RPC messages.",
+        "JSON Schema exported for Python code generation; every schema carries a version.",
+        "Unit tests accept valid fixtures and reject invalid ones.",
+    ],
+    "Link the CI run and the generated JSON Schema artifact.",
+    deps=["PH0-T01"],
+    comment="Moved from Phase 1 to Phase 0 and re-scoped to the protocol package (ADR-003).",
+)
+add(
+    "PH0-T03",
+    None,
+    "0",
+    "Provider TCK v0",
+    "CAP-09",
+    ["testing", "plugins"],
+    "A conformance suite that any driver plugin, first-party or community, must pass.",
+    [
+        "Covers node normalisation, stale-ref handling, timeouts and leak-free disposal.",
+        "Runs against any provider through an adapter, in-process or via the stdio host.",
+        "A mock provider passes in both hosts; a deliberately broken provider produces a readable failure report.",
+    ],
+    "Link the CI run showing the mock passing in both hosts and the broken one failing.",
+    deps=["G-D02", "PH0-T02", "PH0-T04"],
+)
+add(
+    "PH0-T04",
+    None,
+    "0",
+    "Kernel and plugin host (in-process + stdio)",
+    "CAP-02 · ADR-003",
+    ["runtime", "plugins"],
+    "The small kernel that loads plugins, routes targets and guarantees cleanup.",
+    [
+        "Loads in-process TypeScript plugins and stdio plugins from config, pinned by version and checksum.",
+        "Disposal stacks per plugin, run and step, released last-in-first-out.",
+        "Router picks the provider with the highest `canHandle` score.",
+        "Chaos test: killing a run at random points leaves no child process alive (checked from the OS process table).",
+    ],
+    "Link the CI run including the chaos test (Linux CI; macOS locally with evidence attached).",
+    deps=["PH0-T02"],
+)
+add(
+    "PH0-T05",
+    6,
+    "0",
+    "Step journal (SQLite)",
+    "CAP-16 · ADR-004",
+    ["runtime"],
+    "Implement the Phase 0 subset of the step execution contract.",
+    [
+        "`ctx.step` journals results before the next step starts; resume returns journaled results without re-running.",
+        "ADR-004 contract suite: SIGKILL at every step boundary and mid-step; completed steps never re-run; read-only steps retry.",
+        "A state-changing step without `check` or `idempotencyKey` pauses instead of repeating; a `check` that reports done marks the step complete.",
+        "Results of steps executed in a Python process can be journaled over RPC (stub client is enough here).",
+    ],
+    "Link the CI run of the contract suite (Linux CI; macOS locally with evidence attached).",
+    deps=["G-S06", "G-D02", "PH0-T04", "G-S02"],
+)
+add(
+    "PH0-T06",
+    None,
+    "0",
+    "Locator engine v0 (chained locators, auto-wait)",
+    "CAP-03",
+    ["sdk"],
+    "Playwright-style locators over any driver's `UiNode` tree.",
+    [
+        "Parses chained role, name and text locators and matches them against `UiNode` trees.",
+        "Auto-wait with timeout, actionability checks (visible and enabled), and transparent stale-ref retry.",
+        "Benchmark committed: matching on a 2,000-node tree (target under 2 ms), result recorded in the PR.",
+    ],
+    "Link the CI run and the benchmark output.",
+    deps=["PH0-T02"],
+)
+add(
+    "PH0-T07",
+    9,
+    "0",
+    "Playwright provider",
+    "CAP-06",
+    ["web"],
+    "The default web and Electron driver plugin.",
+    [
+        "Passes the Provider TCK.",
+        "Integration tests against the local web fixture site: form fill, navigation, download.",
+        "Secret fills go through the driver injection path and never appear in events or snapshots.",
+    ],
+    "Link the CI run and a trace or screenshot of the fixture flow.",
+    deps=["G-D02", "PH0-T03", "PH0-T06"],
+)
+add(
+    "PH0-T08",
+    18,
+    "0",
+    "agent-desktop provider (macOS)",
+    "CAP-07 · ADR-001",
+    ["desktop"],
+    "The default desktop driver plugin, macOS first, wrapping `vercel-labs/agent-desktop`.",
+    [
+        "Passes the Provider TCK on macOS against the macOS fixture app (run locally, with the test report and a screen recording attached).",
+        "Fill, click and read work; background behaviour is documented.",
+        "No leaked processes after a run (chaos test).",
+    ],
+    "Attach the local macOS test report and a screen recording.",
+    deps=["G-D02", "PH0-T03", "PH0-T06", "G-S01"],
+    comment="Re-scoped from Terminator to vercel-labs/agent-desktop behind the DriverProvider contract (ADR-001).",
+)
+add(
+    "PH0-T09",
+    26,
+    "0",
+    "Selector lockfile v0",
+    "CAP-11 · ADR-005",
+    ["healing"],
+    "Record fingerprints on the first run and resolve targets from them; no healing yet.",
+    [
+        "Per-flow lockfile with stable `step / target` keys and deterministic serialisation.",
+        "Round-trip test: recording twice produces byte-identical files.",
+        "Refactor test: moving a step within the file produces no lockfile diff.",
+        "Masking test: no crop or attribute contains an injected secret value.",
+    ],
+    "Link the CI run of the three tests.",
+    deps=["PH0-T05", "PH0-T06"],
+    comment="Moved from Phase 1 to Phase 0 as lockfile v0 (record and resolve only), per ADR-005.",
+)
+add(
+    "PH0-T10",
+    10,
+    "0",
+    "Secret references and masking",
+    "CAP-20",
+    ["security"],
+    "Secrets never reach a model, log, trace or lockfile.",
+    [
+        "`ctx.secrets.ref(name)` is resolved by the driver at the moment of typing; environment-backed provider.",
+        "Values are masked in logs, events, snapshots and error messages.",
+        "An artifact scan test fails if any injected secret value appears anywhere.",
+    ],
+    "Link the CI run including the artifact scan.",
+    deps=["G-D02", "PH0-T04"],
+)
+add(
+    "PH0-T11",
+    11,
+    "0",
+    "Structured run events",
+    "CAP-21",
+    ["runtime", "traces"],
+    'Agent-legible run, step and action events, the basis for traces and for proving "zero model calls".',
+    [
+        "Events with timings, errors and a model-call counter, as compact JSON.",
+        "Stored per run and queryable by run id.",
+        "The exit test asserts `model_calls == 0` from these events.",
+    ],
+    "Link the CI run and an example event log.",
+    deps=["PH0-T05"],
+)
+add(
+    "PH0-T12",
+    12,
+    "0",
+    "CLI: init, run, runs, dev",
+    "CAP-01",
+    ["cli"],
+    "The command line for local development.",
+    [
+        "`taskwright init` scaffolds a project whose example test passes.",
+        "`run` executes a flow and prints its run id; `runs` lists runs with status.",
+        "`dev` starts everything in one process with no external services.",
+        "CLI end-to-end tests in Linux CI and on macOS.",
+    ],
+    "Link the CI run of the CLI tests.",
+    deps=["PH0-T05", "PH0-T11"],
+    comment="Absorbs #13 (`taskwright dev`).",
+)
+add(
+    "PH0-T13",
+    8,
+    "0",
+    "Compact UI snapshot format with short refs",
+    "CAP-05",
+    ["mcp", "web"],
+    "A compact, model-friendly view of web and desktop trees.",
+    [
+        "Web and desktop trees serialise to compact text with short refs that map back to nodes.",
+        "Size budget recorded on fixture pages.",
+        "Page text is labelled as untrusted data (Threat Model T3).",
+    ],
+    "Link the CI run and sample snapshots.",
+    deps=["PH0-T02"],
+)
+add(
+    "PH0-T14",
+    14,
+    "0",
+    "Authoring MCP server: snapshot, try_step, run",
+    "CAP-05",
+    ["mcp"],
+    "Let coding agents explore apps and author flows.",
+    [
+        "stdio MCP server exposing `snapshot`, `try_step` and `run`.",
+        "Session target allow-list (Threat Model T2); `try_step` does not journal.",
+        "Integration test drives the tools through an MCP client against the web fixture.",
+    ],
+    "Link the CI run of the MCP integration test.",
+    deps=["PH0-T13", "PH0-T07", "PH0-T12"],
+)
+add(
+    "PH0-T15",
+    19,
+    "0",
+    "Desktop targets in the authoring MCP server",
+    "CAP-05 · CAP-07",
+    ["desktop", "mcp"],
+    "The same MCP tools work on macOS desktop apps.",
+    [
+        "`snapshot` and `try_step` work against the macOS fixture, with skeleton and drill for large trees.",
+        "Integration test on macOS, run locally with evidence attached.",
+    ],
+    "Link the macOS run.",
+    deps=["PH0-T14", "PH0-T08"],
+)
+add(
+    "PH0-T16",
+    5,
+    "0",
+    "TypeScript SDK surface: workflow() and ctx.step()",
+    "CAP-01 · ADR-004",
+    ["sdk"],
+    "The public TypeScript API for writing flows.",
+    [
+        "`workflow({ id, input, run })` with Zod-typed inputs.",
+        "`ctx.step` with `check`, `idempotencyKey`, `postCondition` and `retry`; `ctx.web`, `ctx.desktop`, `ctx.secrets`.",
+        "Type-level tests and a generated API reference.",
+    ],
+    "Link the CI run and the generated reference.",
+    deps=["G-D02", "PH0-T05", "PH0-T06"],
+    comment="Re-scoped from Python decorators to the TypeScript SDK surface (ADR-001, ADR-004).",
+)
+add(
+    "PH0-T17",
+    None,
+    "0",
+    "Reference Python stdio plugin",
+    "CAP-09 · ADR-003",
+    ["plugins", "examples"],
+    "Prove Python plugins work from day one.",
+    [
+        "`python/taskwright-plugin` helper for writing stdio plugins.",
+        "An example driver for a fixture target passes the same TCK as the in-process mock.",
+        "Packaged with uv; tested in Linux CI and on macOS.",
+    ],
+    "Link the CI run showing the Python plugin passing the TCK.",
+    deps=["G-D02", "PH0-T03", "PH0-T04"],
+)
+add(
+    "PH0-T19",
+    None,
+    "0",
+    "Repository hygiene and package metadata",
+    "ADR-002 · ADR-006",
+    ["infra"],
+    "Make the repository look and work like a mature open-source project before more code lands: every package is ready to publish, starting a pack takes one command, and nothing in the root is stale.",
+    [
+        "Every publishable package (npm and PyPI) has a README, `description`, `repository`, `files` (or the equivalent) and `engines`, and a CI check (`scripts/check-packages.mjs`) fails if any of them is missing.",
+        "`templates/` and `scripts/new-from-template.mjs` move into a `create-*` package, so `npm create <name>@latest my-pack` works. The examples are still generated from it and drift-checked in CI.",
+        "Workflows for closed spikes (`gate-windows.yml`, `spike-g-s03.yml`) are removed (their runs stay linked from the closed issues), and `ci.yml` gains `workflow_dispatch` so a maintainer can re-run CI on `main` after a GitHub outage.",
+        "The issue and roadmap tooling (`issues_spec.py`, `apply_issues.py`, `gen_roadmap.py`) is moved into `scripts/roadmap/`, so anyone can regenerate the roadmap from the issues.",
+        "The root README states the current phase, the repository layout and the developer commands, with a CI badge.",
+    ],
+    "Link the PR, a CI run with the new package check (and that check failing on a package with a field removed), and `npm create` producing a pack whose tests pass.",
+    deps=["G-D02"],
+)
+add(
+    "PH0-T20",
+    None,
+    "0",
+    "Docs portal on VitePress",
+    "—",
+    ["docs"],
+    "Move the hand-written HTML portal to VitePress (MIT): Markdown pages, generated navigation and built-in search, so contributors edit docs like code. The content and the ADR history stay the same.",
+    [
+        "Every page in `docs/` is converted to Markdown with its content unchanged (badges and callouts become VitePress components or containers); ADRs keep their full history.",
+        "Navigation lives in `docs/.vitepress/config.mts`; `docs/assets/app.js` and the hand-written HTML are removed.",
+        "`scripts/check-docs.mjs` is ported: dead links (VitePress fails the build on them), manifest, capability and ADR IDs, and no time estimates.",
+        "`gen_roadmap.py` writes the roadmap as Markdown.",
+        "CI builds the site on pull requests that touch docs (ubuntu, with paths filters and a timeout). Hosting is decided and recorded: GitHub Pages needs a public repository on our plan.",
+    ],
+    "Link the PR, a CI run of the docs build, and screenshots of the home page, an ADR and search.",
+    deps=["PH0-T19"],
+)
+add(
+    "PH0-T21",
+    None,
+    "0",
+    "Choose and apply the project name",
+    "—",
+    ["infra", "docs"],
+    "The names `taskwright` (npm and PyPI) and the `@taskwright` npm scope belong to other projects, one of them an AI-agent orchestration product, so we cannot publish under them. Choose a name we can own, then rename everything in one pass before the public alpha.",
+    [
+        "A name is chosen by the maintainer, and is free on npm (unscoped name and scope), on PyPI and as a GitHub organisation, with a basic trademark search recorded.",
+        "One scripted rename covers code, packages, environment variables (`TASKWRIGHT_*`), the Python module, docs, templates, examples, lockfiles and schemas; a CI check fails if the old name reappears outside a short history note.",
+        "The GitHub repository is renamed (GitHub keeps redirects), and the issue titles and bodies are updated.",
+        "The full CI suite and the local crash and chaos tests pass after the rename.",
+    ],
+    "Link the rename PR, its CI run, and the output of the old-name check.",
+    deps=["PH0-T20"],
+)
+add(
+    "PH0-T18",
+    15,
+    "0",
+    "Phase 0 exit test suite",
+    "—",
+    ["testing", "examples"],
+    "The automated test whose green run proves Phase 0 is done. Committed early; it fails until the phase is complete.",
+    [
+        "Hybrid flow (web fixture → macOS fixture app) runs green on macOS in a local run (test report and screen recording attached); everything else green in Linux CI.",
+        "The second run records zero model calls in its event log.",
+        "Kill mid-run and restart: resumes from the last completed step; side-effect counter proves no step ran twice.",
+        "The reference Python plugin and the in-process mock pass the same TCK.",
+        "No artifact contains an injected secret value.",
+        "Agent eval: Claude Code authors the hybrid flow through MCP from a one-paragraph prompt; transcript, code and trace attached.",
+    ],
+    "Link the green exit-test CI run from the Phase 0 milestone.",
+    deps=["PH0-T07", "PH0-T08", "PH0-T09", "PH0-T10", "PH0-T11", "PH0-T12", "PH0-T15", "PH0-T16", "PH0-T17"],
+)
+
+# ---------------- Phase 1 ----------------
+P1 = [
+    (
+        "PH1-T01",
+        49,
+        "Python SDK (generated client, kernel bundled in wheel)",
+        "CAP-01",
+        ["sdk"],
+        "First-class Python SDK built the Playwright way.",
+        [
+            "Client and Pydantic models generated from the protocol schemas; sync and async APIs.",
+            "Kernel bundled in platform wheels (per G-S03).",
+            "Parity test runs the same reference flows through the TypeScript and Python SDKs.",
+        ],
+        ["G-S03", "PH0-T18"],
+        "Re-scoped: the TypeScript SDK is now the core (Phase 0); this issue is the Python SDK, the second first-class SDK.",
+    ),
+    (
+        "PH1-T02",
+        27,
+        "Post-conditions on steps",
+        "CAP-12 · ADR-004",
+        ["sdk", "healing"],
+        "Steps declare what must be true afterwards.",
+        [
+            "`postCondition` evaluated after the step; failure is a structured step error.",
+            "Healing only accepts a heal when the post-condition passes.",
+        ],
+        ["PH0-T18"],
+        None,
+    ),
+    (
+        "PH1-T03",
+        28,
+        "Healing rung 1: alternate fingerprint strategies",
+        "CAP-12 · ADR-005",
+        ["healing"],
+        "Recover moved or renamed elements without any model call.",
+        [
+            "Mutation tests on fixtures (renamed id, changed label, moved field) are recovered only when the post-condition passes.",
+            "Heals are recorded in the trace; production never rewrites the committed lockfile.",
+        ],
+        ["PH1-T02"],
+        None,
+    ),
+    (
+        "PH1-T04",
+        29,
+        "Healing rung 2: structural diff against the last good snapshot",
+        "CAP-12 · ADR-005",
+        ["healing"],
+        "Recover from layout changes by diffing trees.",
+        ["Mutation set for layout changes; success rate recorded in CI output."],
+        ["PH1-T03"],
+        None,
+    ),
+    (
+        "PH1-T05",
+        50,
+        "Desktop on Windows (agent-desktop, UIA)",
+        "CAP-07",
+        ["desktop"],
+        "Windows desktop automation, the main target of enterprise RPA.",
+        [
+            "Passes the Provider TCK against a WinForms fixture.",
+            "Verified in a budgeted, batched `workflow_dispatch` Windows run (or on a cloud VM or a public-repo runner if the budget changes); artifacts uploaded.",
+        ],
+        ["PH0-T18"],
+        "Swapped with Phase 0 for the CI budget: macOS is now the Phase 0 desktop target (#18) and Windows moves here.",
+    ),
+    (
+        "PH1-T06",
+        52,
+        "Desktop on Linux (agent-desktop, AT-SPI)",
+        "CAP-07",
+        ["desktop"],
+        "Linux desktop automation.",
+        ["Passes the Provider TCK on ubuntu-latest with Xvfb."],
+        ["PH0-T18"],
+        None,
+    ),
+    (
+        "PH1-T07",
+        None,
+        "Screenshot provider with coordinate fallback",
+        "CAP-08",
+        ["desktop"],
+        "Capture and coordinate actions for UIs with no accessibility tree.",
+        [
+            "Window and region capture; masked regions honoured.",
+            "Coordinate click and type; passes the applicable TCK subset.",
+        ],
+        ["PH0-T18"],
+        None,
+    ),
+    (
+        "PH1-T08",
+        33,
+        "Local encrypted vault and OS keychain",
+        "CAP-20",
+        ["security"],
+        "A built-in secret store plugin.",
+        [
+            "Encrypted local store and OS keychain backends behind the `secrets` plugin capability.",
+            "Artifact scan test stays green.",
+        ],
+        ["PH0-T10"],
+        None,
+    ),
+    (
+        "PH1-T09",
+        31,
+        "Trace bundle and OpenTelemetry export",
+        "CAP-21",
+        ["traces"],
+        "A portable record of every run.",
+        [
+            "Trace bundle with code location, tree diffs, screenshots, network and model cost.",
+            "OpenTelemetry export; secrets masked.",
+        ],
+        ["PH0-T11"],
+        None,
+    ),
+    (
+        "PH1-T10",
+        32,
+        "Trace viewer v1",
+        "CAP-21",
+        ["traces"],
+        "Inspect failed and healed runs.",
+        ["Opens a trace bundle and shows steps, snapshots and heals side by side.", "UI tests on the viewer."],
+        ["PH1-T09"],
+        None,
+    ),
+    (
+        "PH1-T11",
+        35,
+        "`taskwright fix <run-id>` v1",
+        "CAP-21",
+        ["mcp", "healing", "cli"],
+        "Let a coding agent repair a failed run.",
+        [
+            "Rebuilds the failing screen from the trace, lets the agent patch code or lockfile, re-runs the step.",
+            "Integration test on a mutated fixture.",
+        ],
+        ["PH1-T09", "PH1-T03"],
+        None,
+    ),
+    (
+        "PH1-T12",
+        21,
+        "API steps from OpenAPI specs",
+        "CAP-25",
+        ["api"],
+        "APIs before UIs: typed API steps.",
+        ["Generates typed steps from an OpenAPI spec, reusing flow secrets.", "Tests against a local mock API."],
+        ["PH0-T18"],
+        None,
+    ),
+    (
+        "PH1-T13",
+        22,
+        "Excel helpers",
+        "CAP-26",
+        ["docs-helpers"],
+        "Read and write spreadsheets in flows.",
+        ["Fixture-based tests for read, write and formulas."],
+        ["PH0-T18"],
+        None,
+    ),
+    (
+        "PH1-T14",
+        23,
+        "Documents service, LiteParse adapter and document activity pack",
+        "CAP-26 · ADR-006",
+        ["docs-helpers", "plugins"],
+        "A `documents` service (ADR-006) with LiteParse as the first provider, so flows and our own activities (`ai.extract`, PDF and Office helpers) never depend on one parser.",
+        [
+            "`documents` contract in `@taskwright/protocol`: parse to text, Markdown, tables and positioned text; page screenshots; a complexity check; versioned like every service.",
+            "LiteParse adapter (Apache-2.0, pinned version) passes a contract test suite on fixture PDFs, scanned images and an Office file; Office formats documented as needing LibreOffice on the worker.",
+            "Parsing runs with a hard timeout and out of process (LiteParse worker pool or a stdio host): a malformed fixture PDF cannot crash or hang the run.",
+            "Activity pack with `pdf.parse`, `pdf.toMarkdown`, `pdf.needsOcr`, `pdf.screenshot`, usable without code changes when the profile switches to another provider (proved with a second, stub provider).",
+            "Cloud parsers are never a default; a flow can use one only when its model policy allows documents to leave the machine. LiteParse's optional OCRia-nano-1 models stay off until their licence is reviewed.",
+        ],
+        ["PH0-T18", "G-D02"],
+        "Re-scoped per ADR-006: a replaceable `documents` service with LiteParse as the first provider, instead of our own PDF helpers.",
+    ),
+    (
+        "PH1-T15",
+        24,
+        "Email helpers: IMAP/SMTP and Microsoft Graph",
+        "CAP-26",
+        ["api", "docs-helpers"],
+        "Send and read email in flows.",
+        ["Tests against local IMAP/SMTP test servers and a Graph mock."],
+        ["PH0-T18"],
+        None,
+    ),
+    (
+        "PH1-T16",
+        34,
+        "`taskwright test`: run flows against recorded snapshots",
+        "CAP-27",
+        ["testing"],
+        "Flows are tested like code.",
+        ["Runs flows in CI against recorded snapshots and fixture apps.", "Used by the ten reference automations."],
+        ["PH0-T18"],
+        None,
+    ),
+    (
+        "PH1-T17",
+        25,
+        "AI step primitives and model provider layer",
+        "CAP-28",
+        ["sdk", "ai"],
+        "Explicit, typed AI steps.",
+        [
+            "`ai.extract` and `ai.classify` with Zod/Pydantic outputs and confidence.",
+            "Counted in the model-call metric; tests use recorded responses, no live model in CI.",
+        ],
+        ["PH0-T18"],
+        None,
+    ),
+    (
+        "PH1-T18",
+        None,
+        "Plugin hooks and single-file plugins",
+        "CAP-10 · ADR-003",
+        ["plugins"],
+        "Guards and extensions in one file.",
+        [
+            "`beforeAction`, `afterAction`, `onTargetNotFound` hooks; single files in `.taskwright/plugins/`.",
+            "Example guard plugin with tests.",
+        ],
+        ["PH0-T18"],
+        None,
+    ),
+    (
+        "PH1-T19",
+        36,
+        "Ten reference automations with tests",
+        "—",
+        ["examples"],
+        "Realistic examples that prove the product.",
+        [
+            "Ten automations (invoice entry, report download, onboarding and others) in TypeScript and Python, each with tests, green in CI on their OS."
+        ],
+        ["PH1-T01", "PH1-T16"],
+        None,
+    ),
+    (
+        "PH1-T20",
+        16,
+        "Quickstart and concepts docs",
+        "—",
+        ["docs"],
+        "Users can start without help.",
+        ["Quickstart verified by a CI job that runs its commands.", "Concepts: steps, lockfiles, plugins, healing."],
+        ["PH1-T01"],
+        None,
+    ),
+    (
+        "PH1-T21",
+        37,
+        "Public alpha release (npm and PyPI)",
+        "—",
+        ["infra", "docs"],
+        "Ship the alpha.",
+        [
+            "Release pipeline publishes npm packages and platform wheels.",
+            "Install tests from the published packages: Linux in CI, macOS locally, Windows in one batched run.",
+        ],
+        ["PH1-T19", "PH1-T20", "PH1-T23"],
+        None,
+    ),
+    (
+        "PH1-T22",
+        None,
+        "Phase 1 exit test suite",
+        "—",
+        ["testing"],
+        "The automated test whose green run proves Phase 1 is done.",
+        [
+            "All ten reference automations green on their OS in both SDKs (Windows in one budgeted batched run).",
+            "Mutated fixtures recovered by rungs 1–2 with post-conditions passing.",
+            "Clean installs from npm and PyPI on all three OSes.",
+        ],
+        ["PH1-T21", "PH1-T04"],
+        None,
+    ),
+]
+for k, n, t, links, a, g, c, d, cm in P1:
+    add(
+        k,
+        n,
+        "1",
+        t,
+        links,
+        a,
+        g,
+        c,
+        "Link the CI run(s) and relevant artifacts (trace, screenshot, benchmark) in this issue.",
+        deps=d,
+        comment=cm,
+    )
+
+
+add(
+    "PH1-T23",
+    None,
+    "1",
+    "Release supply chain: embedded Node patching, SBOM, signing, scanner readiness",
+    "CAP-01 · Threat Model T4",
+    ["infra", "security"],
+    "We bundle a Node runtime in every wheel (G-S03), so we own its security updates, and enterprise scanners will inspect it.",
+    [
+        "Policy written and automated: track Node LTS security releases and ship a patch release within a stated window; a scheduled check opens an issue when the bundled Node version has a published security release.",
+        "Every release publishes a CycloneDX SBOM listing the embedded Node version and all npm and Python dependencies; VEX statements for findings that do not apply.",
+        "Wheels are published with PyPI Trusted Publishing and build-provenance attestations; checksums published.",
+        "macOS kernel signed with a Developer ID and notarized; Windows kernel Authenticode-signed (SmartScreen and Defender reputation); decision recorded if either is deferred.",
+        "CI scans the built wheels with an open-source scanner (for example Trivy or Grype) and fails on high or critical findings in the embedded runtime.",
+        "Users can point `TASKWRIGHT_KERNEL` at a kernel built on their own managed Node, documented for enterprises that patch Node themselves.",
+    ],
+    "Link a release run with the SBOM, attestations, signatures and a clean scan report attached.",
+    deps=["PH1-T01", "G-S03"],
+)
+
+
+# ---------------- Phases 2-4 (epics) ----------------
+def epic(key, num, phase, title, links, areas, outcome, proof, comment=None):
+    add(key, num, phase, title, links, areas, outcome, [], proof, kind="epic", comment=comment)
+
+
+epic(
+    "PH2-T01",
+    30,
+    "2",
+    "Healing rung 3: small-model element match",
+    "CAP-12",
+    ["ai", "healing"],
+    "Recover elements a deterministic rung cannot, using a small model on the accessibility tree.",
+    "Mutation benchmark shows added recoveries over rungs 1–2; model calls counted and budgeted.",
+)
+epic(
+    "PH2-T02",
+    47,
+    "2",
+    "Healing rungs 4–6 and healing pull requests",
+    "CAP-08 · CAP-12",
+    ["healing"],
+    "Local vision grounding, budgeted frontier model on redacted screenshots, then a person; accepted heals open reviewed pull requests.",
+    "Exit test: mutated fixture healed with post-condition passing and a PR opened with lockfile diff and evidence.",
+)
+epic(
+    "PH2-T03",
+    44,
+    "2",
+    "PII redaction, per-flow model policy and Threat Model v1",
+    "CAP-24",
+    ["ai", "security"],
+    "Nothing sensitive leaves the machine without policy; threat model covers prompt injection and heal permissions.",
+    "Redaction tests on fixture screens; policy tests block external models where configured.",
+)
+epic(
+    "PH2-T04",
+    46,
+    "2",
+    "Recorder to code",
+    "CAP-13",
+    ["sdk", "mcp"],
+    "Record human web and desktop actions into idiomatic TypeScript or Python plus lockfile.",
+    "Recorded fixture sessions produce code that passes its own tests.",
+)
+epic(
+    "PH2-T05",
+    None,
+    "2",
+    "Java Swing/AWT provider (Java Access Bridge sidecar)",
+    "CAP-14",
+    ["desktop"],
+    "Automate legacy Java apps with a 32/64-bit Access Bridge sidecar.",
+    "Java Swing fixture passes the TCK in a budgeted Windows run.",
+)
+epic(
+    "PH2-T06",
+    54,
+    "2",
+    "Network-to-API promotion",
+    "CAP-15",
+    ["sdk", "api"],
+    "Turn UI steps into direct typed HTTP calls using captured traffic.",
+    "Promoted steps pass the same tests as the UI steps they replace.",
+)
+epic(
+    "PH2-T07",
+    None,
+    "2",
+    "XPath structural queries",
+    "CAP-04",
+    ["sdk"],
+    "Expressive structural queries for complex grids.",
+    "Query test suite on web and desktop fixtures; benchmark recorded.",
+)
+epic(
+    "PH2-T08",
+    48,
+    "2",
+    "Healing benchmark, canary runs and AI step evaluation",
+    "CAP-12 · CAP-28",
+    ["ai", "testing"],
+    "Published heal success rate and continuous evaluation of AI steps.",
+    "Benchmark results published per release.",
+)
+epic(
+    "PH2-T09",
+    None,
+    "2",
+    "Phase 2 exit test suite",
+    "—",
+    ["testing"],
+    "The automated test whose green run proves Phase 2 is done.",
+    EXIT_TESTS["2"],
+)
+
+epic(
+    "PH3-T01",
+    7,
+    "3",
+    "Full journal: sleeps, signals, Postgres, remote dispatch",
+    "CAP-16 · ADR-004",
+    ["runtime"],
+    "Long-running flows across workers on Postgres.",
+    "ADR-004 contract suite passes on Postgres with remote workers.",
+    comment="Re-scoped from Phase 0: Postgres arrives with the control plane; Phase 0 uses SQLite (ADR-004).",
+)
+epic(
+    "PH3-T02",
+    38,
+    "3",
+    "Control plane service with scheduler and triggers",
+    "CAP-18",
+    ["control-plane"],
+    "A self-hostable service for schedules, webhooks and event triggers.",
+    "Docker Compose integration tests.",
+)
+epic(
+    "PH3-T03",
+    39,
+    "3",
+    "Work queues with idempotency keys",
+    "CAP-17",
+    ["runtime", "control-plane"],
+    "Transactional queues with priorities, retries and dead-letter replay.",
+    "Queue contract tests including duplicate delivery.",
+)
+epic(
+    "PH3-T04",
+    41,
+    "3",
+    "Human task inbox and live takeover",
+    "CAP-19",
+    ["sdk", "control-plane"],
+    "People approve, correct and take over runs, then hand back.",
+    "2FA takeover end-to-end test.",
+)
+epic(
+    "PH3-T05",
+    43,
+    "3",
+    "Session and identity vault, external vault plugins",
+    "CAP-20",
+    ["security"],
+    "Managed sessions and CyberArk / HashiCorp / AWS plugins.",
+    "Vault plugin tests; artifact scan stays green.",
+)
+epic(
+    "PH3-T06",
+    42,
+    "3",
+    "RBAC, audit log and release approvals",
+    "CAP-24",
+    ["security", "control-plane"],
+    "Who can run, change and approve what — recorded.",
+    "Audit log assertions in the exit test.",
+)
+epic(
+    "PH3-T07",
+    40,
+    "3",
+    "Machine pool and unattended Windows workers",
+    "CAP-07",
+    ["control-plane"],
+    "Workers that run unattended: locked screens, RDP, auto-logon, hardening guide.",
+    "Unattended worker test in a budgeted Windows run or on a cloud VM.",
+    comment="Re-scoped: sandbox snapshot-forking moved to PH4 (#55); this epic covers the worker pool and unattended Windows.",
+)
+epic(
+    "PH3-T08",
+    45,
+    "3",
+    "Run-time MCP server exposing flows as tools",
+    "CAP-05",
+    ["mcp"],
+    "Other agents can call published flows as tools.",
+    "MCP integration tests.",
+)
+epic(
+    "PH3-T09",
+    None,
+    "3",
+    "Phase 3 exit test suite",
+    "—",
+    ["testing"],
+    "The automated test whose green run proves Phase 3 is done.",
+    EXIT_TESTS["3"],
+)
+
+epic(
+    "PH4-T01",
+    51,
+    "4",
+    "Temporal executor, Airflow operator and ADK guide",
+    "CAP-22",
+    ["runtime"],
+    "Adopt Taskwright inside existing orchestrators.",
+    "Temporal executor passes the ADR-004 contract suite.",
+)
+epic(
+    "PH4-T02",
+    None,
+    "4",
+    "Document AI and agent nodes on the durable log",
+    "CAP-23",
+    ["ai"],
+    "Schema-validated document extraction and agent steps in the same journal.",
+    "Recorded-response tests and eval results.",
+)
+epic(
+    "PH4-T03",
+    53,
+    "4",
+    "SAP GUI, Citrix and terminal drivers",
+    "CAP-09",
+    ["desktop"],
+    "First-party or community drivers for the hardest enterprise surfaces.",
+    "Each driver passes the TCK.",
+)
+epic(
+    "PH4-T04",
+    55,
+    "4",
+    "Sandbox fleets: log in once, fork many workers",
+    "CAP-24",
+    ["control-plane"],
+    "Snapshot-forkable browser and desktop sandboxes.",
+    "Fork test: N workers from one logged-in snapshot.",
+)
+epic(
+    "PH4-T05",
+    56,
+    "4",
+    "Plugin and domain pack registry",
+    "CAP-24",
+    ["sdk"],
+    "A curated catalog with TCK badges.",
+    "A registry plugin installs and passes the TCK in CI.",
+)
+epic(
+    "PH4-T06",
+    57,
+    "4",
+    "Generated low-code view of flows",
+    "—",
+    ["control-plane"],
+    "A visual view generated from code, never the source of truth.",
+    "Round-trip tests: code → view.",
+)
+epic(
+    "PH4-T07",
+    58,
+    "4",
+    "Process mining and SOP or video to automation",
+    "—",
+    ["ai", "traces"],
+    "Draft flows from recorded work and documents.",
+    "Eval on a benchmark set of SOPs.",
+)
+epic(
+    "PH4-T08",
+    59,
+    "4",
+    "Hosted cloud offering",
+    "—",
+    ["infra"],
+    "Managed control plane and sandboxes as the sustainability model.",
+    "Staging deployment passes the Phase 3 exit test.",
+)
+epic(
+    "PH4-T09",
+    None,
+    "4",
+    "Phase 4 exit test suite",
+    "—",
+    ["testing"],
+    "The automated test whose green run proves Phase 4 is done.",
+    EXIT_TESTS["4"],
+)
+
+CLOSE = {
+    2: "Merged into #3 (PH0-T01: Monorepo, CI and repository basics) as part of reconciling issues with the new docs.",
+    13: "Merged into #12 (PH0-T12: CLI: init, run, runs, dev) as part of reconciling issues with the new docs.",
+    20: "Superseded: the desktop driver is now agent-desktop behind the DriverProvider contract (ADR-001). A pywinauto backend can return later as a community stdio plugin (ADR-003).",
+}
+
+
+# ---------------- Reference / reuse pointers (licences verified on GitHub, 2026-12-01) ----------------
+# (repo or path, licence, level, why). Levels: depend | adapt (permissive only, attribution) | study (ideas only).
+GH = "https://github.com/"
+_terminator = (
+    "mediar-ai/terminator",
+    "MIT",
+    "adapt",
+    "Playwright-style chained selector DSL for desktop; Windows UIA edge cases",
+)
+_platyn_ns = (
+    "imbus/robotframework-PlatynUI",
+    "Apache-2.0",
+    "study",
+    "normalised UI namespaces (control, item, app, native)",
+)
+_platyn_xpath = (
+    "imbus/robotframework-PlatynUI, branch `new_core`, `crates/xpath` (`platynui-xpath`)",
+    "Apache-2.0",
+    "adapt",
+    "XPath 2.0 engine over UI trees, with a coverage document",
+)
+_pw = ("microsoft/playwright", "Apache-2.0", "study", "locator semantics, auto-wait and actionability rules")
+_pw_mcp = (
+    "microsoft/playwright-mcp",
+    "Apache-2.0",
+    "adapt",
+    "accessibility snapshots with short element refs; MCP tool design",
+)
+_agent_desktop = (
+    "vercel-labs/agent-desktop",
+    "Apache-2.0",
+    "depend",
+    "the default desktop driver; usage and findings in `spikes/agent-desktop` (G-S01)",
+)
+_cua = (
+    "trycua/cua, `libs/cua-driver`",
+    "MIT",
+    "study",
+    "fallback desktop driver; element tokens with screenshots, background actions",
+)
+_notte = (
+    "nottelabs/notte",
+    "SSPL-1.0",
+    "study",
+    "compact page perception for agents; source-available, never copy code",
+)
+_stagehand = (
+    "browserbase/stagehand",
+    "MIT",
+    "study",
+    "act / extract / observe primitives with deterministic action caching",
+)
+_midscene = ("web-infra-dev/midscene", "MIT", "study", "caching of AI-located elements; assertions after actions")
+_browser_use = ("browser-use/browser-use", "MIT", "study", "agent exploration and DOM serialisation for models")
+_workflow_use = (
+    "browser-use/workflow-use",
+    "AGPL-3.0",
+    "study",
+    "explore once, then replay deterministically; AGPL: ideas only, never copy code",
+)
+_pi = (
+    "earendil-works/pi, `packages/coding-agent/examples/extensions`",
+    "MIT",
+    "adapt",
+    "single-file extensions, hooks and permission gates",
+)
+_pi_durable = (
+    "earendil-works/pi, `packages/durable`",
+    "MIT",
+    "study",
+    "durable tasks, sleeps, signals, child tasks; evaluated in G-S02",
+)
+_pyjab = (
+    "gaozhao1989/pyjab",
+    "MIT from v1.6.0",
+    "adapt",
+    "WindowsAccessBridge DLL bindings and traversal; earlier versions are GPLv2, adapt only from v1.6.0",
+)
+_adk = ("google/adk-python", "Apache-2.0", "study", "BaseAgent composition of deterministic flows and LLM agents")
+_steel = ("steel-dev/steel-browser", "Apache-2.0", "depend", "browser sandbox pool with persistent sessions")
+_pw_py = (
+    "microsoft/playwright-python",
+    "Apache-2.0",
+    "study",
+    "client generated from the protocol; driver bundled in platform wheels",
+)
+_temporal = ("temporalio/sdk-typescript", "MIT", "depend", "Temporal TypeScript SDK for the executor plugin")
+_spike_journal = (
+    "`spikes/journal` (G-S02, this repo)",
+    "Apache-2.0",
+    "adapt",
+    "in-house journal and the ADR-004 crash test, which becomes the contract suite",
+)
+_spike_delivery = (
+    "`spikes/python-delivery` (G-S03, this repo)",
+    "Apache-2.0",
+    "adapt",
+    "wheel builder and end-to-end install checks",
+)
+_healing = [_stagehand, _midscene, _browser_use, _workflow_use]
+
+REFS = {
+    "PH0-T05": [_spike_journal, _pi_durable],
+    "PH0-T06": [_terminator, _platyn_ns, _pw],
+    "PH0-T07": [("microsoft/playwright", "Apache-2.0", "depend", "the web driver")],
+    "PH0-T08": [_agent_desktop, _cua],
+    "PH0-T09": [_stagehand, _midscene],
+    "PH0-T13": [_pw_mcp, _agent_desktop[:2] + ("study", "skeleton and drill snapshots, ref format"), _cua, _notte],
+    "PH0-T14": [_pw_mcp],
+    "PH0-T15": [_agent_desktop],
+    "PH1-T01": [_pw_py, _spike_delivery],
+    "PH1-T03": _healing,
+    "PH1-T04": _healing,
+    "PH1-T05": [_agent_desktop, _terminator],
+    "PH1-T07": [_cua],
+    "PH1-T09": [
+        ("microsoft/playwright, trace viewer", "Apache-2.0", "study", "trace bundle format and time-travel viewer")
+    ],
+    "PH1-T10": [
+        ("microsoft/playwright, trace viewer", "Apache-2.0", "study", "trace bundle format and time-travel viewer")
+    ],
+    "PH1-T18": [_pi],
+    "PH2-T01": _healing,
+    "PH2-T02": _healing,
+    "PH2-T04": [
+        (
+            "mediar-ai/terminator, `crates/terminator-workflow-recorder`",
+            "MIT",
+            "adapt",
+            "event capture for recording human actions",
+        )
+    ],
+    "PH2-T05": [_pyjab],
+    "PH2-T07": [_platyn_xpath],
+    "PH3-T01": [_pi_durable],
+    "PH4-T01": [_temporal],
+    "PH1-T14": [
+        (
+            "run-llama/liteparse",
+            "Apache-2.0",
+            "depend",
+            "local parsing, positions, Markdown, screenshots, complexity check; OCRia-nano-1 models licensed separately",
+        ),
+        ("docling-project/docling", "MIT", "depend", "alternative provider for heavier layouts and tables"),
+        ("Unstructured-IO/unstructured", "Apache-2.0", "depend", "alternative provider; broad file-type coverage"),
+    ],
+    "PH4-T02": [("docling-project/docling", "MIT", "depend", "document structure for document AI"), _adk],
+    "PH4-T04": [_steel, ("trycua/cua", "MIT", "study", "macOS (Lume) and Docker/QEMU sandboxes")],
+}
+for _x in I:
+    _x["refs"] = REFS.get(_x["key"], [])

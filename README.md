@@ -1,24 +1,61 @@
 # Taskwright
 
-Open source (Apache-2.0), code-first, AI-native RPA. Coding agents write automations as plain TypeScript or Python, a deterministic durable runtime runs them across web, desktop and APIs, and AI is used only to author, to heal a broken step, or for steps that genuinely need judgement.
+[![ci](https://github.com/gurvinder-dhillon/taskwright/actions/workflows/ci.yml/badge.svg)](https://github.com/gurvinder-dhillon/taskwright/actions/workflows/ci.yml)
+[![docs](https://github.com/gurvinder-dhillon/taskwright/actions/workflows/docs.yml/badge.svg)](https://github.com/gurvinder-dhillon/taskwright/actions/workflows/docs.yml)
+[![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 
-**Status: pre-alpha.** We are at the spike-and-decision gate before Phase 0.
+Open source (Apache-2.0), code-first, AI-native RPA. Coding agents write automations as plain TypeScript or Python. A deterministic, durable runtime runs them across web, desktop and APIs. AI is used only:
+
+- to author an automation;
+- to heal a broken step;
+- for steps that genuinely need judgement.
+
+**Status: pre-alpha, Phase 0 (walking skeleton).** The gate is complete. Its spikes and decisions are recorded in the ADRs, and the plugin kernel and service registry are built. Nothing is published yet.
+
+## Repository layout
+
+| Folder      | What it holds                                                                                                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/` | TypeScript packages, in one workspace: `protocol` (the public contracts), `core` (the kernel), `locators`, `mcp`, and `create-taskwright` (templates for packs and plugins). |
+| `python/`   | Python packages. `taskwright-plugin` is the standard-library helper for writing plugins in Python.                                                                           |
+| `examples/` | Example packs and plugins, generated from the templates and tested in CI.                                                                                                    |
+| `docs/`     | The documentation portal: vision, architecture, ADRs, roadmap and the testing rules.                                                                                         |
+| `scripts/`  | Repository checks (docs, packages, templates) and the roadmap generator.                                                                                                     |
+| `spikes/`   | Time-boxed experiments behind the gate decisions. Each is removed when production code replaces it.                                                                          |
+
+## Develop
+
+You need Node 22+, pnpm (the version is pinned in `package.json`), and uv for the Python packages.
+
+```bash
+pnpm install && pnpm build && pnpm test      # TypeScript packages and examples
+uv sync --all-packages && uv run pytest      # Python packages
+pnpm new pack my-pack                        # a new activity pack from a template (or: driver-plugin)
+```
+
+[AGENTS.md](AGENTS.md) lists every check that CI runs, and the rules for humans and coding agents.
+
+## Extend it
+
+Everything is a plugin built on the public contracts in `@taskwright/protocol` (ADR-006). There are three kinds:
+
+- **Services:** replaceable components such as documents, executors and secrets.
+- **Activities:** business steps with typed input and output.
+- **Drivers:** new kinds of targets.
+
+Plugins run in-process (TypeScript) or as a separate process over stdio (Python or any language). Adding one never needs a change to the core.
 
 ## Documentation
 
-The docs are a static HTML portal in [`docs/`](docs/index.html). Open `docs/index.html` in a browser. Good starting points:
+The docs are a static HTML portal: open [`docs/index.html`](docs/index.html) in a browser. They are moving to VitePress (PH0-T20). Good starting points:
 
 - [Product Vision](docs/strategy/product-vision.html)
-- [System Architecture](docs/architecture/system-architecture.html) and the ADRs in [`docs/architecture/adr/`](docs/architecture/adr/)
+- [System Architecture](docs/architecture/system-architecture.html) and the [ADRs](docs/architecture/adr/)
 - [Phased Roadmap](docs/sdlc/roadmap.html)
 - [Testing & Proof](docs/sdlc/testing-and-proof.html): our Definition of Done
 
 ## How we work
 
-- Work is tracked in **GitHub Issues**, with one milestone per phase. Use the issue templates (Task, Spike, Epic, Bug).
-- **Everything we build is tested, and every closed issue links its proof** (CI run, test output, trace or recording). See [Testing & Proof](docs/sdlc/testing-and-proof.html).
-- Docs changes must pass the docs check:
-
-```bash
-node scripts/check-docs.mjs
-```
+- Work is tracked in **GitHub Issues**, with one milestone per phase. Every issue title starts with its roadmap ID.
+- **Everything we build is tested, and every closed issue links its proof** (a CI run, test output, trace or recording).
+- See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).

@@ -8,7 +8,7 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.strict,
   {
-    files: ["**/scripts/**/*.mjs", "**/bench/**/*.mjs"],
+    files: ["**/scripts/**/*.mjs", "**/bench/**/*.mjs", "packages/create-taskwright/**/*.mjs"],
     languageOptions: {
       globals: {
         console: "readonly",

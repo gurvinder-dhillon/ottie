@@ -5,12 +5,13 @@ name: ci
 # See docs/sdlc/testing-and-proof.html and AGENTS.md.
 
 on:
+  # Manual re-run by a maintainer (for example on main after a GitHub outage); ubuntu only, same budget.
+  workflow_dispatch:
   pull_request:
     paths:
       - "packages/**"
       - "plugins/**"
       - "examples/**"
-      - "templates/**"
       - "python/**"
       - "scripts/**"
       - "package.json"
@@ -28,7 +29,6 @@ on:
       - "packages/**"
       - "plugins/**"
       - "examples/**"
-      - "templates/**"
       - "python/**"
       - "scripts/**"
       - "package.json"
@@ -75,6 +75,10 @@ jobs:
         run: pnpm check:docs
       - name: Templates check (examples match templates)
         run: pnpm check:templates
+      - name: Package check (metadata and npm pack contents)
+        run: pnpm check:packages --pack
+      - name: create-taskwright end to end (generate, install offline from tarballs, test, build)
+        run: pnpm test:e2e-create
 
   python:
     runs-on: ubuntu-latest
@@ -87,6 +91,6 @@ jobs:
       - name: Sync workspace
         run: uv sync --all-packages --frozen
       - name: Lint (Ruff)
-        run: uv run ruff check python
+        run: uv run ruff check python scripts
       - name: Unit tests (Pytest)
         run: uv run pytest
