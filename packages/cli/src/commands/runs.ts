@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { Journal } from "@taskwright/journal";
-import type { RunInfo, StepInfo } from "@taskwright/journal";
+import type { RunFilter, RunInfo, StepInfo } from "@taskwright/journal";
 import type { RunEvent, RunEventSummary } from "@taskwright/protocol";
 import { resolveJournalPath } from "../config.js";
 
@@ -16,14 +16,14 @@ export interface RunDetail {
   readonly events: RunEvent[];
 }
 
-export function listRuns(cwd: string, dbPath?: string): RunListEntry[] {
+export function listRuns(cwd: string, dbPath?: string, filter: RunFilter = {}): RunListEntry[] {
   const full = resolveJournalPath(cwd, dbPath);
   if (!existsSync(full)) {
     return [];
   }
   const journal = new Journal(full);
   try {
-    return journal.listRuns().map((run) => ({
+    return journal.listRuns(filter).map((run) => ({
       run,
       summary: journal.eventSummary(run.runId),
     }));

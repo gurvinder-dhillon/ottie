@@ -74,7 +74,7 @@ describe("@taskwright/cli (PH0-T12)", () => {
     // Run the scaffolded flow in human-readable mode.
     const run1 = await captureCli(["run", "flows/hello.mjs", "--input", '{"name":"Taskwright"}'], dir);
     expect(run1.code, run1.stderr).toBe(0);
-    expect(run1.stdout).toContain("run_id: run-");
+    expect(run1.stdout).toMatch(/run_id: run_[0-9a-z]{26}/);
     expect(run1.stdout).toContain("status: completed");
     expect(run1.stdout).toContain("model_calls: 0");
     expect(run1.stdout).toContain('"greeting":"Hello, Taskwright!"');
@@ -225,5 +225,46 @@ describe("@taskwright/cli (PH0-T12)", () => {
     const out3 = execFileSync(process.execPath, [cliBin, "runs"], { cwd: dir, encoding: "utf8" });
     expect(out3).toContain("subproc-1");
     expect(out3).toContain("completed");
+  });
+
+  it("records project, environment and the cli trigger on runs, and filters runs on them (PH0-T23)", async () => {
+    const root = tempDir();
+    expect((await captureCli(["init", "acme-finance"], root)).code).toBe(0);
+    const dir = join(root, "acme-finance");
+    const run = async (env?: string) => {
+      const res = await captureCli(
+        ["run", "flows/hello.mjs", "--input", '{"name":"Id"}', "--json", ...(env ? ["--env", env] : [])],
+        dir,
+      );
+      expect(res.code, res.stderr).toBe(0);
+      return JSON.parse(res.stdout) as { runId: string; identity: Record<string, unknown> };
+    };
+    const dev = await run();
+    const prod = await run("prod");
+    expect(dev.identity).toMatchObject({
+      project: "acme-finance",
+      environment: "dev",
+      flow: { id: expect.any(String), version: expect.any(String) },
+      trigger: { kind: "cli" },
+      worker: { host: expect.any(String) },
+    });
+    expect(prod.identity).toMatchObject({ environment: "prod", trigger: { kind: "cli" } });
+
+    const listed = await captureCli(["runs", "--env", "prod", "--json"], dir);
+    expect((JSON.parse(listed.stdout) as Array<{ runId: string }>).map((r) => r.runId)).toEqual([prod.runId]);
+    const byProject = await captureCli(["runs", "--project", "acme-finance", "--status", "completed", "--json"], dir);
+    expect((JSON.parse(byProject.stdout) as unknown[]).length).toBe(2);
+    expect((await captureCli(["runs", "--project", "nobody", "--json"], dir)).stdout).toBe("[]");
+    const table = await captureCli(["runs"], dir);
+    expect(table.stdout).toContain("acme-finance/prod");
+    const shown = await captureCli(["runs", prod.runId], dir);
+    expect(shown.stdout).toContain("trigger: cli");
+
+    const bad = await captureCli(["runs", "--status", "done"], dir);
+    expect(bad.code).toBe(1);
+    expect(bad.stderr).toContain("--status must be one of");
+    // An environment name reports could not filter on is refused before anything runs.
+    const invalid = await captureCli(["run", "flows/hello.mjs", "--env", "Prod EU"], dir);
+    expect(invalid.code).not.toBe(0);
   });
 });
