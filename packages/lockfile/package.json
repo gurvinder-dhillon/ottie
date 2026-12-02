@@ -1,0 +1,47 @@
+{
+  "name": "@taskwright/lockfile",
+  "version": "0.0.0",
+  "description": "Per-flow selector lockfile v0 for Taskwright (ADR-005): stable step/target keys, deterministic serialization, fingerprint recording and resolution",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "packages/lockfile"
+  },
+  "keywords": [
+    "taskwright",
+    "lockfile",
+    "locators",
+    "rpa",
+    "automation"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@taskwright/locators": "workspace:*",
+    "@taskwright/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@taskwright/core": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}
