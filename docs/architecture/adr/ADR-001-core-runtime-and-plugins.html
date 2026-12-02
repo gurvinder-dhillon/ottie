@@ -27,6 +27,12 @@
       <p><strong>Added:</strong> the Python SDK is generated from the protocol schemas and ships with the kernel bundled inside the wheel (spike G-S03); it is part of the first public release. <code>agent-desktop</code> is pending spike G-S01. The latency figures in section 3 are estimates until a benchmark in the repo reproduces them.</p>
     </div>
 
+    <div class="callout callout-success">
+      <div class="callout-title">Gate Evidence Update — 2026-12-01 (G-S01 &amp; G-S03)</div>
+      <p><strong>Desktop driver confirmed (G-S01, #60):</strong> <code>vercel-labs/agent-desktop</code> 1.4.0 passed 11/11 checks on macOS (local) and 14/14 checks on Windows (CI run 46809093332), driving apps without taking focus. The kernel will invoke its <strong>CLI</strong> rather than its C FFI library (process start is ~6 ms on macOS and ~20 ms on Windows). Measured warm latencies replace the estimates in section 3: snapshot ~170 ms (macOS) / ~128 ms (Windows), click ~432 ms (macOS) / ~455 ms (Windows), first snapshot after launch ~2,300 ms (macOS) / ~244–313 ms (Windows). Role and text normalization (e.g., <code>textfield</code> across TextEdit and Notepad, and stripping invisible left-to-right marks from Calculator's display) belongs in the Provider TCK.</p>
+      <p><strong>Python wheel delivery confirmed (G-S03, #61):</strong> Option A (Node SEA kernel bundled inside per-platform wheels: 39–55 MB, well under PyPI's 100 MB limit; warm <code>hello()</code> start-up 21–52 ms; macOS signing and Windows Mark-of-the-Web checks passed) is selected, keeping <code>TASKWRIGHT_KERNEL</code> for air-gapped or managed-Node overrides. Signing, notarization, SBOM and Node patching are tracked in PH1-T23 (#77).</p>
+    </div>
+
     <h2>1. Context</h2>
     <p>
       Taskwright must deliver:
