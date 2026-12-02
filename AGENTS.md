@@ -1,0 +1,72 @@
+# AGENTS.md
+
+Instructions for AI coding agents (and humans) working in this repository. Read this before changing anything.
+
+## What Taskwright is
+
+Open source (Apache-2.0), code-first, AI-native RPA. Coding agents write automations as plain TypeScript or Python; a deterministic, durable runtime runs them across web, desktop and APIs; AI is used only to author, to heal a broken step, or for steps that genuinely need judgement. Status: **pre-alpha**, at the spike-and-decision gate before Phase 0.
+
+The design lives in the HTML docs portal in `docs/` (open `docs/index.html`). The decisions that matter most:
+
+- `docs/architecture/adr/`: ADR-001 (TypeScript core, Playwright model), ADR-003 (one plugin contract, in-process or stdio), ADR-004 (step execution contract), ADR-005 (lockfile format).
+- `docs/architecture/threat-model.html`: every feature must respect it.
+- `docs/sdlc/testing-and-proof.html`: the Definition of Done and the CI budget.
+- `docs/sdlc/roadmap.html`: phases and task IDs, mirrored 1:1 by GitHub issues.
+
+If code and docs disagree, stop and raise it; do not silently pick one.
+
+## Non-negotiable rules
+
+1. **Test and prove everything.** Every change ships with automated tests. Nothing is "done" without evidence linked in the issue or PR: a CI run, test output, a trace, a screenshot or a recording. A test is only trusted once you have seen it fail for the right reason. Never claim a result you did not observe.
+2. **Work from a GitHub issue.** All work is tracked in GitHub issues (titles start with the roadmap ID, e.g. `PH0-T05: ...`). The issue's acceptance checks are the brief. Do not start untracked work; open an issue first.
+3. **Respect the CI budget** (lowest GitHub plan):
+   - Pull requests and pushes run on `ubuntu-latest` only. Every job sets `timeout-minutes`, cancel-in-progress `concurrency` and `paths` filters.
+   - **Never** add hosted macOS jobs (10× minutes) or self-hosted runners. macOS desktop tests run **locally** on a developer Mac, with the test report and a screen recording attached as evidence.
+   - Hosted Windows jobs (2× minutes) exist only as `workflow_dispatch`, are triggered by a maintainer, and need explicit approval for each run.
+4. **Security.** Follow the threat model. No secrets in code, fixtures, logs, traces, lockfiles or test results. Only permissive dependencies (Apache-2.0, MIT, BSD, ISC) in core; copyleft only as optional out-of-process plugins.
+5. **Desktop automation safety.** Automation that drives real apps on a developer machine may only act on apps it launched itself (for agent-desktop: `launch --no-attach`), must close them in a `finally` block, and must never write raw snapshots or screenshots of other apps to disk.
+
+## Repository layout
+
+```
+docs/       HTML documentation portal (hand-written; nav lives in docs/assets/app.js)
+scripts/    Repository tooling (e.g. scripts/check-docs.mjs)
+spikes/     Time-boxed, reproducible experiments for gate spikes; not product code (see below)
+.github/    Issue and PR templates, workflows
+```
+
+The product monorepo (`packages/`, `plugins/`, `python/`, `fixtures/`, `examples/`) arrives with PH0-T01; its intended layout is in ADR-002.
+
+## Spikes (`spikes/`)
+
+A spike answers one question from a `G-Sxx` issue with runnable evidence. Spikes are held to the same engineering standards as product code, but they are not product code:
+
+- One folder per spike, self-contained: its own private `package.json` with **exact** pinned versions and a committed lockfile. Not part of any workspace; never imported by product code.
+- A `README.md` with: the question, how to run it, the results, and the decision.
+- Small, reviewable evidence in `results/` (JSON). No raw snapshots, screenshots of other apps, personal paths or secrets.
+- Code is formatted with Prettier and cleans up after itself (temp files, launched apps, child processes).
+- **Lifecycle:** a spike is deleted in the PR that lands the production code replacing it (for example, the G-S02 journal spike goes when PH0-T05 merges, and its crash test moves into the journal package). Its findings live on in the ADR and the issue.
+
+## Commands
+
+```bash
+node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates
+npx prettier@3.10.1 --check .                       # formatting
+cd spikes/journal && npm run test:inhouse           # G-S02 crash test (no dependencies)
+cd spikes/agent-desktop && npm ci && npm run spike  # G-S01, macOS, needs Accessibility permission
+```
+
+## Docs
+
+- The docs are HTML by choice (multi-audience portal). Reuse the page skeleton and classes of an existing page; add new pages to `NAV_SECTIONS` in `docs/assets/app.js` and to `docs/sdlc/manifest.json`.
+- **No time or effort estimates** anywhere in the roadmap (the docs check enforces it).
+- ADRs are append-only: amend or supersede, never rewrite a decision's history. Agents do not mark ADRs Accepted; a maintainer does, after reviewing evidence.
+- Run `node scripts/check-docs.mjs` before committing docs changes.
+
+## Git and pull requests
+
+- Branch from `main`, one branch per issue: `<type>/<issue-id>-<slug>`, e.g. `spike/g-s02-journal`, `feat/ph0-t05-step-journal`, `docs/...`, `chore/...`.
+- Conventional Commits: `feat`, `fix`, `docs`, `test`, `chore`, `refactor`, `spike`, with the roadmap ID as scope where it helps (`spike(G-S02): ...`). Reference the issue (`Refs #4`, or `Closes #4` in the PR).
+- Small, focused commits; no generated files, `node_modules`, build output, local settings (`.claude/`) or OS files.
+- PRs use the template and must fill in the **Proof** section. Never merge your own PR; a maintainer merges.
+- Close an issue only when its acceptance checks are met and the evidence is linked.

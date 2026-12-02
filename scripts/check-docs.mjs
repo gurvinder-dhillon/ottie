@@ -34,7 +34,10 @@ function walk(dir) {
 }
 
 const toRel = (abs) => relative(DOCS, abs).split("\\").join("/");
-const htmlFiles = walk(DOCS).filter((f) => f.endsWith(".html")).map(toRel).sort();
+const htmlFiles = walk(DOCS)
+  .filter((f) => f.endsWith(".html"))
+  .map(toRel)
+  .sort();
 const portalPages = htmlFiles.filter((f) => !STANDALONE.has(f));
 
 // 1 + 2: page structure and local references
@@ -81,11 +84,15 @@ try {
   fail("sdlc/manifest.json", `invalid JSON: ${e.message}`);
 }
 for (const [tier, paths] of Object.entries(manifest.tiers ?? {})) {
-  for (const p of paths) if (!htmlFiles.includes(p)) fail("sdlc/manifest.json", `tier "${tier}" lists missing page "${p}"`);
+  for (const p of paths)
+    if (!htmlFiles.includes(p)) fail("sdlc/manifest.json", `tier "${tier}" lists missing page "${p}"`);
 }
 const capIds = (manifest.capabilities ?? []).map((c) => c.id);
 const adrIds = (manifest.adrs ?? []).map((a) => a.id);
-for (const [kind, ids] of [["capability", capIds], ["ADR", adrIds]]) {
+for (const [kind, ids] of [
+  ["capability", capIds],
+  ["ADR", adrIds],
+]) {
   const dup = ids.filter((id, i) => ids.indexOf(id) !== i);
   if (dup.length) fail("sdlc/manifest.json", `duplicate ${kind} ids: ${dup.join(", ")}`);
 }
@@ -119,5 +126,5 @@ if (errors.length) {
 }
 console.log(
   `docs check passed: ${htmlFiles.length} pages, ${navPaths.length} nav entries, ` +
-    `${capIds.length} capabilities, ${adrIds.length} ADRs`
+    `${capIds.length} capabilities, ${adrIds.length} ADRs`,
 );
