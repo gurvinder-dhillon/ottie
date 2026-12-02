@@ -306,6 +306,25 @@ importers:
         specifier: workspace:*
         version: link:../../examples/notes-driver
 
+  packages/sdk-ts:
+    dependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../core
+      '@taskwright/journal':
+        specifier: workspace:*
+        version: link:../journal
+      '@taskwright/locators':
+        specifier: workspace:*
+        version: link:../locators
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+    devDependencies:
+      '@taskwright/provider-playwright':
+        specifier: workspace:*
+        version: link:../../plugins/provider-playwright
+
   plugins/provider-agent-desktop:
     dependencies:
       '@taskwright/protocol':

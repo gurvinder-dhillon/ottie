@@ -1,0 +1,44 @@
+# @taskwright/sdk
+
+The Taskwright TypeScript SDK. You write a flow with `workflow()`, and each `ctx.step` is durable (ADR-004). Web, desktop and secrets are built in.
+
+```ts
+import { TaskwrightKernel } from "@taskwright/core";
+import { createRuntime, journalExecutorPlugin, workflow, z } from "@taskwright/sdk";
+
+export const submitInvoice = workflow({
+  id: "finance.submit-invoice",
+  input: z.object({ portal: z.string().url(), invoice: z.string() }),
+  async run(ctx, input) {
+    const page = await ctx.web.open(input.portal);
+    return ctx.step(
+      "submit-invoice",
+      async () => {
+        await page.locator("id=invoice-number").fill(input.invoice);
+        await page.locator("id=api-secret").fill(ctx.secrets.ref("PORTAL_API_SECRET")); // the driver injects it
+        await page.locator("role=button[name='Submit Invoice']").click();
+        return input.invoice;
+      },
+      { postCondition: () => page.locator("role=text[name='Invoice Submitted']").isVisible() },
+    );
+  },
+});
+
+const kernel = new TaskwrightKernel();
+await kernel.registerPlugin(journalExecutorPlugin({ path: ".taskwright/journal.db" }));
+// …plus a web driver (@taskwright/provider-playwright) and a secrets plugin (@taskwright/secrets-env)
+const outcome = await createRuntime({ kernel }).run(submitInvoice, { portal, invoice: "INV-1" }, { runId: "inv-1" });
+```
+
+- **Typed input:** the input is validated with Zod before anything runs or is journaled. A resumed run must have the same input.
+- **Durable steps:** `ctx.step(name, body, options)` takes `check`, `idempotencyKey`, `postCondition`, `retry: "never"` and `readOnly`.
+  - A step's result must be plain JSON, and TypeScript enforces it.
+  - A false `postCondition` fails the step without journaling it, so a resume pauses instead of repeating.
+- **Web and desktop:** `ctx.web.open(url)` and `ctx.desktop.launch(app)` return targets with locators that wait automatically.
+  - Locators **throw** `ActionFailedError` when an action fails.
+  - Everything the flow opened or launched is closed when the run ends. Desktop flows only act on apps they launched.
+- **Secrets:** `ctx.secrets.ref(name)` is an opaque reference. Only the driver sees the value, and secret values are masked in every error, journaled reason and run outcome (Threat Model T1).
+
+The full API reference is in [docs/reference/sdk.md](../../docs/reference/sdk.md). It is generated from this package by `pnpm docs:api`.
+
+Licence: Apache-2.0.
