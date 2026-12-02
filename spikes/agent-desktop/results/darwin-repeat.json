@@ -1,0 +1,66 @@
+{
+  "spike": "G-S01",
+  "note": "3 consecutive runs of the final spike.mjs; results/darwin.json holds the full detail of the last one",
+  "runs": [
+    {
+      "run": 1,
+      "exitCode": 0,
+      "startedAt": "2026-12-02T03:34:54.140Z",
+      "passed": 11,
+      "failed": 0,
+      "firstSnapshotAfterLaunchMs": {
+        "TextEdit": 2251,
+        "Calculator": 2313
+      },
+      "medianMs": {
+        "version (process start only)": 7,
+        "snapshot -i TextEdit document": 168,
+        "snapshot -i (full interactive tree)": 173,
+        "snapshot --skeleton -i": 173,
+        "find button by name": 176,
+        "click ref": 433,
+        "get ref title": 58
+      }
+    },
+    {
+      "run": 2,
+      "exitCode": 0,
+      "startedAt": "2026-12-02T03:35:30.633Z",
+      "passed": 11,
+      "failed": 0,
+      "firstSnapshotAfterLaunchMs": {
+        "TextEdit": 2252,
+        "Calculator": 2309
+      },
+      "medianMs": {
+        "version (process start only)": 8,
+        "snapshot -i TextEdit document": 169,
+        "snapshot -i (full interactive tree)": 188,
+        "snapshot --skeleton -i": 179,
+        "find button by name": 174,
+        "click ref": 429,
+        "get ref title": 58
+      }
+    },
+    {
+      "run": 3,
+      "exitCode": 0,
+      "startedAt": "2026-12-02T03:36:07.255Z",
+      "passed": 11,
+      "failed": 0,
+      "firstSnapshotAfterLaunchMs": {
+        "TextEdit": 2264,
+        "Calculator": 2315
+      },
+      "medianMs": {
+        "version (process start only)": 7,
+        "snapshot -i TextEdit document": 168,
+        "snapshot -i (full interactive tree)": 178,
+        "snapshot --skeleton -i": 174,
+        "find button by name": 171,
+        "click ref": 432,
+        "get ref title": 55
+      }
+    }
+  ]
+}

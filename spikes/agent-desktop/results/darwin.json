@@ -1,0 +1,179 @@
+{
+  "spike": "G-S01",
+  "agentDesktop": {
+    "os": "macos",
+    "target": "aarch64",
+    "version": "1.4.0"
+  },
+  "os": {
+    "platform": "darwin",
+    "release": "25.6.0",
+    "arch": "arm64"
+  },
+  "node": "v26.13.0",
+  "startedAt": "2026-12-02T03:36:07.255Z",
+  "firstSnapshotAfterLaunchMs": {
+    "TextEdit": 2264,
+    "Calculator": 2315
+  },
+  "latencyDetail": {
+    "version (process start only)": {
+      "n": 10,
+      "median": 7,
+      "max": 10
+    },
+    "snapshot -i TextEdit document": {
+      "n": 10,
+      "median": 168,
+      "max": 201
+    },
+    "snapshot -i (full interactive tree)": {
+      "n": 10,
+      "median": 178,
+      "max": 199
+    },
+    "snapshot --skeleton -i": {
+      "n": 10,
+      "median": 174,
+      "max": 176
+    },
+    "find button by name": {
+      "n": 10,
+      "median": 171,
+      "max": 174
+    },
+    "click ref": {
+      "n": 10,
+      "median": 432,
+      "max": 442
+    },
+    "get ref title": {
+      "n": 10,
+      "median": 55,
+      "max": 63
+    }
+  },
+  "discover": {},
+  "permissions": {
+    "accessibility": "granted",
+    "automation": "unknown",
+    "screen_recording": "denied"
+  },
+  "staleRefBehaviour": "old ref still resolves",
+  "calculatorDisplay": [
+    "‎5",
+    "‎5"
+  ],
+  "focus": {
+    "before": "Google Chrome",
+    "afterLaunch": "Google Chrome",
+    "beforeAction": "Google Chrome",
+    "afterAction": "Google Chrome"
+  },
+  "checks": [
+    {
+      "name": "Accessibility permission granted to the launching app",
+      "ok": true,
+      "detail": "granted"
+    },
+    {
+      "name": "TextEdit: launch reports a ready window",
+      "ok": true,
+      "detail": "TextEdit"
+    },
+    {
+      "name": "TextEdit: snapshot returns a tree with refs",
+      "ok": true,
+      "detail": "8 refs"
+    },
+    {
+      "name": "TextEdit: document text area found by role",
+      "ok": true,
+      "detail": "textfield @s64ouw0cwoss8:e2"
+    },
+    {
+      "name": "TextEdit: set-value then get returns the same text (headless)",
+      "ok": true,
+      "detail": "Taskwright spike 1796182570564"
+    },
+    {
+      "name": "TextEdit: fresh snapshot shows the new text",
+      "ok": true,
+      "detail": "Taskwright spike 1796182570564"
+    },
+    {
+      "name": "Calculator: launch reports a ready window",
+      "ok": true,
+      "detail": "Calculator"
+    },
+    {
+      "name": "Calculator: snapshot returns a tree with refs",
+      "ok": true,
+      "detail": "26 refs"
+    },
+    {
+      "name": "Calculator: buttons 2, +, 3, = found by role and name",
+      "ok": true,
+      "detail": "2 Add 3 Equals"
+    },
+    {
+      "name": "Calculator: display reads 5 after 2 + 3 = (headless clicks, fresh snapshot)",
+      "ok": true,
+      "detail": "5 5"
+    },
+    {
+      "name": "Focus: headless click on a background app does not change the frontmost app",
+      "ok": true,
+      "detail": "launch: Google Chrome -> Google Chrome; click: Google Chrome -> Google Chrome"
+    }
+  ],
+  "latencyMs": {
+    "version": {
+      "n": 12,
+      "median": 8.7,
+      "max": 16
+    },
+    "status": {
+      "n": 1,
+      "median": 30.8,
+      "max": 31
+    },
+    "launch": {
+      "n": 5,
+      "median": 1012,
+      "max": 1168
+    },
+    "snapshot": {
+      "n": 39,
+      "median": 174.4,
+      "max": 2367
+    },
+    "set-value": {
+      "n": 1,
+      "median": 88.5,
+      "max": 88
+    },
+    "get": {
+      "n": 13,
+      "median": 56.2,
+      "max": 83
+    },
+    "close-app": {
+      "n": 5,
+      "median": 730.5,
+      "max": 750
+    },
+    "click": {
+      "n": 17,
+      "median": 431.2,
+      "max": 455
+    },
+    "find": {
+      "n": 11,
+      "median": 170.6,
+      "max": 174
+    }
+  },
+  "passed": 11,
+  "failed": 0
+}
