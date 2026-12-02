@@ -74,6 +74,10 @@ export default withMermaid({
         ],
       },
       {
+        text: "Reference",
+        items: [{ text: "TypeScript SDK API", link: "/reference/sdk" }],
+      },
+      {
         text: "SDLC & Delivery",
         items: [
           { text: "SDLC Hub & Governance", link: "/sdlc/" },

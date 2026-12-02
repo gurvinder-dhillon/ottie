@@ -46,6 +46,7 @@
       "sdlc/roadmap.md",
       "sdlc/requirements/_template-prd.md"
     ],
+    "reference": ["reference/sdk.md"],
     "research": [
       "research/code-first-rpa-blueprint.md"
     ]

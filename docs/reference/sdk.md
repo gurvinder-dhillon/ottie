@@ -1,0 +1,334 @@
+---
+title: "TypeScript SDK API Reference"
+---
+
+# TypeScript SDK API Reference (`@taskwright/sdk`)
+
+Generated from the SDK's type declarations by `scripts/gen-api-reference.mjs`. Do not edit by hand: CI fails
+if this page is out of date. To change it, edit the doc comments in `packages/sdk-ts/src` and run
+`pnpm build && pnpm docs:api`.
+
+Write a flow with `workflow()` and run it with `createRuntime()`. Each step is durable (ADR-004):
+
+```ts
+import { createRuntime, journalExecutorPlugin, workflow, z } from "@taskwright/sdk";
+
+export const submitInvoice = workflow({
+  id: "finance.submit-invoice",
+  input: z.object({ portal: z.string().url(), invoice: z.string() }),
+  async run(ctx, input) {
+    const page = await ctx.web.open(input.portal);
+    return ctx.step("submit-invoice", async () => {
+      await page.locator("id=invoice-number").fill(input.invoice);
+      await page.locator("id=api-secret").fill(ctx.secrets.ref("PORTAL_API_SECRET"));
+      await page.locator("role=button[name='Submit Invoice']").click();
+      return input.invoice;
+    });
+  },
+});
+```
+
+## Functions
+
+### createRuntime
+
+Creates a runtime that runs flows on `kernel`. The kernel must have an executor loaded (`journalExecutorPlugin`
+for the built-in journal) and the drivers the flows use (Playwright for `ctx.web`, agent-desktop for `ctx.desktop`).
+
+```ts
+function createRuntime(options: RuntimeOptions): Runtime;
+```
+
+### workflow
+
+Defines a flow with a Zod-typed input.
+
+```ts
+function workflow<I extends z.ZodType, O extends Json>(definition: WorkflowDefinition<I, O>): Workflow<I, O>;
+```
+
+## Classes
+
+### ActionFailedError
+
+An action on an element failed (not found in time, not actionable, unsupported, …).
+
+```ts
+class ActionFailedError extends Error {
+  readonly selector: string;
+  readonly action: ActionRequest["kind"];
+  readonly code: ActionError["code"];
+  readonly retryable: boolean;
+}
+```
+
+### DriverUnavailableError
+
+The flow needs a driver that is not loaded, or a loaded driver cannot open targets.
+
+```ts
+class DriverUnavailableError extends Error {
+  constructor(kind: "web" | "desktop", driverId: string, need: string);
+}
+```
+
+### InputMismatchError
+
+A run was resumed with a different input from the one it started with.
+
+```ts
+class InputMismatchError extends Error {
+  constructor(runId: string);
+}
+```
+
+### InputValidationError
+
+The flow's input does not match its schema; nothing was journaled.
+
+```ts
+class InputValidationError extends Error {
+  readonly workflowId: string;
+  readonly issues: z.core.$ZodIssue[];
+  constructor(workflowId: string, issues: z.core.$ZodIssue[]);
+}
+```
+
+### Locator
+
+A lazy handle to elements on a target; nothing is resolved until an action or query runs.
+
+```ts
+class Locator {
+  private readonly engine;
+  private readonly mask;
+  /** The selector this locator resolves, e.g. `role=button[name='Save']`. */
+  get selector(): string;
+  /** A locator for elements matching `selector` inside this one. */
+  locator(selector: string): Locator;
+  nth(index: number): Locator;
+  first(): Locator;
+  /** How many elements match now (no waiting). */
+  count(): Promise<number>;
+  /** Whether a matching element is visible now (no waiting). Useful in `check` and `postCondition`. */
+  isVisible(): Promise<boolean>;
+  click(options?: LocatorOptions): Promise<void>;
+  /** Replaces the element's value. Pass `ctx.secrets.ref(name)` for secrets: the driver injects the value. */
+  fill(value: TextOrSecret, options?: LocatorOptions): Promise<void>;
+  type(text: TextOrSecret, options?: LocatorOptions): Promise<void>;
+  press(key: string, options?: LocatorOptions): Promise<void>;
+  select(value: string, options?: LocatorOptions): Promise<void>;
+  check(checked?: boolean, options?: LocatorOptions): Promise<void>;
+  hover(options?: LocatorOptions): Promise<void>;
+  focus(options?: LocatorOptions): Promise<void>;
+  /** Reads the element's text (default), value, name or checked state. */
+  read(property?: "text" | "value" | "name" | "checked", options?: LocatorOptions): Promise<unknown>;
+  private act;
+}
+```
+
+### PostConditionError
+
+A step's postCondition was false: the step is not journaled as done.
+
+```ts
+class PostConditionError extends Error {
+  readonly step: string;
+  constructor(step: string);
+}
+```
+
+## Interfaces
+
+### DesktopApp
+
+An app launched by `ctx.desktop.launch`. Taskwright only acts on apps it launched; it closes when the run ends.
+
+```ts
+interface DesktopApp {
+  readonly target: TargetDescriptor;
+  locator(selector: string, options?: LocatorOptions): Locator;
+  close(): Promise<void>;
+}
+```
+
+### FlowContext
+
+What a flow's `run` function receives.
+
+```ts
+interface FlowContext {
+  /** The id of this run; the same on every resume. */
+  readonly runId: string;
+  /**
+   * A durable step: its result is journaled, and on resume it returns the journaled result without running.
+   * State-changing steps should declare `check`, `idempotencyKey` or `retry: "never"` (ADR-004); without them an
+   * interrupted step pauses the run instead of repeating.
+   */
+  step<T extends Json>(
+    name: string,
+    body: (step: StepContext) => T | Promise<T>,
+    options?: FlowStepOptions<NoInfer<Widen<T>>>,
+  ): Promise<Widen<T>>;
+  readonly web: {
+    /** Opens a page in the web driver (Playwright by default). */
+    open(url: string): Promise<WebPage>;
+  };
+  readonly desktop: {
+    /** Launches an app in the desktop driver (agent-desktop by default), never attaching to one already open. */
+    launch(app: string, options?: LaunchOptions): Promise<DesktopApp>;
+  };
+  readonly secrets: {
+    /** An opaque reference to a named secret; only the driver sees the value, when it types it. */
+    ref(name: string): SecretRef;
+  };
+}
+```
+
+### FlowStepOptions
+
+Options for `ctx.step` (ADR-004 §2.4).
+
+```ts
+interface FlowStepOptions<T> {
+  /** The step only reads: it may run again after an interruption. */
+  readonly readOnly?: boolean;
+  /** Passed to the body as `step.idempotencyKey`; the target deduplicates, so the step may run again. */
+  readonly idempotencyKey?: string;
+  /** Pause for a person if the step is interrupted, even when a check or key exists. Use for payments. */
+  readonly retry?: "never";
+  /** Read-only probe run before a retry: a value means "already done, with this result"; undefined means "run it". */
+  readonly check?: () => T | undefined | Promise<T | undefined>;
+  /**
+   * What must be true after the step. Checked right after the body; if it is false the step fails and is NOT
+   * journaled as done, so on resume it is treated as interrupted (and an unprotected step pauses for a person).
+   */
+  readonly postCondition?: (result: T) => boolean | Promise<boolean>;
+}
+```
+
+### LaunchOptions
+
+```ts
+interface LaunchOptions {
+  readonly args?: readonly string[];
+  readonly env?: Readonly<Record<string, string>>;
+  readonly cwd?: string;
+  readonly timeoutMs?: number;
+}
+```
+
+### RunOptions
+
+```ts
+interface RunOptions {
+  /** Identifies the run; run again with the same id to resume it. */
+  readonly runId: string;
+}
+```
+
+### Runtime
+
+```ts
+interface Runtime {
+  /** Starts or resumes a run of `flow`. Resolves with completed, paused or failed; throws on invalid input. */
+  run<I extends z.ZodType, O extends Json>(
+    flow: Workflow<I, O>,
+    input: z.input<I>,
+    options: RunOptions,
+  ): Promise<RunOutcome<O>>;
+}
+```
+
+### RuntimeOptions
+
+```ts
+interface RuntimeOptions {
+  /** A kernel with an executor loaded (e.g. `journalExecutorPlugin`) and the drivers the flows use. */
+  readonly kernel: TaskwrightKernel;
+  /** Driver id for `ctx.web` (default `playwright`). */
+  readonly webDriver?: string;
+  /** Driver id for `ctx.desktop` (default `provider-agent-desktop`). */
+  readonly desktopDriver?: string;
+}
+```
+
+### WebPage
+
+A page opened by `ctx.web.open`. It closes when the run ends.
+
+```ts
+interface WebPage {
+  readonly target: TargetDescriptor;
+  locator(selector: string, options?: LocatorOptions): Locator;
+  goto(url: string): Promise<void>;
+  close(): Promise<void>;
+}
+```
+
+### Workflow
+
+A flow, created by `workflow()`. Run it with `createRuntime(...).run(flow, input, { runId })`.
+
+```ts
+interface Workflow<I extends z.ZodType = z.ZodType, O extends Json = Json> {
+  readonly id: string;
+  readonly description?: string;
+  readonly input: I;
+  readonly run: (ctx: FlowContext, input: z.output<I>) => Promise<O>;
+}
+```
+
+### WorkflowDefinition
+
+```ts
+interface WorkflowDefinition<I extends z.ZodType, O extends Json> {
+  /** Stable id, lowercase and dotted, e.g. `finance.reconcile-invoice`. */
+  readonly id: string;
+  readonly description?: string;
+  /** Zod schema for the input; it is validated before the run starts. */
+  readonly input: I;
+  readonly run: (ctx: FlowContext, input: z.output<I>) => Promise<O>;
+}
+```
+
+## Types
+
+### Widen
+
+Widens literal types (`42` to `number`, `true` to `boolean`), so a step's result has the type people expect.
+
+```ts
+type Widen<T> = T extends string
+  ? string
+  : T extends number
+    ? number
+    : T extends boolean
+      ? boolean
+      : T extends readonly (infer U)[]
+        ? Widen<U>[]
+        : T extends object
+          ? {
+              -readonly [K in keyof T]: Widen<T[K]>;
+            }
+          : T;
+```
+
+## Constants
+
+### INPUT_STEP
+
+Name of the journaled step that records a run's input. Step names starting with `$` are reserved.
+
+```ts
+const INPUT_STEP = "$input";
+```
+
+## Re-exported
+
+| From                   | Names                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| `@taskwright/journal`  | `Json`, `PauseResolution`, `RunOutcome`, `StepContext`, `journalExecutorPlugin` |
+| `@taskwright/locators` | `LocatorOptions`                                                                |
+| `@taskwright/protocol` | `SecretRef`, `TargetDescriptor`, `TextOrSecret`                                 |
+| `zod`                  | `z`                                                                             |
