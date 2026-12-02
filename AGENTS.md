@@ -70,6 +70,7 @@ uv run ruff check python scripts                    # Python lint
 python3 scripts/roadmap/gen_roadmap.py              # regenerate the roadmap from the issue spec
 node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates
 npx prettier@3.10.1 --check .                       # formatting
+pnpm --filter hybrid-web-desktop build && pnpm --filter hybrid-web-desktop test:exit  # Phase 0 exit suite (macOS part runs on a Mac)
 pnpm --filter @taskwright/journal test:contract   # ADR-004 contract suite, strict (also part of pnpm test)
 node packages/journal/contract/crash-test.mjs <run.mjs> <label> --allow-conservative-pause  # executor plugins (ADR-004 §9)
 ```

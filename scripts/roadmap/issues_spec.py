@@ -611,6 +611,23 @@ add(
     deps=["PH0-T22", "PH0-T11", "PH0-T16"],
 )
 add(
+    "PH0-T24",
+    None,
+    "0",
+    "CLI loads plugins from project configuration",
+    "CAP-01 · ADR-003 · ADR-006",
+    ["sdk", "plugins"],
+    "`taskwright run` and `taskwright dev` load only the journal and environment secrets, so a flow that uses `ctx.web` or `ctx.desktop` cannot run from the CLI. Found while writing the Phase 0 exit suite (PH0-T18).",
+    [
+        "`taskwright.config.json` lists plugins (in-process packages or stdio entries with checksums, as ADR-003 defines), and the CLI loads them into the kernel for `run` and `dev`.",
+        "`taskwright init` scaffolds a config with the Playwright driver and environment secrets; the scaffolded project runs a web flow from the CLI.",
+        "A plugin whose checksum does not match is refused with a clear error (Threat Model T4).",
+        "The Phase 0 exit suite runs the hybrid flow through `taskwright run` (its pending check passes).",
+    ],
+    "Link the PR, its CI run, and a local macOS run of the hybrid flow through the CLI.",
+    deps=["PH0-T12", "PH0-T23"],
+)
+add(
     "PH0-T18",
     15,
     "0",
@@ -627,7 +644,19 @@ add(
         "Agent eval: Claude Code authors the hybrid flow through MCP from a one-paragraph prompt; transcript, code and trace attached.",
     ],
     "Link the green exit-test CI run from the Phase 0 milestone.",
-    deps=["PH0-T07", "PH0-T08", "PH0-T09", "PH0-T10", "PH0-T11", "PH0-T12", "PH0-T15", "PH0-T16", "PH0-T17", "PH0-T23"],
+    deps=[
+        "PH0-T07",
+        "PH0-T08",
+        "PH0-T09",
+        "PH0-T10",
+        "PH0-T11",
+        "PH0-T12",
+        "PH0-T15",
+        "PH0-T16",
+        "PH0-T17",
+        "PH0-T23",
+        "PH0-T24",
+    ],
 )
 
 # ---------------- Phase 1 ----------------
