@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { TaskwrightKernel, computeFileSha256 } from "@taskwright/core";
 import type { StdioPluginHost } from "@taskwright/core";
@@ -188,6 +189,71 @@ describe("@taskwright/provider-tck (PH0-T03)", () => {
     const report = await runProviderTck(adapter);
     expect(report.passed, formatTckReport(report)).toBe(true);
     expect(report.passedCount).toBe(6);
+  });
+
+  it("passes all TCK checks for the reference Python stdio driver plugin (examples/python-plugin, PH0-T17)", async () => {
+    const repoRoot = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
+    const pluginScript = join(repoRoot, "examples", "python-plugin", "plugin.py");
+    const pythonHelperSrc = join(repoRoot, "python", "taskwright-plugin", "src");
+    const checksum = computeFileSha256(pluginScript);
+    const pythonCmd = process.platform === "win32" ? "python" : "python3";
+
+    const adapter: TckAdapter = {
+      name: "examples/python-plugin",
+      host: "stdio",
+      async setup() {
+        const kernel = new TaskwrightKernel();
+        const loaded = await kernel.loadPluginFromConfig(
+          {
+            id: "python-fixture-driver",
+            version: "0.1.0",
+            checksum,
+            host: "stdio",
+            entry: pythonCmd,
+            args: [pluginScript],
+            env: {
+              PYTHONPATH: process.env["PYTHONPATH"]
+                ? `${pythonHelperSrc}:${process.env["PYTHONPATH"]}`
+                : pythonHelperSrc,
+            },
+          },
+          { baseDir: repoRoot },
+        );
+        const provider = kernel.getDriver("python-fixture-driver");
+        if (!provider) throw new Error("python-fixture-driver not registered");
+        const childPid = (loaded.host as StdioPluginHost).pid;
+        const targets = await provider.listTargets();
+        const target = targets[0];
+        if (!target) throw new Error("python-fixture-driver returned no targets");
+
+        return {
+          provider,
+          target,
+          unhandledTarget: MOCK_UNHANDLED_TARGET,
+          fillCase: {
+            findRef: (root) => findByRoleAndName(root, "textbox", "Note"),
+            value: "hello from python stdio",
+          },
+          staleRefCase: {
+            findTargetRef: (root) => findByRoleAndName(root, "button", "Save"),
+            async invalidate(drv, targetId, root) {
+              const saveRef = findByRoleAndName(root, "button", "Save");
+              if (!saveRef) throw new Error("Save button not found");
+              await drv.perform(targetId, saveRef, { kind: "click" });
+            },
+          },
+          trackedPids: () => [childPid],
+          async cleanup() {
+            await kernel.dispose();
+          },
+        };
+      },
+    };
+
+    const report = await runProviderTck(adapter);
+    expect(report.passed, formatTckReport(report)).toBe(true);
+    expect(report.passedCount).toBe(6);
+    expect(report.failedCount).toBe(0);
   });
 
   it("catches a deliberately broken provider and produces a readable failure report", async () => {

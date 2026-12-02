@@ -1,15 +1,18 @@
 """Write Taskwright plugins in Python (ADR-003, ADR-006).
 
 A plugin runs as a separate process and speaks newline-delimited JSON-RPC 2.0 over stdio. This helper
-covers the handshake, shutdown and service calls, so a plugin is a few lines::
+covers the handshake, shutdown, service calls and driver calls, so a plugin is a few lines::
 
-    from taskwright_plugin import define_plugin, service
+    from taskwright_plugin import Driver, define_plugin
 
-    class Documents:
-        def parse(self, path):
-            return {"text": open(path).read()}
+    class MyDriver(Driver):
+        id = "my-driver"
+        def can_handle(self, target): return 100 if target.get("appName") == "MyApp" else 0
+        def list_targets(self): return [...]
+        def snapshot(self, target_id, opts=None): return {"snapshotId": "s1", "root": {...}}
+        def perform(self, target_id, ref, action): return {"ok": True}
 
-    define_plugin("acme-docs", "1.0.0", services=[service("documents", "1.0.0", Documents())]).serve()
+    define_plugin("my-driver", "0.1.0", driver=MyDriver()).serve()
 
 Standard library only. Logging goes to stderr; stdout carries protocol messages only.
 """
@@ -17,6 +20,7 @@ Standard library only. Logging goes to stderr; stdout carries protocol messages 
 from __future__ import annotations
 
 import asyncio
+import base64
 import inspect
 import json
 import re
@@ -26,7 +30,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import IO, Any
 
-__all__ = ["PROTOCOL_VERSION", "Plugin", "PluginError", "Service", "define_plugin", "service"]
+__all__ = ["PROTOCOL_VERSION", "Driver", "Plugin", "PluginError", "Service", "define_plugin", "service"]
 
 PROTOCOL_VERSION = "0.1.0"
 
@@ -39,10 +43,58 @@ _METHOD = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
 _METHOD_NOT_FOUND = -32601
 _INVALID_PARAMS = -32602
 _INTERNAL_ERROR = -32603
+_CAPABILITY_NOT_SUPPORTED = -32002
 
 
 class PluginError(Exception):
-    """Raise from a service method to return a clean error message to the kernel."""
+    """Raise from a service or driver method to return a clean error message to the kernel."""
+
+
+class Driver:
+    """Base class for Python stdio DriverProvider plugins (ADR-003).
+
+    Subclasses override `can_handle`, `list_targets`, `snapshot`, and `perform`,
+    and optionally `query`, `capture_screenshot`, and `dispose`.
+    """
+
+    id: str = ""
+    capabilities: dict[str, bool] = {
+        "backgroundActions": True,
+        "skeletonDrill": False,
+        "nativeQueryPushdown": False,
+        "screenshots": False,
+    }
+
+    def descriptor(self, fallback_id: str) -> dict[str, Any]:
+        driver_id = self.id or fallback_id
+        caps = {
+            "backgroundActions": bool(self.capabilities.get("backgroundActions", True)),
+            "skeletonDrill": bool(self.capabilities.get("skeletonDrill", False)),
+            "nativeQueryPushdown": bool(self.capabilities.get("nativeQueryPushdown", False)),
+            "screenshots": bool(self.capabilities.get("screenshots", False)),
+        }
+        return {"id": driver_id, "capabilities": caps}
+
+    def can_handle(self, target: dict[str, Any]) -> int:
+        return 0
+
+    def list_targets(self) -> list[dict[str, Any]]:
+        return []
+
+    def snapshot(self, target_id: str, opts: dict[str, Any] | None = None) -> dict[str, Any]:
+        raise PluginError("snapshot() is not implemented")
+
+    def query(self, target_id: str, parsed_selector: dict[str, Any]) -> list[dict[str, Any]]:
+        raise _CapabilityNotSupported("nativeQueryPushdown is not implemented")
+
+    def perform(self, target_id: str, ref: str, action: dict[str, Any]) -> dict[str, Any]:
+        raise PluginError("perform() is not implemented")
+
+    def capture_screenshot(self, target_id: str, region: dict[str, Any] | None = None) -> bytes:
+        raise _CapabilityNotSupported("screenshots are not implemented")
+
+    def dispose(self) -> None:
+        return None
 
 
 @dataclass(frozen=True)
@@ -83,6 +135,7 @@ class Plugin:
     version: str
     services: tuple[Service, ...] = ()
     replaces: tuple[str, ...] = ()
+    driver: Driver | None = None
 
     def manifest(self) -> dict[str, Any]:
         manifest: dict[str, Any] = {
@@ -92,6 +145,8 @@ class Plugin:
             "host": "stdio",
             "provides": {},
         }
+        if self.driver is not None:
+            manifest["provides"]["driver"] = self.driver.descriptor(self.id)
         if self.services:
             manifest["provides"]["services"] = [s.descriptor() for s in self.services]
         if self.replaces:
@@ -109,17 +164,26 @@ class Plugin:
             if method == "plugin/handshake":
                 return _result(request_id, {"manifest": self.manifest()}), False
             if method == "plugin/shutdown":
+                self._dispose()
                 return _result(request_id, {"ok": True}), True
             if method == "service/call":
                 return _result(request_id, {"value": self._call(params)}), False
+            if isinstance(method, str) and method.startswith("driver/"):
+                return _result(request_id, self._call_driver(method, params)), False
             return _error(request_id, _METHOD_NOT_FOUND, f"unknown method: {method}"), False
         except _InvalidParams as error:
             return _error(request_id, _INVALID_PARAMS, str(error)), False
+        except _CapabilityNotSupported as error:
+            return _error(request_id, _CAPABILITY_NOT_SUPPORTED, str(error)), False
         except PluginError as error:
             return _error(request_id, _INTERNAL_ERROR, str(error)), False
         except Exception as error:  # report every failure to the kernel, details to stderr
             traceback.print_exc(file=sys.stderr)
             return _error(request_id, _INTERNAL_ERROR, f"{type(error).__name__}: {error}"), False
+
+    def _dispose(self) -> None:
+        if self.driver is not None:
+            _maybe_await(self.driver.dispose())
 
     def _call(self, params: dict[str, Any]) -> Any:
         name, method, args = params.get("service"), params.get("method"), params.get("args", [])
@@ -131,29 +195,63 @@ class Plugin:
             raise _InvalidParams(f"the service {name!r} has no method {method!r}")
         if not isinstance(args, list):
             raise _InvalidParams("args must be a list")
-        value = fn(*args)
-        if inspect.isawaitable(value):
-            value = asyncio.run(_await(value))
-        return value
+        return _maybe_await(fn(*args))
+
+    def _call_driver(self, method: str, params: dict[str, Any]) -> Any:
+        if self.driver is None:
+            raise _CapabilityNotSupported(f"plugin {self.id!r} does not provide a driver")
+        if method == "driver/canHandle":
+            target = params.get("target")
+            if not isinstance(target, dict):
+                raise _InvalidParams("target must be an object")
+            return {"score": int(_maybe_await(self.driver.can_handle(target)))}
+        if method == "driver/listTargets":
+            return {"targets": _maybe_await(self.driver.list_targets())}
+        if method == "driver/snapshot":
+            target_id = params.get("targetId")
+            if not isinstance(target_id, str) or not target_id:
+                raise _InvalidParams("targetId must be a non-empty string")
+            return _maybe_await(self.driver.snapshot(target_id, params.get("opts")))
+        if method == "driver/query":
+            target_id = params.get("targetId")
+            parsed_selector = params.get("parsedSelector")
+            if not isinstance(target_id, str) or not isinstance(parsed_selector, dict):
+                raise _InvalidParams("targetId and parsedSelector are required")
+            return {"nodes": _maybe_await(self.driver.query(target_id, parsed_selector))}
+        if method == "driver/perform":
+            target_id, ref, action = params.get("targetId"), params.get("ref"), params.get("action")
+            if not isinstance(target_id, str) or not isinstance(ref, str) or not isinstance(action, dict):
+                raise _InvalidParams("targetId, ref, and action are required")
+            return _maybe_await(self.driver.perform(target_id, ref, action))
+        if method == "driver/captureScreenshot":
+            target_id = params.get("targetId")
+            if not isinstance(target_id, str) or not target_id:
+                raise _InvalidParams("targetId must be a non-empty string")
+            raw_bytes = _maybe_await(self.driver.capture_screenshot(target_id, params.get("region")))
+            return {"mimeType": "image/png", "dataBase64": base64.b64encode(raw_bytes).decode("ascii")}
+        raise _InvalidParams(f"unknown driver method: {method}")
 
     def serve(self, stdin: IO[str] | None = None, stdout: IO[str] | None = None) -> None:
         """Serves requests until shutdown or end of input."""
         source = stdin if stdin is not None else sys.stdin
         sink = stdout if stdout is not None else sys.stdout
-        for line in source:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                message = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            response, stop = self.handle(message)
-            if response is not None:
-                sink.write(json.dumps(response) + "\n")
-                sink.flush()
-            if stop:
-                return
+        try:
+            for line in source:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    message = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                response, stop = self.handle(message)
+                if response is not None:
+                    sink.write(json.dumps(response) + "\n")
+                    sink.flush()
+                if stop:
+                    return
+        finally:
+            self._dispose()
 
 
 def define_plugin(
@@ -161,6 +259,7 @@ def define_plugin(
     version: str,
     services: Iterable[Service] = (),
     replaces: Iterable[str] = (),
+    driver: Driver | None = None,
 ) -> Plugin:
     if not _PLUGIN_ID.match(id):
         raise ValueError(f"plugin id {id!r} must be lowercase alphanumeric with '.', '_' or '-'")
@@ -170,15 +269,25 @@ def define_plugin(
     names = [s.name for s in services]
     if len(names) != len(set(names)):
         raise ValueError("a plugin cannot provide the same service twice")
-    return Plugin(id, version, services, tuple(replaces))
+    return Plugin(id, version, services, tuple(replaces), driver)
 
 
 class _InvalidParams(Exception):
     pass
 
 
+class _CapabilityNotSupported(Exception):
+    pass
+
+
 async def _await(value: Any) -> Any:
     return await value
+
+
+def _maybe_await(value: Any) -> Any:
+    if inspect.isawaitable(value):
+        return asyncio.run(_await(value))
+    return value
 
 
 def _result(request_id: Any, result: Any) -> dict[str, Any]:
