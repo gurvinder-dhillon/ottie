@@ -25,7 +25,8 @@ If code and docs disagree, stop and raise it; do not silently pick one.
    - Hosted Windows jobs (2× minutes) exist only as `workflow_dispatch`, are triggered by a maintainer, and need explicit approval for each run.
 4. **Security.** Follow the threat model. No secrets in code, fixtures, logs, traces, lockfiles or test results. Only permissive dependencies (Apache-2.0, MIT, BSD, ISC) in core; copyleft only as optional out-of-process plugins.
 5. **Reuse before you build, and respect licences.** Before writing new code, check the issue's **Reference / reuse** section and `docs/architecture/reference-libraries.html`. Each pointer has a level: _depend_, _adapt_ (permissive licences only, verified at the exact version; keep the copyright, add an SPDX header naming the source and a `THIRD_PARTY_NOTICES` entry, and record the source commit in the PR) or _study_ (copyleft or source-available such as AGPL, GPL, SSPL: ideas only, never copy code).
-6. **Desktop automation safety.** Automation that drives real apps on a developer machine may only act on apps it launched itself (for agent-desktop: `launch --no-attach`), must close them in a `finally` block, and must never write raw snapshots or screenshots of other apps to disk.
+6. **Keep the core small.** Any new third-party runtime dependency in a core package (`packages/`) needs a recorded reason in its PR; a framework-level dependency needs an ADR. Prefer platform features (`node:sqlite`, `AsyncDisposableStack`) and thin adapters over frameworks (ADR-006).
+7. **Desktop automation safety.** Automation that drives real apps on a developer machine may only act on apps it launched itself (for agent-desktop: `launch --no-attach`), must close them in a `finally` block, and must never write raw snapshots or screenshots of other apps to disk.
 
 ## Repository layout
 

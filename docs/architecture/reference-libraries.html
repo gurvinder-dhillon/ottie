@@ -88,7 +88,7 @@
           <tr>
             <td><strong>DeepSeek Harness</strong><br /><small><code>deepseek-ai/deepseek-harness</code></small></td>
             <td><span class="badge badge-green">MIT</span></td>
-            <td>Cordis "everything is a service" spine (vendored into the repository), typed events with dispatch modes, reversible effects, profiles and bundles patched by configuration. ADR-003 chose not to depend on Cordis; ADR-006 reopens that question in spike G-S05 (vendored Cordis vs our own host).</td>
+            <td>Cordis "everything is a service" spine (vendored into the repository), typed events with dispatch modes, reversible effects, profiles and bundles patched by configuration. <strong>Inspiration only</strong> (decided in G-S05, 2026-12-02): neither a dependency nor vendored. DeepSeek's vendored copy spans 12 packages with a long local patch log, and Cordis v4 has shipped only as release candidates; Taskwright keeps a minimal registry of its own (ADR-006).</td>
           </tr>
           <tr>
             <td><strong>Pi &amp; Pi Durable</strong><br /><small><code>earendil-works/pi</code></small></td>
