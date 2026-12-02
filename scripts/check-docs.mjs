@@ -12,6 +12,7 @@
 //     registered, and IDs are unique.
 //  5. Every CAP-xx and ADR-xxx mentioned anywhere is defined in the manifest.
 //  6. The roadmap contains no time or effort estimates (project rule).
+//  7. No literal Markdown (**bold**) leaked into HTML prose.
 
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative, dirname, resolve, posix } from "node:path";
@@ -57,6 +58,14 @@ for (const page of htmlFiles) {
       fail(page, "does not load the shared assets/app.js");
     }
   }
+
+  // Markdown that leaked into HTML (e.g. **bold** from a generator) renders literally.
+  const prose = src
+    .replace(/<pre[\s\S]*?<\/pre>/g, "")
+    .replace(/<code[\s\S]*?<\/code>/g, "")
+    .replace(/<script[\s\S]*?<\/script>/g, "");
+  const leaked = prose.match(/\*\*[^*\n<>]+\*\*/);
+  if (!STANDALONE.has(page) && leaked) fail(page, `literal Markdown in HTML: "${leaked[0]}"`);
 
   // Strip <pre> and <code> blocks so example code is not treated as links.
   const linkable = src.replace(/<pre[\s\S]*?<\/pre>/g, "").replace(/<code[\s\S]*?<\/code>/g, "");

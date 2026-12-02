@@ -36,6 +36,15 @@ body:
     validations:
       required: true
   - type: textarea
+    id: reuse
+    attributes:
+      label: Reference / reuse
+      description: >-
+        Existing projects to inspect before building, each with its licence and level (depend, adapt, study),
+        from docs/architecture/reference-libraries.html. Adapting needs a permissive licence verified at the exact
+        version, the original copyright, an SPDX header and a THIRD_PARTY_NOTICES entry. AGPL, GPL and SSPL are study only.
+      placeholder: "- mediar-ai/terminator (MIT, adapt): chained selector DSL"
+  - type: textarea
     id: deps
     attributes:
       label: Depends on / blocks

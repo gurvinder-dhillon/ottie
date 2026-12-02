@@ -25,6 +25,11 @@ body:
     validations:
       required: true
   - type: textarea
+    id: reuse
+    attributes:
+      label: Reference / reuse
+      description: Projects to inspect before building, with licence and level (depend, adapt, study). See docs/architecture/reference-libraries.html.
+  - type: textarea
     id: tasks
     attributes:
       label: Task issues

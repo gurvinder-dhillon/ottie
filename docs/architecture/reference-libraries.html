@@ -60,7 +60,7 @@
             <td><strong>PyJAB</strong><br /><small><code>gaozhao1989/pyjab</code></small></td>
             <td><span class="badge badge-green">MIT</span> <small>(v1.6.0+)</small></td>
             <td><code>WindowsAccessBridge-*.dll</code> struct definitions &amp; traversal logic for our first-party <code>provider-java-jab</code> sidecar.</td>
-            <td>Windows-only, bitness-coupled, narrow maintenance; wrapping in our own 32/64-bit auto-matched JSON-RPC sidecar eliminates bitness failures.</td>
+            <td>Windows-only, bitness-coupled, narrow maintenance; wrapping in our own 32/64-bit auto-matched JSON-RPC sidecar eliminates bitness failures. <strong>Adapt only from v1.6.0 or later</strong> (earlier versions are GPLv2).</td>
           </tr>
           <tr>
             <td><strong>PlatynUI</strong><br /><small><code>imbus/robotframework-PlatynUI</code></small></td>
@@ -111,9 +111,24 @@
             <td>Clean hybrid AI primitives (<code>act</code>, <code>extract</code>, <code>observe</code>, <code>assertAfter</code>) paired with deterministic action caching.</td>
           </tr>
           <tr>
-            <td><strong>Browser-Use &amp; <code>workflow-use</code></strong><br /><small><code>browser-use/browser-use</code></small></td>
+            <td><strong>Browser-Use</strong><br /><small><code>browser-use/browser-use</code></small></td>
             <td><span class="badge badge-green">MIT</span></td>
-            <td>"Explore with an agent once → compile into deterministic repeatable workflow" compilation loop.</td>
+            <td>Agent-driven browser exploration and its DOM-to-model serialisation. <em>Adapt</em> allowed with attribution.</td>
+          </tr>
+          <tr>
+            <td><strong><code>workflow-use</code></strong><br /><small><code>browser-use/workflow-use</code></small></td>
+            <td><span class="badge badge-red">AGPL-3.0</span></td>
+            <td>"Explore with an agent once → compile into a deterministic, repeatable workflow" loop. <strong>Study only:</strong> no code may be copied or adapted (AGPL).</td>
+          </tr>
+          <tr>
+            <td><strong>Notte</strong><br /><small><code>nottelabs/notte</code></small></td>
+            <td><span class="badge badge-red">SSPL-1.0</span></td>
+            <td>Compact, agent-friendly page perception for web agents. <strong>Study only:</strong> source-available, not open source; no code may be copied or adapted.</td>
+          </tr>
+          <tr>
+            <td><strong>Playwright MCP</strong><br /><small><code>microsoft/playwright-mcp</code></small></td>
+            <td><span class="badge badge-green">Apache 2.0</span></td>
+            <td>Accessibility-snapshot tools with short element refs for agents: the closest prior art for our compact snapshot format and authoring MCP server.</td>
           </tr>
           <tr>
             <td><strong>Temporal / Hatchet / Airflow</strong></td>
@@ -129,12 +144,29 @@
       </table>
     </div>
 
-    <h2>4. License Hygiene Policy</h2>
+    <h2>4. Reuse Levels (check before building)</h2>
+    <p>Every GitHub task issue has a <strong>Reference / reuse</strong> section pointing to the projects above that are worth inspecting first. Each pointer carries one of three levels:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Level</th><th>Allowed licences</th><th>What you may do</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Depend</strong></td><td>Apache-2.0, MIT, BSD, ISC</td><td>Use as a pinned dependency behind our own contract (for example Playwright, agent-desktop).</td></tr>
+          <tr><td><strong>Adapt</strong></td><td>Apache-2.0, MIT, BSD, ISC, verified at the exact version or commit you copy from</td><td>Copy or port code into a first-party package. Keep the original copyright, add an SPDX header naming the source and licence, and add a <code>THIRD_PARTY_NOTICES</code> entry. Record the source version or commit in the PR.</td></tr>
+          <tr><td><strong>Study</strong></td><td>anything, including copyleft and source-available (AGPL, GPL, SSPL)</td><td>Read for ideas and behaviour only. No code, tests or data may be copied; write our own implementation from the idea.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <div class="callout-title">Licences change: verify at the version you use</div>
+      Licences above were verified against GitHub on 2026-12-01. They can change between versions: <code>pyjab</code> was GPLv2 until 1.6.0 (2026-10-08) and MIT from then on, so only 1.6.0 or later may be adapted. Re-check the licence of the exact version before adapting anything.
+    </div>
+
+    <h2>5. License Hygiene Policy</h2>
     <div class="callout callout-warn">
       <div class="callout-title">Strict Permissive Core Boundary</div>
       <ul>
         <li><strong>Core Kernel, SDKs, CLI, and First-Party Providers:</strong> Strictly <strong>Apache 2.0</strong> (compatible with MIT and Apache 2.0 dependencies).</li>
-        <li><strong>AGPL / Copyleft Tools (e.g., OmniParser icon models, Windmill, Skyvern):</strong> NEVER statically linked or bundled into the Taskwright core. If used at all, they run exclusively as optional, user-installed, out-of-process HTTP/stdio plugins so enterprises face zero license contamination.</li>
+        <li><strong>AGPL / Copyleft / Source-Available Tools (e.g., OmniParser icon models, Windmill, Skyvern, <code>workflow-use</code>, Notte):</strong> NEVER statically linked or bundled into the Taskwright core. If used at all, they run exclusively as optional, user-installed, out-of-process HTTP/stdio plugins so enterprises face zero license contamination.</li>
         <li><strong>Attribution:</strong> Any adapted MIT/Apache-2.0 snippets (e.g., JAB bindings inspired by <code>pyjab v1.6.0+</code>) carry explicit SPDX headers and <code>THIRD_PARTY_NOTICES</code> entries.</li>
       </ul>
     </div>

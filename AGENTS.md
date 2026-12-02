@@ -24,7 +24,8 @@ If code and docs disagree, stop and raise it; do not silently pick one.
    - **Never** add hosted macOS jobs (10× minutes) or self-hosted runners. macOS desktop tests run **locally** on a developer Mac, with the test report and a screen recording attached as evidence.
    - Hosted Windows jobs (2× minutes) exist only as `workflow_dispatch`, are triggered by a maintainer, and need explicit approval for each run.
 4. **Security.** Follow the threat model. No secrets in code, fixtures, logs, traces, lockfiles or test results. Only permissive dependencies (Apache-2.0, MIT, BSD, ISC) in core; copyleft only as optional out-of-process plugins.
-5. **Desktop automation safety.** Automation that drives real apps on a developer machine may only act on apps it launched itself (for agent-desktop: `launch --no-attach`), must close them in a `finally` block, and must never write raw snapshots or screenshots of other apps to disk.
+5. **Reuse before you build, and respect licences.** Before writing new code, check the issue's **Reference / reuse** section and `docs/architecture/reference-libraries.html`. Each pointer has a level: _depend_, _adapt_ (permissive licences only, verified at the exact version; keep the copyright, add an SPDX header naming the source and a `THIRD_PARTY_NOTICES` entry, and record the source commit in the PR) or _study_ (copyleft or source-available such as AGPL, GPL, SSPL: ideas only, never copy code).
+6. **Desktop automation safety.** Automation that drives real apps on a developer machine may only act on apps it launched itself (for agent-desktop: `launch --no-attach`), must close them in a `finally` block, and must never write raw snapshots or screenshots of other apps to disk.
 
 ## Repository layout
 
