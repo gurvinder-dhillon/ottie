@@ -35,8 +35,8 @@
           <tr>
             <td><strong>Agent Desktop</strong><br /><small><code>vercel-labs/agent-desktop</code></small></td>
             <td><span class="badge badge-green">Apache 2.0</span></td>
-            <td>Default Cross-OS Desktop <code>DriverProvider</code> (via <code>agent-desktop-ffi</code>)</td>
-            <td>Rust core across macOS AX, Windows UIA, Linux AT-SPI; skeleton &amp; drill traversal; background-first; isolated behind our <code>DriverProvider</code> contract so it remains swappable. <span class="badge badge-amber">Pending spike G-S01</span> before it is relied on; fallbacks are <code>cua-driver</code> and Terminator.</td>
+            <td>Default Cross-OS Desktop <code>DriverProvider</code> (via CLI)</td>
+            <td>Rust core across macOS AX, Windows UIA, Linux AT-SPI; skeleton &amp; drill traversal; background-first; isolated behind our <code>DriverProvider</code> contract so it remains swappable. <span class="badge badge-green">Confirmed (G-S01)</span> on macOS (11/11) and Windows (14/14); fallbacks remain <code>cua-driver</code> and Terminator.</td>
           </tr>
           <tr>
             <td><strong>Steel Browser</strong> <em>(Optional Sandbox)</em><br /><small><code>steel-dev/steel-browser</code></small></td>
@@ -93,7 +93,7 @@
           <tr>
             <td><strong>Pi &amp; Pi Durable</strong><br /><small><code>earendil-works/pi</code></small></td>
             <td><span class="badge badge-green">MIT</span></td>
-            <td>1-file <code>.ts</code> extensions with live <code>/reload</code> &amp; interception guards (<code>permission-gate</code>) + append-only SQLite/Postgres event log (<code>commit_seq</code>), alarms, and multiplayer WebSocket session streaming. Pi Durable is a <em>candidate</em> for the step journal, evaluated against an in-house SQLite journal in spike G-S02.</td>
+            <td>1-file <code>.ts</code> extensions with live <code>/reload</code> &amp; interception guards (<code>permission-gate</code>) + append-only SQLite/Postgres event log (<code>commit_seq</code>), alarms, and multiplayer WebSocket session streaming. Evaluated in spike G-S02: PH0-T05 builds a small in-house SQLite journal (ADR-004); Pi Durable remains the design reference for sleeps, signals and child tasks in Phase 3.</td>
           </tr>
           <tr>
             <td><strong>Google ADK</strong><br /><small><code>google/adk-python</code></small></td>

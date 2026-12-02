@@ -10,7 +10,7 @@
   <main class="content">
     <div class="doc-meta">
       <span class="id-tag">ADR-005</span>
-      <span class="badge badge-amber">Status: Proposed</span>
+      <span class="badge badge-green">Status: Accepted (2026-12-01)</span>
       <span class="badge badge-blue">Tier 2 · Append-Only Decision Record</span>
       <span class="badge badge-purple">Linked: CAP-11, CAP-12</span>
     </div>
@@ -64,7 +64,8 @@
       <li>Lockfiles are safe to review in pull requests and safe to keep in public repos, provided crops respect masking rules.</li>
     </ul>
 
-    <h2>5. Proof Required to Accept</h2>
+    <h2>5. Proof Required (Tracked in Phase 0)</h2>
+    <p>Decision accepted by maintainer in G-D01 (#63); the proofs below are enforced as acceptance checks on PH0-T09 (#26):</p>
     <ul>
       <li>Round-trip test: recording a fixture flow twice produces byte-identical lockfiles.</li>
       <li>Refactor test: moving a step to a different line or file section produces no lockfile diff.</li>

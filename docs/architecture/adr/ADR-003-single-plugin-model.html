@@ -10,7 +10,7 @@
   <main class="content">
     <div class="doc-meta">
       <span class="id-tag">ADR-003</span>
-      <span class="badge badge-amber">Status: Proposed</span>
+      <span class="badge badge-green">Status: Accepted (2026-12-01)</span>
       <span class="badge badge-blue">Tier 2 · Append-Only Decision Record</span>
       <span class="badge badge-purple">Amends ADR-001 decisions 2, 3 and 5</span>
     </div>
@@ -79,7 +79,8 @@ define_plugin(id="sap-gui", provides={"driver": SapGui()}).serve()</code></pre>
       <li><strong>Security:</strong> out-of-process plugins run arbitrary code with the worker's OS permissions. Plugin trust rules are covered in the <a href="../threat-model.html">Threat Model</a>.</li>
     </ul>
 
-    <h2>6. Proof Required to Accept</h2>
+    <h2>6. Proof Required (Tracked in Phase 0)</h2>
+    <p>Decision accepted by maintainer in G-D01 (#63); the proofs below are enforced as acceptance checks on PH0-T03 (#64), PH0-T04 (#65) and PH0-T17 (#67):</p>
     <ul>
       <li>The same Provider TCK suite passes for one in-process TypeScript plugin and one Python stdio plugin, in Linux CI and on macOS (Windows in the Phase 1 budgeted run).</li>
       <li>A disposal test kills a run at random points and asserts no browser, child process or file handle survives (checked from the OS process table).</li>

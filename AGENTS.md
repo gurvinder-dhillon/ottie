@@ -4,7 +4,7 @@ Instructions for AI coding agents (and humans) working in this repository. Read 
 
 ## What Taskwright is
 
-Open source (Apache-2.0), code-first, AI-native RPA. Coding agents write automations as plain TypeScript or Python; a deterministic, durable runtime runs them across web, desktop and APIs; AI is used only to author, to heal a broken step, or for steps that genuinely need judgement. Status: **pre-alpha**, at the spike-and-decision gate before Phase 0.
+Open source (Apache-2.0), code-first, AI-native RPA. Coding agents write automations as plain TypeScript or Python; a deterministic, durable runtime runs them across web, desktop and APIs; AI is used only to author, to heal a broken step, or for steps that genuinely need judgement. Status: **pre-alpha**, Gate complete — starting Phase 0.
 
 The design lives in the HTML docs portal in `docs/` (open `docs/index.html`). The decisions that matter most:
 
