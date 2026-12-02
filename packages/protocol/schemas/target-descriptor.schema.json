@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://taskwright.dev/schemas/v0.1.0/target-descriptor.schema.json",
+  "title": "TargetDescriptor",
+  "x-protocol-version": "0.1.0",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["web", "electron", "desktop", "vision", "custom"]
+    },
+    "title": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string"
+    },
+    "appName": {
+      "type": "string"
+    },
+    "windowClass": {
+      "type": "string"
+    },
+    "pid": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "os": {
+      "type": "string",
+      "enum": ["macos", "windows", "linux"]
+    },
+    "nativeAttrs": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    }
+  },
+  "required": ["id", "kind"],
+  "additionalProperties": false
+}

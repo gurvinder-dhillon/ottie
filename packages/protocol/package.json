@@ -9,11 +9,16 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./schemas/*": "./schemas/*"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "generate:schemas": "tsc -p tsconfig.json && node scripts/generate-schemas.mjs"
   }
 }

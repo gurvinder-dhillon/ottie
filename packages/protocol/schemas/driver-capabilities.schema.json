@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://taskwright.dev/schemas/v0.1.0/driver-capabilities.schema.json",
+  "title": "DriverCapabilities",
+  "x-protocol-version": "0.1.0",
+  "type": "object",
+  "properties": {
+    "backgroundActions": {
+      "type": "boolean"
+    },
+    "skeletonDrill": {
+      "type": "boolean"
+    },
+    "nativeQueryPushdown": {
+      "type": "boolean"
+    },
+    "screenshots": {
+      "type": "boolean"
+    }
+  },
+  "required": ["backgroundActions", "skeletonDrill", "nativeQueryPushdown", "screenshots"],
+  "additionalProperties": false
+}

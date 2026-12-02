@@ -1,0 +1,84 @@
+{
+  "protocolVersion": "0.1.0",
+  "baseUrl": "https://taskwright.dev/schemas/v0.1.0",
+  "schemas": [
+    {
+      "name": "action-request",
+      "file": "action-request.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/action-request.schema.json",
+      "title": "ActionRequest"
+    },
+    {
+      "name": "action-result",
+      "file": "action-result.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/action-result.schema.json",
+      "title": "ActionResult"
+    },
+    {
+      "name": "driver-capabilities",
+      "file": "driver-capabilities.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/driver-capabilities.schema.json",
+      "title": "DriverCapabilities"
+    },
+    {
+      "name": "driver-provider",
+      "file": "driver-provider.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/driver-provider.schema.json",
+      "title": "DriverProviderDescriptor"
+    },
+    {
+      "name": "json-rpc-message",
+      "file": "json-rpc-message.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/json-rpc-message.schema.json",
+      "title": "JsonRpcMessage"
+    },
+    {
+      "name": "parsed-selector",
+      "file": "parsed-selector.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/parsed-selector.schema.json",
+      "title": "ParsedSelector"
+    },
+    {
+      "name": "plugin-config-entry",
+      "file": "plugin-config-entry.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/plugin-config-entry.schema.json",
+      "title": "PluginConfigEntry"
+    },
+    {
+      "name": "plugin-manifest",
+      "file": "plugin-manifest.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/plugin-manifest.schema.json",
+      "title": "PluginManifest"
+    },
+    {
+      "name": "protocol-rpc-request",
+      "file": "protocol-rpc-request.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/protocol-rpc-request.schema.json",
+      "title": "ProtocolRpcRequest"
+    },
+    {
+      "name": "snapshot-options",
+      "file": "snapshot-options.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/snapshot-options.schema.json",
+      "title": "SnapshotOptions"
+    },
+    {
+      "name": "snapshot-result",
+      "file": "snapshot-result.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/snapshot-result.schema.json",
+      "title": "SnapshotResult"
+    },
+    {
+      "name": "target-descriptor",
+      "file": "target-descriptor.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/target-descriptor.schema.json",
+      "title": "TargetDescriptor"
+    },
+    {
+      "name": "ui-node",
+      "file": "ui-node.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/ui-node.schema.json",
+      "title": "UiNode"
+    }
+  ]
+}

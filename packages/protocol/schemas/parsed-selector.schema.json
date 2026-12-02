@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://taskwright.dev/schemas/v0.1.0/parsed-selector.schema.json",
+  "title": "ParsedSelector",
+  "x-protocol-version": "0.1.0",
+  "type": "object",
+  "properties": {
+    "raw": {
+      "type": "string",
+      "minLength": 1
+    },
+    "segments": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "window",
+              "dialog",
+              "button",
+              "textbox",
+              "checkbox",
+              "radio",
+              "combobox",
+              "menu",
+              "menuitem",
+              "tab",
+              "table",
+              "row",
+              "cell",
+              "link",
+              "text",
+              "image",
+              "tree",
+              "treeitem",
+              "toolbar",
+              "custom"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameExact": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          },
+          "textExact": {
+            "type": "boolean"
+          },
+          "automationId": {
+            "type": "string"
+          },
+          "nth": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["raw", "segments"],
+  "additionalProperties": false
+}
