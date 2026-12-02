@@ -576,6 +576,24 @@ add(
     deps=["PH0-T20"],
 )
 add(
+    "PH0-T22",
+    None,
+    "0",
+    "Journal for many processes: busy timeout and run lease",
+    "CAP-16 · ADR-004",
+    ["runtime"],
+    "Let several processes on one machine share a journal, and make sure only one worker ever owns a run. A local experiment showed that 4 processes on one journal file all crash with `database is locked` (no busy timeout), and that two processes resuming the same run are kept apart only by luck. The lease is also the base for remote dispatch in PH3-T01.",
+    [
+        "The journal waits for SQLite locks instead of failing (busy timeout), including while the database file is first created.",
+        "A run has a lease (owner, host, pid, expiry). Only the owner writes to the run; a second process gets a clear `RunLeasedError` instead of running steps.",
+        "A crashed owner's lease is taken over at once on the same machine (its pid is dead) and after expiry from another machine; a live owner renews it while it runs.",
+        "A worker that lost its lease stops before its next write (`LeaseLostError`), so a stolen run never has two writers.",
+        "Tests: N processes run different runs on one journal; N processes race for the same run and exactly one runs each step; the ADR-004 contract suite still passes 21/21.",
+    ],
+    "Link the PR, the CI run of the multi-process tests and the contract suite, and the mutation results.",
+    deps=["PH0-T05"],
+)
+add(
     "PH0-T18",
     15,
     "0",

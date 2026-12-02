@@ -108,3 +108,23 @@ The journal is provided as the default `executor` service (ADR-006).
 
 The G-S02 and G-S06 spikes (`spikes/journal`, `spikes/workflow-sdk`) were deleted in the same change, following the spike lifecycle. Their code and result files remain in git history, at commit `a64142b` on `main`.
 :::
+
+## 11. Several Processes and Run Ownership (PH0-T22, 2026-12-02)
+
+::: tip One owner per run, many processes per journal
+A local experiment found two problems. Four processes sharing one journal file all failed with `database is locked`, and two processes resuming the same run were kept apart only by luck. The journal now:
+
+- **Waits for locks:** it waits for other processes' SQLite locks (a busy timeout), including while a new journal file is first set up.
+- **Leases each run.** The lease records an owner, a host, a process id and an expiry, and is taken inside the same write transaction that reads the run:
+  - Only the owner writes to the run.
+  - A second worker gets `RunLeasedError` instead of running steps.
+  - A worker whose lease was taken over gets `LeaseLostError` before its next write.
+- **Renews the lease** with a heartbeat while the owner runs, and releases it when the run completes, pauses or fails.
+- **Takes over crashed runs safely:**
+  - On the same machine, a crashed owner (its process is gone) is taken over at once, so crash and resume stay immediate (sections 6 and 7).
+  - From another machine, a run is taken over only after its lease expires.
+  - A live owner on the same machine is never taken over.
+
+This is the base for remote dispatch across machines (PH3-T01). Schema version 3 adds the lease columns, and older journals are upgraded in place.
+:::
+
