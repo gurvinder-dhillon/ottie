@@ -10,7 +10,8 @@
 cd spikes/workflow-sdk
 npm ci                               # workflow 5.6.1 (pinned)
 npx workflow build                   # compiles workflows/flow.mjs into .well-known/workflow/v1/ (git-ignored)
-node ../journal/shared/crash-test.mjs run.mjs workflow-sdk-local   # the unchanged G-S02 crash test; writes ../journal/results/
+node ../journal/shared/crash-test.mjs run.mjs workflow-sdk-local   # the G-S02 crash test, strict; writes ../journal/results/
+node ../journal/shared/crash-test.mjs run.mjs workflow-sdk-conservative --allow-conservative-pause   # ADR-004 §8 (G-D02)
 ```
 
 `workflows/flow.mjs` is the **same fixture** as G-S02 (`spikes/journal/shared/fixture.mjs`: five steps, an fsync'd log of real side effects, the same crash points) expressed as `"use workflow"` / `"use step"` functions, with the ADR-004 rules inside each step: on a re-run (`getStepMetadata().attempt > 1`) a read-only step runs again, a check-protected step probes first, an idempotent step re-runs with its stable key, and an unprotected state-changing step throws `FatalError` (pause) instead of repeating.
@@ -19,10 +20,10 @@ node ../journal/shared/crash-test.mjs run.mjs workflow-sdk-local   # the unchang
 
 ## Results (macOS 26, Node 26, workflow 5.6.1, @workflow/world-local 5.4.1)
 
-| Executor                      | Crash test                                                           | Runtime added to the kernel                                                                        |
-| ----------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| In-house journal (G-S02)      | **21 / 21**                                                          | none                                                                                               |
-| **Workflow SDK, local World** | **19 / 21**, identical in 3 runs (`results/workflow-sdk-local.json`) | 39 MB, 62 packages (`@workflow/core` + `@workflow/world-local`); the compiled flow bundle is 12 MB |
+| Executor                      | Crash test                                                                                                                                                                   | Runtime added to the kernel                                                                        |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| In-house journal (G-S02)      | **21 / 21**                                                                                                                                                                  | none                                                                                               |
+| **Workflow SDK, local World** | **19 / 21** strict, identical in 3 runs (`results/workflow-sdk-local.json`); **21 / 21** with `--allow-conservative-pause` (`results/workflow-sdk-conservative.json`, G-D02) | 39 MB, 62 packages (`@workflow/core` + `@workflow/world-local`); the compiled flow bundle is 12 MB |
 
 **No case repeated a side effect.** The two failures are the same situation: the process dies at the instant the unprotected `submit-payment` step begins (`submit-payment:before-start`, which is the same point as `notify-api:after-done`). The SDK records `step_started` before user code runs, so on restart the step is attempt 2 and the run **pauses for a person** although nothing was paid. The in-house journal records its own "started" marker inside the step, so it can tell the step never began and completes the run. This is conservative, not unsafe, and it cannot be closed from outside the SDK. Any external executor that records an attempt before user code runs (Temporal records `ActivityTaskStarted` the same way) will behave alike.
 
@@ -40,5 +41,5 @@ node ../journal/shared/crash-test.mjs run.mjs workflow-sdk-local   # the unchang
 
 - **Default executor for Phase 0: the in-house journal** (PH0-T05). It passes 21/21, adds no dependencies and no compile step, and keeps flows as plain code in TypeScript and Python.
 - **Workflow SDK: an executor plugin**, not the default. ADR-006 makes the executor a replaceable service; a Workflow SDK executor can be offered to teams who want its Worlds and UI.
-- **The ADR-004 contract suite should allow a "conservative pause"** for executors that record an attempt before user code runs: pausing an unprotected step that may not have started is safe; repeating one that may have run is not. The in-house journal stays strict.
+- **The ADR-004 contract suite should allow a "conservative pause"** for executors that record an attempt before user code runs: pausing an unprotected step that may not have started is safe; repeating one that may have run is not. The in-house journal stays strict. **Decided in G-D02** (ADR-004 §8): the crash test gained `--allow-conservative-pause`, and this executor passes 21/21 under it.
 - **Revisit at PH3-T01** (sleeps, signals, Postgres, remote workers): adopting a World there may cost less than building those features into the journal.

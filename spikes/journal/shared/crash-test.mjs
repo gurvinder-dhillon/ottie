@@ -1,5 +1,5 @@
 // Shared crash test for G-S02 (the ADR-004 contract, Phase 0 subset).
-// Usage: node shared/crash-test.mjs <path/to/run.mjs> [label]
+// Usage: node shared/crash-test.mjs <path/to/run.mjs> [label] [--allow-conservative-pause]
 //
 // For every step x crash point: start the workflow with KILL_AT=<step>:<point> (expect SIGKILL),
 // restart it, run it a third time, and check the side effects recorded by the external system:
@@ -9,6 +9,11 @@
 //   - an idempotent step may repeat the call but the target sees one unique key;
 //   - an unprotected state-changing step that was interrupted PAUSES the run instead of repeating;
 //   - running a finished run again does nothing.
+//
+// --allow-conservative-pause (ADR-004 §8, for executors that record an attempt before user code runs):
+// a run that should have completed may instead pause at the unprotected step, but only if that step and
+// every later step never ran, the earlier steps still meet the rules above, and nothing repeated.
+// A run that repeats a side effect fails in either mode. The in-house journal is tested strict (the default).
 
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
@@ -17,8 +22,11 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { STEPS, CRASH_POINTS, EXIT, externalSystem } from "./fixture.mjs";
 
-const runner = resolve(process.argv[2]);
-const label = process.argv[3] ?? runner;
+const args = process.argv.slice(2);
+const allowConservativePause = args.includes("--allow-conservative-pause");
+const positional = args.filter((a) => !a.startsWith("--"));
+const runner = resolve(positional[0]);
+const label = positional[1] ?? runner;
 const here = dirname(fileURLToPath(import.meta.url));
 
 function start(dir, env = {}) {
@@ -48,7 +56,11 @@ function evaluate(caseName, dir, killStep, killPoint, second, third) {
   const interruptedUnprotected =
     killStep === "submit-payment" && (killPoint === "after-start" || killPoint === "after-body");
 
-  const expectCode = interruptedUnprotected ? EXIT.paused : EXIT.completed;
+  const payIdx = STEPS.findIndex((s) => s.name === "submit-payment");
+  // Conservative pause: expected to complete, paused instead; checked below (payment and later never ran).
+  const conservative =
+    allowConservativePause && !interruptedUnprotected && second.code === EXIT.paused && third.code === EXIT.paused;
+  const expectCode = interruptedUnprotected || conservative ? EXIT.paused : EXIT.completed;
   if (second.code !== expectCode)
     problems.push(
       `restart exit ${second.code} (signal ${second.signal}), expected ${expectCode}: ${second.stderr.slice(0, 300)}`,
@@ -59,6 +71,10 @@ function evaluate(caseName, dir, killStep, killPoint, second, third) {
     const doneBeforeCrash = i < killIdx || (i === killIdx && killPoint === "after-done");
     const interrupted = i === killIdx && (killPoint === "after-start" || killPoint === "after-body");
     const c = count(s.name);
+    if (conservative && i >= payIdx) {
+      if (c !== 0) problems.push(`${s.name} ran ${c}x, but a conservative pause is only allowed if it never ran`);
+      return;
+    }
     if (interruptedUnprotected && i > killIdx) {
       if (c !== 0) problems.push(`${s.name} ran ${c}x after the run should have paused`);
       return;
@@ -86,9 +102,10 @@ function evaluate(caseName, dir, killStep, killPoint, second, third) {
 
   const ok = problems.length === 0;
   if (!ok) failures++;
-  results.push({ case: caseName, ok, outcome: second.code === EXIT.paused ? "paused" : "completed", problems });
+  const outcome = conservative ? "paused (conservative)" : second.code === EXIT.paused ? "paused" : "completed";
+  results.push({ case: caseName, ok, outcome, problems });
   console.log(
-    `${ok ? "PASS" : "FAIL"}  ${caseName.padEnd(30)} -> ${second.code === EXIT.paused ? "paused   " : "completed"}${ok ? "" : "  " + problems.join("; ")}`,
+    `${ok ? "PASS" : "FAIL"}  ${caseName.padEnd(30)} -> ${outcome.padEnd(21)}${ok ? "" : "  " + problems.join("; ")}`,
   );
 }
 
@@ -131,7 +148,13 @@ for (const step of STEPS) {
   }
 }
 
-const summary = { label, passed: results.filter((r) => r.ok).length, failed: failures, cases: results };
+const summary = {
+  label,
+  mode: allowConservativePause ? "allow-conservative-pause" : "strict",
+  passed: results.filter((r) => r.ok).length,
+  failed: failures,
+  cases: results,
+};
 mkdirSync(join(here, "..", "results"), { recursive: true });
 const out = join(here, "..", "results", `${label}.json`);
 writeFileSync(out, JSON.stringify(summary, null, 2) + "\n");

@@ -1,5 +1,6 @@
 {
   "label": "inhouse",
+  "mode": "strict",
   "passed": 21,
   "failed": 0,
   "cases": [
