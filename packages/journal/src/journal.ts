@@ -12,6 +12,7 @@
 //   - Workflow code between steps must be deterministic: on resume, the nth step must have the same name as
 //     the journaled nth step, or the run fails with NonDeterminismError instead of guessing.
 
+import { hostname } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { RunEventInputSchema, summarizeRunEvents } from "@taskwright/protocol";
 import type { RunEvent, RunEventInput, RunEventSummary } from "@taskwright/protocol";
@@ -100,6 +101,35 @@ export interface JournalOptions {
   readonly faultInjection?: (step: string, point: FaultPoint) => void;
   /** Clock, for tests. */
   readonly now?: () => Date;
+  /** How long a run's lease lasts without renewal (default 30 s). A live owner renews it every third of that. */
+  readonly leaseMs?: number;
+  /** How long to wait for another process's SQLite lock before failing (default 10 s). */
+  readonly busyTimeoutMs?: number;
+  /** Who this journal is, for leases. Defaults to this host and process; tests may set another host. */
+  readonly owner?: { readonly host: string; readonly pid: number };
+}
+
+/** Another live worker owns this run; this process must not run its steps. */
+export class RunLeasedError extends Error {
+  constructor(
+    readonly runId: string,
+    readonly owner: { readonly host: string; readonly pid: number },
+    readonly leaseUntil: string,
+  ) {
+    super(
+      `run "${runId}" is being run by process ${owner.pid} on ${owner.host} (lease until ${leaseUntil}); ` +
+        "only one worker may run a run at a time",
+    );
+    this.name = "RunLeasedError";
+  }
+}
+
+/** This process lost its lease (it expired and another worker took the run over); it must stop writing. */
+export class LeaseLostError extends Error {
+  constructor(readonly runId: string) {
+    super(`this worker no longer owns run "${runId}": its lease expired and another worker took it over`);
+    this.name = "LeaseLostError";
+  }
 }
 
 export class PausedError extends Error {
@@ -129,7 +159,7 @@ export class JournalValueError extends Error {
   }
 }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 /** Throws unless `value` survives JSON exactly (no undefined, functions, Dates, Maps, NaN, cycles…). */
 export function assertJson(
@@ -163,6 +193,10 @@ export function assertJson(
 
 interface RunRow {
   status: RunStatus;
+  owner_id: string | null;
+  owner_host: string | null;
+  owner_pid: number | null;
+  lease_until: string | null;
   reason: string | null;
   paused_step: string | null;
   result: string | null;
@@ -186,11 +220,23 @@ export class Journal implements Disposable {
   private readonly fault: (step: string, point: FaultPoint) => void;
   private readonly now: () => Date;
   private closed = false;
+  private readonly leaseMs: number;
+  private readonly ownerId = `${process.pid}-${Math.random().toString(36).slice(2, 10)}`;
+  private readonly ownerHost: string;
+  private readonly ownerPid: number;
+  /** Heartbeats for the runs this journal currently owns. */
+  private readonly heartbeats = new Map<string, NodeJS.Timeout>();
 
   constructor(path: string, options: JournalOptions = {}) {
     this.db = new DatabaseSync(path);
     this.fault = options.faultInjection ?? (() => {});
     this.now = options.now ?? (() => new Date());
+    this.leaseMs = options.leaseMs ?? 30_000;
+    this.ownerHost = options.owner?.host ?? hostname();
+    this.ownerPid = options.owner?.pid ?? process.pid;
+    // Wait for other processes' locks instead of failing at once (several workers share one journal file).
+    const busyTimeoutMs = Math.max(0, Math.floor(options.busyTimeoutMs ?? 10_000));
+    this.db.exec(`PRAGMA busy_timeout = ${busyTimeoutMs}`);
     const version = (this.db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
     if (version > SCHEMA_VERSION) {
       this.db.close();
@@ -198,10 +244,18 @@ export class Journal implements Disposable {
         `journal ${path} has schema version ${version}; this version of Taskwright reads ${SCHEMA_VERSION}`,
       );
     }
+    // Switching a new file to WAL can report "busy" at once, without honouring busy_timeout, when several
+    // processes open it together; setup is retried until the busy timeout instead.
+    retryWhileBusy(busyTimeoutMs, () =>
+      this.db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;"),
+    );
+    // The schema is created inside a write transaction taken up front, so processes opening a new journal at the
+    // same time wait for each other instead of failing on a lock upgrade.
+    retryWhileBusy(busyTimeoutMs, () => this.transaction(() => this.createSchema()));
+  }
+
+  private createSchema(): void {
     this.db.exec(`
-      PRAGMA journal_mode = WAL;
-      PRAGMA synchronous = FULL;
-      PRAGMA foreign_keys = ON;
       CREATE TABLE IF NOT EXISTS runs (
         id TEXT PRIMARY KEY,
         status TEXT NOT NULL CHECK (status IN ('running', 'completed', 'paused', 'failed')),
@@ -209,7 +263,11 @@ export class Journal implements Disposable {
         paused_step TEXT,
         result TEXT,
         created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
+        updated_at TEXT NOT NULL,
+        owner_id TEXT,
+        owner_host TEXT,
+        owner_pid INTEGER,
+        lease_until TEXT
       );
       CREATE TABLE IF NOT EXISTS steps (
         run_id TEXT NOT NULL REFERENCES runs (id),
@@ -233,8 +291,33 @@ export class Journal implements Disposable {
         payload TEXT NOT NULL,
         PRIMARY KEY (run_id, seq)
       );
-      PRAGMA user_version = ${SCHEMA_VERSION};
     `);
+    // Version 2 journals have no lease columns yet.
+    const columns = new Set(
+      (this.db.prepare("PRAGMA table_info(runs)").all() as Array<{ name: string }>).map((c) => c.name),
+    );
+    for (const [column, type] of [
+      ["owner_id", "TEXT"],
+      ["owner_host", "TEXT"],
+      ["owner_pid", "INTEGER"],
+      ["lease_until", "TEXT"],
+    ] as const) {
+      if (!columns.has(column)) this.db.exec(`ALTER TABLE runs ADD COLUMN ${column} ${type}`);
+    }
+    this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+  }
+
+  /** Runs `fn` in a write transaction taken up front (BEGIN IMMEDIATE), so concurrent writers queue. */
+  private transaction<T>(fn: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = fn();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   // ---------------------------------------------------------------- high-level API
@@ -345,12 +428,33 @@ export class Journal implements Disposable {
     pausedStep?: string;
   } {
     if (!runId) throw new Error("runId must not be empty");
-    const row = this.db.prepare("SELECT * FROM runs WHERE id = ?").get(runId) as RunRow | undefined;
-    const now = this.timestamp();
-    if (!row) {
+    // Reading the run and taking its lease are one transaction: two workers can never both take it.
+    const begun = this.transaction(() => {
+      const row = this.db.prepare("SELECT * FROM runs WHERE id = ?").get(runId) as RunRow | undefined;
+      const now = this.timestamp();
+      const leaseUntil = new Date(this.now().getTime() + this.leaseMs).toISOString();
+      if (!row) {
+        this.db
+          .prepare(
+            `INSERT INTO runs (id, status, created_at, updated_at, owner_id, owner_host, owner_pid, lease_until)
+             VALUES (?, 'running', ?, ?, ?, ?, ?, ?)`,
+          )
+          .run(runId, now, now, this.ownerId, this.ownerHost, this.ownerPid, leaseUntil);
+        return { row, resumed: false };
+      }
+      if (row.status === "completed" || row.status === "paused") return { row, resumed: true };
+      this.assertLeaseFree(runId, row);
       this.db
-        .prepare("INSERT INTO runs (id, status, created_at, updated_at) VALUES (?, 'running', ?, ?)")
-        .run(runId, now, now);
+        .prepare(
+          `UPDATE runs SET status = 'running', reason = NULL, paused_step = NULL, updated_at = ?,
+             owner_id = ?, owner_host = ?, owner_pid = ?, lease_until = ? WHERE id = ?`,
+        )
+        .run(now, this.ownerId, this.ownerHost, this.ownerPid, leaseUntil, runId);
+      return { row, resumed: true };
+    });
+    const row = begun.row;
+    if (!row) {
+      this.startHeartbeat(runId);
       this.recordEvent(runId, { type: "run.started", resumed: false });
       return { status: "running", resumed: false };
     }
@@ -363,9 +467,7 @@ export class Journal implements Disposable {
         ...(row.paused_step ? { pausedStep: row.paused_step } : {}),
       };
     }
-    this.db
-      .prepare("UPDATE runs SET status = 'running', reason = NULL, paused_step = NULL, updated_at = ? WHERE id = ?")
-      .run(now, runId);
+    this.startHeartbeat(runId);
     this.recordEvent(runId, { type: "run.started", resumed: true });
     return { status: "running", resumed: true };
   }
@@ -411,6 +513,7 @@ export class Journal implements Disposable {
   /** Journals a step's result; must happen before the next step starts. */
   completeStep(runId: string, name: string, result: Json): void {
     assertJson(result, `the result of step "${name}"`);
+    this.requireOwner(runId);
     const existing = this.stepRow(runId, name);
     const now = this.now();
     const changed = this.db
@@ -430,12 +533,17 @@ export class Journal implements Disposable {
 
   completeRun(runId: string, result: Json): void {
     assertJson(result, `the result of run "${runId}"`);
+    this.requireOwner(runId);
     const runRow = this.db.prepare("SELECT created_at FROM runs WHERE id = ?").get(runId) as
       { created_at: string } | undefined;
     const now = this.now();
     this.db
-      .prepare("UPDATE runs SET status = 'completed', result = ?, reason = NULL, updated_at = ? WHERE id = ?")
+      .prepare(
+        `UPDATE runs SET status = 'completed', result = ?, reason = NULL, updated_at = ?,
+           owner_id = NULL, owner_host = NULL, owner_pid = NULL, lease_until = NULL WHERE id = ?`,
+      )
       .run(JSON.stringify(result), now.toISOString(), runId);
+    this.stopHeartbeat(runId);
     const durationMs = runRow ? elapsedMs(runRow.created_at, now) : undefined;
     this.recordEvent(runId, {
       type: "run.completed",
@@ -444,14 +552,18 @@ export class Journal implements Disposable {
   }
 
   failRun(runId: string, error: string, step?: string): void {
+    this.stopHeartbeat(runId);
     const runRow = this.db.prepare("SELECT created_at FROM runs WHERE id = ?").get(runId) as
       { created_at: string } | undefined;
     const now = this.now();
     const changed = this.db
       .prepare(
-        "UPDATE runs SET status = 'failed', reason = ?, paused_step = ?, updated_at = ? WHERE id = ? AND status = 'running'",
+        `UPDATE runs SET status = 'failed', reason = ?, paused_step = ?, updated_at = ?,
+           owner_id = NULL, owner_host = NULL, owner_pid = NULL, lease_until = NULL
+         WHERE id = ? AND status = 'running' AND owner_id = ?`,
       )
-      .run(error, step ?? null, now.toISOString(), runId);
+      // Only the owner may fail the run: a worker that lost its lease must not overwrite the new owner's state.
+      .run(error, step ?? null, now.toISOString(), runId, this.ownerId);
     if (changed.changes === 1) {
       const durationMs = runRow ? elapsedMs(runRow.created_at, now) : undefined;
       this.recordEvent(runId, {
@@ -577,6 +689,8 @@ export class Journal implements Disposable {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    for (const timer of this.heartbeats.values()) clearInterval(timer);
+    this.heartbeats.clear();
     this.db.close();
   }
 
@@ -604,8 +718,12 @@ export class Journal implements Disposable {
       { created_at: string } | undefined;
     const now = this.now();
     this.db
-      .prepare("UPDATE runs SET status = 'paused', reason = ?, paused_step = ?, updated_at = ? WHERE id = ?")
+      .prepare(
+        `UPDATE runs SET status = 'paused', reason = ?, paused_step = ?, updated_at = ?,
+           owner_id = NULL, owner_host = NULL, owner_pid = NULL, lease_until = NULL WHERE id = ?`,
+      )
       .run(reason, step, now.toISOString(), runId);
+    this.stopHeartbeat(runId);
     const durationMs = runRow ? elapsedMs(runRow.created_at, now) : undefined;
     this.recordEvent(runId, { type: "step.paused", step, error: reason });
     this.recordEvent(runId, {
@@ -618,9 +736,60 @@ export class Journal implements Disposable {
   }
 
   private requireRunning(runId: string): void {
-    const row = this.db.prepare("SELECT status FROM runs WHERE id = ?").get(runId) as { status: RunStatus } | undefined;
+    const row = this.db.prepare("SELECT status, owner_id FROM runs WHERE id = ?").get(runId) as
+      { status: RunStatus; owner_id: string | null } | undefined;
     if (!row) throw new Error(`run "${runId}" was never begun`);
     if (row.status !== "running") throw new Error(`run "${runId}" is ${row.status}, not running`);
+    if (row.owner_id !== this.ownerId) throw new LeaseLostError(runId);
+  }
+
+  /** Throws unless this journal still owns the run's lease. */
+  private requireOwner(runId: string): void {
+    const row = this.db.prepare("SELECT owner_id FROM runs WHERE id = ?").get(runId) as
+      { owner_id: string | null } | undefined;
+    if (!row) throw new Error(`run "${runId}" was never begun`);
+    if (row.owner_id !== this.ownerId) throw new LeaseLostError(runId);
+  }
+
+  /**
+   * A run's lease is free when nobody holds it, when we hold it, when its owner on this machine has died (so a
+   * crashed worker is taken over at once), or when an owner on another machine let it expire. An owner on this
+   * machine that is alive keeps its run even if a blocked event loop delayed its heartbeat.
+   */
+  private assertLeaseFree(runId: string, row: RunRow): void {
+    if (row.owner_id === null || row.owner_id === this.ownerId) return;
+    if (row.owner_host === this.ownerHost) {
+      if (row.owner_pid === null || !isProcessAlive(row.owner_pid)) return;
+    } else if (row.lease_until === null || Date.parse(row.lease_until) <= this.now().getTime()) {
+      return;
+    }
+    throw new RunLeasedError(
+      runId,
+      { host: row.owner_host ?? "unknown", pid: row.owner_pid ?? 0 },
+      row.lease_until ?? "unknown",
+    );
+  }
+
+  private startHeartbeat(runId: string): void {
+    this.stopHeartbeat(runId);
+    const timer = setInterval(
+      () => {
+        if (this.closed) return;
+        const renewed = this.db
+          .prepare("UPDATE runs SET lease_until = ? WHERE id = ? AND owner_id = ?")
+          .run(new Date(this.now().getTime() + this.leaseMs).toISOString(), runId, this.ownerId);
+        if (renewed.changes === 0) this.stopHeartbeat(runId); // lost or released: the next write throws
+      },
+      Math.max(10, Math.floor(this.leaseMs / 3)),
+    );
+    timer.unref(); // never keeps the process alive
+    this.heartbeats.set(runId, timer);
+  }
+
+  private stopHeartbeat(runId: string): void {
+    const timer = this.heartbeats.get(runId);
+    if (timer) clearInterval(timer);
+    this.heartbeats.delete(runId);
   }
 
   private stepRow(runId: string, name: string): StepRow | undefined {
@@ -651,4 +820,28 @@ function toRunInfo(runId: string, row: RunRow): RunInfo {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+/** Whether a process with this pid exists (EPERM means it exists but belongs to someone else). */
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** Runs `fn`, retrying with a short back-off while SQLite reports the database as busy, up to `timeoutMs`. */
+function retryWhileBusy<T>(timeoutMs: number, fn: () => T): T {
+  const deadline = Date.now() + timeoutMs;
+  for (let wait = 5; ; wait = Math.min(wait * 2, 100)) {
+    try {
+      return fn();
+    } catch (error) {
+      const busy = (error as { errcode?: number }).errcode === 5 || /database is locked/.test(String(error));
+      if (!busy || Date.now() >= deadline) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait); // synchronous sleep: the constructor is sync
+    }
+  }
 }
