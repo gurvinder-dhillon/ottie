@@ -1,0 +1,49 @@
+{
+  "name": "@taskwright/cli",
+  "version": "0.0.0",
+  "description": "Command line interface for Taskwright local development (init, run, runs, dev)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "packages/cli"
+  },
+  "keywords": [
+    "taskwright",
+    "cli",
+    "rpa",
+    "automation"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "type": "module",
+  "bin": {
+    "taskwright": "./dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@taskwright/core": "workspace:*",
+    "@taskwright/journal": "workspace:*",
+    "@taskwright/protocol": "workspace:*",
+    "@taskwright/sdk": "workspace:*",
+    "@taskwright/secrets-env": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}
