@@ -15,6 +15,12 @@
       "title": "ActionResult"
     },
     {
+      "name": "activity-descriptor",
+      "file": "activity-descriptor.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/activity-descriptor.schema.json",
+      "title": "ActivityDescriptor"
+    },
+    {
       "name": "driver-capabilities",
       "file": "driver-capabilities.schema.json",
       "id": "https://taskwright.dev/schemas/v0.1.0/driver-capabilities.schema.json",
@@ -55,6 +61,12 @@
       "file": "protocol-rpc-request.schema.json",
       "id": "https://taskwright.dev/schemas/v0.1.0/protocol-rpc-request.schema.json",
       "title": "ProtocolRpcRequest"
+    },
+    {
+      "name": "service-descriptor",
+      "file": "service-descriptor.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/service-descriptor.schema.json",
+      "title": "ServiceDescriptor"
     },
     {
       "name": "snapshot-options",

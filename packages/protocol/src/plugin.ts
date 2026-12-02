@@ -3,6 +3,8 @@ import type { ActionRequest, ActionResult } from "./actions.js";
 import { DriverProviderDescriptorSchema } from "./driver.js";
 import type { DriverProvider } from "./driver.js";
 import type { ParsedSelector } from "./ui.js";
+import { ActivityDescriptorSchema, ServiceDescriptorSchema, ServiceNameSchema } from "./services.js";
+import type { ActivityDefinition, ObserveHandler, ServiceDefinition, ServiceLookup, WrapHandler } from "./services.js";
 import { PROTOCOL_VERSION, SemverSchema } from "./version.js";
 
 export const PluginIdSchema = z
@@ -34,6 +36,8 @@ export const PluginProvidesManifestSchema = z.object({
   tools: z.array(PluginToolDescriptorSchema).optional(),
   secrets: z.boolean().optional(),
   executor: z.boolean().optional(),
+  services: z.array(ServiceDescriptorSchema).optional(),
+  activities: z.array(ActivityDescriptorSchema).optional(),
 });
 
 export type PluginProvidesManifest = z.infer<typeof PluginProvidesManifestSchema>;
@@ -48,6 +52,8 @@ export const PluginManifestSchema = z.object({
   protocolVersion: SemverSchema,
   host: PluginHostModeSchema.optional(),
   provides: PluginProvidesManifestSchema,
+  /** Services this plugin deliberately takes over from an already loaded provider (ADR-006). */
+  replaces: z.array(ServiceNameSchema).optional(),
 });
 
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
@@ -93,6 +99,12 @@ export interface SecretStoreProvider {
 
 export interface PluginSetupContext {
   defer(resource: AsyncDisposable | Disposable | (() => Promise<void> | void)): void;
+  /** Look up services lazily, when they are used: providers may load after this plugin. */
+  readonly services: ServiceLookup;
+  /** Observe an event (e.g. "documents.parse"); removed automatically when the plugin unloads. */
+  on<P = unknown>(event: string, handler: ObserveHandler<P>): void;
+  /** Wrap an event: call next() to continue; removed automatically when the plugin unloads. */
+  wrap<P = unknown, R = unknown>(event: string, handler: WrapHandler<P, R>): void;
 }
 
 export interface PluginProvides {
@@ -100,6 +112,10 @@ export interface PluginProvides {
   hooks?: PluginHooks;
   tools?: PluginToolDescriptor[];
   secrets?: SecretStoreProvider;
+  services?: ServiceDefinition[];
+  // Activities are heterogeneous in their input and output types.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  activities?: ActivityDefinition<any, any>[];
 }
 
 export interface PluginDefinition {
@@ -108,6 +124,7 @@ export interface PluginDefinition {
   protocolVersion?: string;
   host?: PluginHostMode;
   provides: PluginProvides;
+  replaces?: string[];
   setup?(ctx: PluginSetupContext): Promise<void> | void;
 }
 
@@ -143,7 +160,14 @@ export function definePlugin(definition: PluginDefinition): DefinedPlugin {
         ? { tools: definition.provides.tools }
         : {}),
       ...(definition.provides.secrets !== undefined ? { secrets: true } : {}),
+      ...(definition.provides.services !== undefined && definition.provides.services.length > 0
+        ? { services: definition.provides.services.map((service) => service.descriptor) }
+        : {}),
+      ...(definition.provides.activities !== undefined && definition.provides.activities.length > 0
+        ? { activities: definition.provides.activities.map((activity) => activity.descriptor) }
+        : {}),
     },
+    ...(definition.replaces !== undefined && definition.replaces.length > 0 ? { replaces: definition.replaces } : {}),
   });
 
   return {
