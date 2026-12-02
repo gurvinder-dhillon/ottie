@@ -235,7 +235,9 @@ const kernel = new TaskwrightKernel();
 process.on("SIGTERM", async () => { await kernel.dispose(); process.exit(0); });
 const loaded = await kernel.loadPluginFromConfig(${JSON.stringify(pythonEntry())}, { baseDir: ${JSON.stringify(fixtures)} });
 await kernel.services.get("documents").parse("warm-up.pdf");
-(await import("node:fs")).writeFileSync(${JSON.stringify(pidFile)}, JSON.stringify({ python: loaded.host.pid }));
+const fs = await import("node:fs");
+fs.writeFileSync(${JSON.stringify(`${pidFile}.tmp`)}, JSON.stringify({ python: loaded.host.pid }));
+fs.renameSync(${JSON.stringify(`${pidFile}.tmp`)}, ${JSON.stringify(pidFile)});
 setInterval(() => {}, 1000);
 `,
       );

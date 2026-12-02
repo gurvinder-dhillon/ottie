@@ -339,9 +339,28 @@ importers:
 
   packages/mcp:
     dependencies:
+      '@taskwright/cli':
+        specifier: workspace:*
+        version: link:../cli
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../core
+      '@taskwright/journal':
+        specifier: workspace:*
+        version: link:../journal
+      '@taskwright/locators':
+        specifier: workspace:*
+        version: link:../locators
       '@taskwright/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@taskwright/sdk':
+        specifier: workspace:*
+        version: link:../sdk-ts
+    devDependencies:
+      '@taskwright/provider-playwright':
+        specifier: workspace:*
+        version: link:../../plugins/provider-playwright
 
   packages/protocol:
     dependencies:

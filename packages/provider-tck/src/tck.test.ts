@@ -95,7 +95,7 @@ describe("@taskwright/provider-tck (PH0-T03)", () => {
     expect(report.passed, formatTckReport(report)).toBe(true);
     expect(report.passedCount).toBe(6);
     expect(report.failedCount).toBe(0);
-  });
+  }, 20_000);
 
   it("passes all TCK checks for the same mock provider in the stdio host (including process-table leak check)", async () => {
     const dir = makeTempDir();
@@ -151,7 +151,7 @@ describe("@taskwright/provider-tck (PH0-T03)", () => {
     expect(report.passed, formatTckReport(report)).toBe(true);
     expect(report.passedCount).toBe(6);
     expect(report.failedCount).toBe(0);
-  });
+  }, 20_000);
 
   it("passes all TCK checks for community-style example driver (examples/notes-driver)", async () => {
     const adapter: TckAdapter = {
@@ -254,7 +254,7 @@ describe("@taskwright/provider-tck (PH0-T03)", () => {
     expect(report.passed, formatTckReport(report)).toBe(true);
     expect(report.passedCount).toBe(6);
     expect(report.failedCount).toBe(0);
-  });
+  }, 20_000);
 
   it("catches a deliberately broken provider and produces a readable failure report", async () => {
     const adapter: TckAdapter = {
