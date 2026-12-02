@@ -1,0 +1,30 @@
+{
+  "name": "__name__",
+  "version": "0.1.0",
+  "description": "A Taskwright activity pack",
+  "license": "Apache-2.0",
+  "type": "module",
+  "keywords": [
+    "taskwright",
+    "taskwright-pack"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@taskwright/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@taskwright/core": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}

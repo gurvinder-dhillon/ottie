@@ -40,6 +40,12 @@ Crash points: `before-start`, `after-start` (marker committed, body not run), `a
 
 Result files: `results/inhouse.json`, `results/pi-naive.json`, `results/pi-adr004.json`.
 
+**Conservative-pause mode (G-D02, ADR-004 §8).** `--allow-conservative-pause` lets an executor that records an attempt before user code runs pause instead of completing, but only if the unprotected step and every later step never ran, the earlier steps still meet the rules, and nothing repeated. The in-house journal is always tested strict. With the flag, Pi naive still fails the same 3 cases (`results/pi-naive-conservative.json`), Pi with the ADR-004 rules passes 21/21 (`results/pi-adr004-conservative.json`), and the Workflow SDK passes 21/21 (`../workflow-sdk/results/workflow-sdk-conservative.json`). A mutant executor that ran the payment and then reported "paused" failed every crash case, so the flag cannot hide a repeat.
+
+```bash
+node shared/crash-test.mjs <run.mjs> <label> --allow-conservative-pause
+```
+
 ## Comparison
 
 | Criterion                    | In-house                                            | Pi Durable 1.7.0                                                                                                                       |

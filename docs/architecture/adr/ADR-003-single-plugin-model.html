@@ -11,6 +11,7 @@
     <div class="doc-meta">
       <span class="id-tag">ADR-003</span>
       <span class="badge badge-green">Status: Accepted (2026-12-01)</span>
+      <span class="badge badge-amber">Amended by ADR-006 (2026-12-02)</span>
       <span class="badge badge-blue">Tier 2 · Append-Only Decision Record</span>
       <span class="badge badge-purple">Amends ADR-001 decisions 2, 3 and 5</span>
     </div>
@@ -23,6 +24,10 @@
     <div class="callout">
       <div class="callout-title">Amendment proposed in ADR-006 (2026-12-02)</div>
       <p>ADR-006 (Proposed) keeps this ADR's single contract and its in-process and stdio hosts, but replaces the closed <code>provides</code> list with an open registry of named services that plugins can provide, replace or newly define. See <a href="ADR-006-replaceable-services.html">ADR-006</a>.</p>
+    </div>
+    <div class="callout callout-success">
+      <div class="callout-title">Amended by ADR-006: implemented in G-D02 (2026-12-02)</div>
+      <p>The registry is built on this ADR's two hosts: <code>provides</code> now also takes <code>services</code> and <code>activities</code>, the manifest gains <code>replaces</code>, the stdio protocol gains <code>service/call</code>, and the setup context gains <code>services</code>, <code>on</code> and <code>wrap</code>. Drivers, the stdio handshake and the PH0-T04 chaos test are unchanged. ADR-006 was accepted on 2026-12-02, so this amendment is in effect.</p>
     </div>
 
     <h2>1. Context</h2>

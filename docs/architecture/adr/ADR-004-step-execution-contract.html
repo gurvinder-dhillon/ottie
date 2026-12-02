@@ -84,6 +84,20 @@
       <p>External executors (the Workflow SDK, Temporal) record an attempt before user code runs. If the process dies in that instant, they cannot tell a step that never began from one that was interrupted, so they pause an unprotected state-changing step that may not have started. That is safe (nothing is repeated) but stricter than the in-house journal. Proposal: the contract suite accepts a <em>conservative pause</em> in that window for executor plugins, and still fails any executor that repeats a side effect. The in-house journal stays strict. To be decided with G-D02.</p>
     </div>
 
+    <h2>9. Amendment Decision (G-D02, accepted 2026-12-02)</h2>
+    <div class="callout callout-success">
+      <div class="callout-title">Adopted: a conservative pause is allowed for executor plugins, never a repeat</div>
+      <p><strong>Rule.</strong> An executor that records an attempt before user code runs may pause a run that the strict rules expect to complete, but only if the unprotected state-changing step and every later step have <strong>no</strong> side effects, the earlier steps still meet sections 2 to 6, and running the run again stays paused. Any executor that repeats a side effect fails, in either mode. The in-house journal (the default executor) is always tested strict.</p>
+      <p><strong>Contract suite.</strong> The crash test gained <code>--allow-conservative-pause</code> (strict stays the default); it moves into the journal package with PH0-T05. Results:</p>
+      <ul>
+        <li>In-house journal, strict: <strong>21 / 21</strong>.</li>
+        <li>Workflow SDK local World: <strong>19 / 21</strong> strict, <strong>21 / 21</strong> with the flag (the two cases are reported as <em>paused (conservative)</em>).</li>
+        <li>Pi naive with the flag: still fails the same 3 cases, so the flag hides no repeat. Pi with the ADR-004 rules: 21 / 21.</li>
+        <li>Mutant executor that ran the payment and then reported "paused": every crash case failed under the flag.</li>
+      </ul>
+      <p>Evidence: <code>spikes/journal/results/</code>, <code>spikes/workflow-sdk/results/workflow-sdk-conservative.json</code>, and the G-D02 pull request.</p>
+    </div>
+
     <footer class="doc-footer">
       <a href="ADR-003-single-plugin-model.html">← ADR-003 Plugin Model</a>
       <a href="ADR-005-lockfile-format.html">Next: ADR-005 Lockfile →</a>

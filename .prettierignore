@@ -6,3 +6,5 @@ pnpm-lock.yaml
 uv.lock
 **/results/
 LICENSE
+# Generated from templates/ and checked by `node scripts/new-from-template.mjs --check`.
+examples/

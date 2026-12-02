@@ -210,6 +210,26 @@ importers:
         specifier: 3.2.2
         version: 3.2.2(@types/node@22.20.7)(supports-color@7.2.0)
 
+  examples/greetings-pack:
+    dependencies:
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+    devDependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
+  examples/notes-driver:
+    dependencies:
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+    devDependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   packages/core:
     dependencies:
       '@taskwright/protocol':

@@ -10,7 +10,7 @@
   <main class="content">
     <div class="doc-meta">
       <span class="id-tag">ADR-006</span>
-      <span class="badge badge-amber">Status: Proposed</span>
+      <span class="badge badge-green">Status: Accepted (2026-12-02)</span>
       <span class="badge badge-blue">Tier 2 · Append-Only Decision Record</span>
       <span class="badge badge-purple">Amends ADR-003 · Linked: CAP-09, CAP-10, CAP-22, CAP-24</span>
     </div>
@@ -128,6 +128,18 @@
       <p>The maintainer chose the Pi path: a minimal core with low maintenance and maximum flexibility. Adopting Cordis was rejected without building prototypes, because the cost is already visible: DeepSeek Harness vendors 12 Cordis-related packages and keeps a log of over 25 local changes it re-applies on every sync, and Cordis v4 has shipped only as release candidates (its last stable release dates from 2024). Our kernel (PH0-T04) already provides in-process and stdio hosts, last-in-first-out disposal and a passing chaos test; the registry adds named services and observe-or-wrap events on top, in our own small amount of code.</p>
     </div>
 
+    <div class="callout callout-success">
+      <div class="callout-title">G-D02: the registry, built and proven (2026-12-02)</div>
+      <p>The kernel gained an open service registry (named, versioned services; contract ranges checked on lookup; an explicit <code>replaces</code> to take over a service, with the original restored on unload), observe-or-wrap events on every service call (<code>&lt;service&gt;.&lt;method&gt;</code>), and activities with input and output validated by the kernel. No new runtime dependency; the code is in <code>packages/core/src/service-registry.ts</code>, <code>event-bus.ts</code> and <code>activity-registry.ts</code>, the contracts in <code>packages/protocol/src/services.ts</code>.</p>
+      <ul>
+        <li>A community-style plugin defines a new <code>documents</code> service and a pack's <code>invoice.read</code> activity consumes it, loaded from config with only public contracts.</li>
+        <li>A Python plugin (stdio, the standard-library helper <code>taskwright_plugin</code>) replaces it and is stopped on unload; the chaos test (SIGKILL and SIGTERM on the kernel process) leaves no Python process alive.</li>
+        <li>An activity pack and a driver plugin are generated from <code>templates/</code> into <code>examples/</code>, with their tests passing; CI checks that the examples still match the templates.</li>
+        <li>Mutation testing: taking over without <code>replaces</code>, reversing wrap order, keeping services after unload, and ignoring the contract range each made the tests fail.</li>
+        <li>The ADR-004 conservative-pause amendment is decided (ADR-004 §9).</li>
+      </ul>
+    </div>
+
     <h2>9. Consequences</h2>
     <ul>
       <li>More contracts to version and document; each needs a conformance kit.</li>
@@ -142,6 +154,7 @@
       <li>The ADR-004 "conservative pause" amendment proposed by G-S06 is decided.</li>
       <li>Done: G-S05 (Pi path, no Cordis) and G-S06 (in-house journal as default executor).</li>
       <li>One activity pack and one driver plugin are each built from a template using only public contracts, with their tests passing.</li>
+      <li><strong>Status:</strong> all of the above is met by G-D02 (section 8). Accepted by the maintainer on 2026-12-02 after reviewing that evidence.</li>
     </ul>
 
     <footer class="doc-footer">

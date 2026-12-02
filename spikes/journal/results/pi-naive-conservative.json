@@ -1,0 +1,144 @@
+{
+  "label": "pi-naive-conservative",
+  "mode": "allow-conservative-pause",
+  "passed": 18,
+  "failed": 3,
+  "cases": [
+    {
+      "case": "no crash, then run again",
+      "ok": true
+    },
+    {
+      "case": "read-config:before-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-config:after-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-config:after-body",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-config:after-done",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "post-invoice:before-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "post-invoice:after-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "post-invoice:after-body",
+      "ok": false,
+      "outcome": "completed",
+      "problems": [
+        "post-invoice ran 2x, expected exactly 1"
+      ]
+    },
+    {
+      "case": "post-invoice:after-done",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "notify-api:before-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "notify-api:after-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "notify-api:after-body",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "notify-api:after-done",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "submit-payment:before-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "submit-payment:after-start",
+      "ok": false,
+      "outcome": "completed",
+      "problems": [
+        "restart exit 0 (signal null), expected 3: ",
+        "third run exit 0, expected 3",
+        "submit-payment ran 1x, expected 0 (must pause, never repeat)",
+        "read-status ran 1x after the run should have paused"
+      ]
+    },
+    {
+      "case": "submit-payment:after-body",
+      "ok": false,
+      "outcome": "completed",
+      "problems": [
+        "restart exit 0 (signal null), expected 3: ",
+        "third run exit 0, expected 3",
+        "submit-payment ran 2x, expected 1 (must pause, never repeat)",
+        "read-status ran 1x after the run should have paused"
+      ]
+    },
+    {
+      "case": "submit-payment:after-done",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-status:before-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-status:after-start",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-status:after-body",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    },
+    {
+      "case": "read-status:after-done",
+      "ok": true,
+      "outcome": "completed",
+      "problems": []
+    }
+  ]
+}

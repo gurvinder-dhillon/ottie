@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ActionRequestSchema, ActionResultSchema } from "./actions.js";
 import { CanHandleScoreSchema, SnapshotOptionsSchema, SnapshotResultSchema } from "./driver.js";
 import { HookNameSchema, PluginManifestSchema } from "./plugin.js";
+import { ServiceMethodNameSchema, ServiceNameSchema } from "./services.js";
 import { ParsedSelectorSchema, RectSchema, TargetDescriptorSchema, UiNodeSchema } from "./ui.js";
 import { SemverSchema } from "./version.js";
 
@@ -90,6 +91,7 @@ export const PROTOCOL_METHODS = {
   DRIVER_CAPTURE_SCREENSHOT: "driver/captureScreenshot",
   HOOKS_INVOKE: "hooks/invoke",
   SECRETS_RESOLVE: "secrets/resolve",
+  SERVICE_CALL: "service/call",
 } as const;
 
 export const PluginHandshakeParamsSchema = z.object({
@@ -176,6 +178,17 @@ export const SecretsResolveResultSchema = z.object({
   value: z.string(),
 });
 
+/** Calls one method of a service provided by a stdio plugin (ADR-006). */
+export const ServiceCallParamsSchema = z.object({
+  service: ServiceNameSchema,
+  method: ServiceMethodNameSchema,
+  args: z.array(z.unknown()),
+});
+
+export const ServiceCallResultSchema = z.object({
+  value: z.unknown(),
+});
+
 /**
  * Strongly typed discriminated union of all Taskwright protocol JSON-RPC
  * requests over stdio.
@@ -240,6 +253,12 @@ export const ProtocolRpcRequestSchema = z.discriminatedUnion("method", [
     id: JsonRpcIdSchema,
     method: z.literal(PROTOCOL_METHODS.SECRETS_RESOLVE),
     params: SecretsResolveParamsSchema,
+  }),
+  z.object({
+    jsonrpc: z.literal(JSON_RPC_VERSION),
+    id: JsonRpcIdSchema,
+    method: z.literal(PROTOCOL_METHODS.SERVICE_CALL),
+    params: ServiceCallParamsSchema,
   }),
 ]);
 

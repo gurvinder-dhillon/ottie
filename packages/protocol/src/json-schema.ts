@@ -8,6 +8,7 @@ import {
 } from "./driver.js";
 import { PluginConfigEntrySchema, PluginManifestSchema } from "./plugin.js";
 import { JsonRpcMessageSchema, ProtocolRpcRequestSchema } from "./rpc.js";
+import { ActivityDescriptorSchema, ServiceDescriptorSchema } from "./services.js";
 import { ParsedSelectorSchema, TargetDescriptorSchema, UiNodeSchema } from "./ui.js";
 import { PROTOCOL_SCHEMA_BASE_URL, PROTOCOL_VERSION } from "./version.js";
 
@@ -15,6 +16,14 @@ export const PROTOCOL_SCHEMAS = {
   "ui-node": {
     title: "UiNode",
     schema: UiNodeSchema,
+  },
+  "service-descriptor": {
+    title: "ServiceDescriptor",
+    schema: ServiceDescriptorSchema,
+  },
+  "activity-descriptor": {
+    title: "ActivityDescriptor",
+    schema: ActivityDescriptorSchema,
   },
   "target-descriptor": {
     title: "TargetDescriptor",
