@@ -9,6 +9,7 @@ import {
 } from "./driver.js";
 import { PluginConfigEntrySchema, PluginManifestSchema } from "./plugin.js";
 import { JsonRpcMessageSchema, ProtocolRpcRequestSchema } from "./rpc.js";
+import { RunIdentitySchema } from "./identity.js";
 import { ActivityDescriptorSchema, ServiceDescriptorSchema } from "./services.js";
 import { ParsedSelectorSchema, TargetDescriptorSchema, UiNodeSchema } from "./ui.js";
 import { PROTOCOL_SCHEMA_BASE_URL, PROTOCOL_VERSION } from "./version.js";
@@ -21,6 +22,10 @@ export const PROTOCOL_SCHEMAS = {
   "service-descriptor": {
     title: "ServiceDescriptor",
     schema: ServiceDescriptorSchema,
+  },
+  "run-identity": {
+    title: "RunIdentity",
+    schema: RunIdentitySchema,
   },
   "activity-descriptor": {
     title: "ActivityDescriptor",

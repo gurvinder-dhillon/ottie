@@ -3,6 +3,7 @@ import { ActionRequestSchema, ActionResultSchema } from "./actions.js";
 import { CanHandleScoreSchema, SnapshotOptionsSchema, SnapshotResultSchema } from "./driver.js";
 import { HookNameSchema, PluginManifestSchema } from "./plugin.js";
 import { ServiceMethodNameSchema, ServiceNameSchema } from "./services.js";
+import { RunIdentitySchema } from "./identity.js";
 import { ParsedSelectorSchema, RectSchema, TargetDescriptorSchema, UiNodeSchema } from "./ui.js";
 import { SemverSchema } from "./version.js";
 
@@ -212,7 +213,11 @@ export const JournalStepPolicySchema = z.object({
 
 export const JournalRunStatusSchema = z.enum(["running", "completed", "paused", "failed"]);
 
-export const JournalRunBeginParamsSchema = z.object({ runId: JournalRunIdSchema });
+export const JournalRunBeginParamsSchema = z.object({
+  runId: JournalRunIdSchema,
+  /** Who and what the run belongs to (ADR-007 §2.4); recorded when the run starts and checked when it resumes. */
+  identity: RunIdentitySchema.optional(),
+});
 
 export const JournalRunBeginResultSchema = z.object({
   status: JournalRunStatusSchema,

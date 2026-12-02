@@ -75,6 +75,12 @@
       "title": "RunEventSummary"
     },
     {
+      "name": "run-identity",
+      "file": "run-identity.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/run-identity.schema.json",
+      "title": "RunIdentity"
+    },
+    {
       "name": "service-descriptor",
       "file": "service-descriptor.schema.json",
       "id": "https://taskwright.dev/schemas/v0.1.0/service-descriptor.schema.json",
