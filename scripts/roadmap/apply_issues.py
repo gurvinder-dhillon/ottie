@@ -14,6 +14,12 @@ DRY = "--apply" not in sys.argv
 ONLY = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--only=")), None)
 
 
+def save_state(data):
+    """Writes the state file the way Prettier formats JSON, so CI's format check stays green."""
+    with open(STATE, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(data, indent=2) + "\n")
+
+
 def gh(method, path, payload=None):
     cmd = ["gh", "api", "-X", method, f"repos/{REPO}/{path}"]
     if payload is not None:
@@ -153,7 +159,7 @@ for x in new_items:
         },
     )
     state[x["key"]] = r["number"]
-    json.dump(state, open(STATE, "w"), indent=1)
+    save_state(state)
     print("created", x["key"], "#", r["number"])
 
 
@@ -189,7 +195,7 @@ for x in I:
             {"body": x["comment"] + "\n\n_Part of reconciling issues with the new docs in `docs/`._"},
         )
         state[f"commented-{n}"] = True
-        json.dump(state, open(STATE, "w"), indent=1)
+        save_state(state)
     print("updated", x["key"], "#", n)
 
 # ---------- close merged / superseded ----------
@@ -198,8 +204,8 @@ for n, msg in CLOSE.items():
         gh("POST", f"issues/{n}/comments", {"body": msg})
         gh("PATCH", f"issues/{n}", {"state": "closed", "state_reason": "not_planned"})
         state[f"closed-{n}"] = True
-        json.dump(state, open(STATE, "w"), indent=1)
+        save_state(state)
         print("closed", n)
 
-json.dump({**state, "_milestones": mnum}, open(STATE, "w"), indent=1)
+save_state({**state, "_milestones": mnum})
 print("done")

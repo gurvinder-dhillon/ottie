@@ -38,7 +38,8 @@
       "architecture/adr/ADR-003-single-plugin-model.md",
       "architecture/adr/ADR-004-step-execution-contract.md",
       "architecture/adr/ADR-005-lockfile-format.md",
-      "architecture/adr/ADR-006-replaceable-services.md"
+      "architecture/adr/ADR-006-replaceable-services.md",
+      "architecture/adr/ADR-007-scale-out-and-operations.md"
     ],
     "sdlc": [
       "sdlc/index.md",
@@ -46,7 +47,9 @@
       "sdlc/roadmap.md",
       "sdlc/requirements/_template-prd.md"
     ],
-    "reference": ["reference/sdk.md"],
+    "reference": [
+      "reference/sdk.md"
+    ],
     "research": [
       "research/code-first-rpa-blueprint.md"
     ]
@@ -257,6 +260,12 @@
       "title": "Every RPA Component Is a Replaceable Service; Two Kinds of Extension",
       "status": "Accepted",
       "path": "architecture/adr/ADR-006-replaceable-services.md"
+    },
+    {
+      "id": "ADR-007",
+      "title": "Scale-Out and Operations Contracts",
+      "status": "Accepted",
+      "path": "architecture/adr/ADR-007-scale-out-and-operations.md"
     }
   ],
   "requirements": []

@@ -594,6 +594,23 @@ add(
     deps=["PH0-T05"],
 )
 add(
+    "PH0-T23",
+    None,
+    "0",
+    "Run identity on every run and event",
+    "CAP-16 · CAP-21 · ADR-007",
+    ["runtime", "sdk"],
+    "Give every run and event the identity that reports, RBAC, audit and dashboards filter on, before stored data makes it a migration (ADR-007 §2.4).",
+    [
+        "Runs and events carry `project`, `environment`, `flow` (id and version), `trigger` (kind and id) and `worker` (id and host); run ids are unique across machines.",
+        "The event schema in `@taskwright/protocol` and the journal schema are versioned, and older journals are upgraded in place.",
+        "The SDK and CLI fill them in (`taskwright run` sets the trigger to `cli`), and `taskwright runs` can filter on project, environment and status.",
+        "The fields never contain secret values (masking test).",
+    ],
+    "Link the PR and its CI run, with the schema-upgrade test.",
+    deps=["PH0-T22", "PH0-T11", "PH0-T16"],
+)
+add(
     "PH0-T18",
     15,
     "0",
@@ -610,7 +627,7 @@ add(
         "Agent eval: Claude Code authors the hybrid flow through MCP from a one-paragraph prompt; transcript, code and trace attached.",
     ],
     "Link the green exit-test CI run from the Phase 0 milestone.",
-    deps=["PH0-T07", "PH0-T08", "PH0-T09", "PH0-T10", "PH0-T11", "PH0-T12", "PH0-T15", "PH0-T16", "PH0-T17"],
+    deps=["PH0-T07", "PH0-T08", "PH0-T09", "PH0-T10", "PH0-T11", "PH0-T12", "PH0-T15", "PH0-T16", "PH0-T17", "PH0-T23"],
 )
 
 # ---------------- Phase 1 ----------------
@@ -942,6 +959,41 @@ add(
 
 
 # ---------------- Phases 2-4 (epics) ----------------
+add(
+    "PH1-T24",
+    None,
+    "1",
+    "Run queries, reports and metrics",
+    "CAP-21 · ADR-007",
+    ["runtime", "sdk"],
+    "Let teams pull reports and build dashboards with their own tools: run queries on the executor contract, exports, and metrics through the `trace` service (ADR-007 §2.3). No analytics engine of our own.",
+    [
+        "The `executor` contract gains run queries filtered by project, environment, flow, status and time, with the journal as the default implementation and a conformance test any executor plugin can run.",
+        "`taskwright runs --json` and a CSV export of runs, steps and events.",
+        "OpenTelemetry metrics through the `trace` service: runs, durations, failure and pause rates, `model_calls` and cost, verified against a local OpenTelemetry collector in CI.",
+    ],
+    "Link the PR, the CI run with the collector test, and an example dashboard screenshot from an open-source backend.",
+    deps=["PH0-T23", "PH1-T09"],
+)
+
+add(
+    "PH1-T25",
+    None,
+    "1",
+    "Environment profiles",
+    "CAP-20 · ADR-006 · ADR-007",
+    ["runtime", "sdk"],
+    "One flow runs on a laptop with `.env` secrets and in production with a vault, without code changes: environments are profiles in the project configuration (ADR-007 §2.5).",
+    [
+        "Project configuration defines environments, each choosing its providers, secrets backend and settings; `taskwright run --env <name>` selects one.",
+        "Each run records its environment (PH0-T23), and a test proves that the same flow uses a different secrets plugin per environment.",
+        "Configuration never holds secret values, only references (Threat Model T1).",
+    ],
+    "Link the PR and its CI run.",
+    deps=["PH0-T23", "PH1-T08"],
+)
+
+
 def epic(key, num, phase, title, links, areas, outcome, proof, comment=None):
     add(key, num, phase, title, links, areas, outcome, [], proof, kind="epic", comment=comment)
 
@@ -1055,7 +1107,7 @@ epic(
     "Control plane service with scheduler and triggers",
     "CAP-18",
     ["control-plane"],
-    "A self-hostable service for schedules, webhooks and event triggers.",
+    "A self-hostable service for schedules, webhooks and event triggers, implementing the `triggers` contract (ADR-006, ADR-007).",
     "Docker Compose integration tests.",
 )
 epic(
@@ -1118,6 +1170,16 @@ epic(
     ["mcp"],
     "Other agents can call published flows as tools.",
     "MCP integration tests.",
+)
+epic(
+    "PH3-T10",
+    None,
+    "3",
+    "Workers contract and capacity-aware dispatch",
+    "CAP-07 · ADR-007",
+    ["control-plane", "infra"],
+    "A `workers` service says where runs execute and what each place can do (web slots, desktop sessions, OS, apps, labels), so runs are dispatched to capacity and users bring their own machines and clouds (ADR-007 §2.2, §2.3).",
+    "A conformance test passed by three providers: the local process, Docker, and one cloud sandbox; dispatch never puts two runs on one desktop session.",
 )
 epic(
     "PH3-T09",
@@ -1207,7 +1269,7 @@ epic(
     "Hosted cloud offering",
     "—",
     ["infra"],
-    "Managed control plane and sandboxes as the sustainability model.",
+    "Managed control plane, sandboxes and analytics dashboards as the sustainability model (ADR-007).",
     "Staging deployment passes the Phase 3 exit test.",
 )
 epic(
