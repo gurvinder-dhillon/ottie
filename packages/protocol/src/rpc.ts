@@ -92,6 +92,11 @@ export const PROTOCOL_METHODS = {
   HOOKS_INVOKE: "hooks/invoke",
   SECRETS_RESOLVE: "secrets/resolve",
   SERVICE_CALL: "service/call",
+  JOURNAL_RUN_BEGIN: "journal/runBegin",
+  JOURNAL_RUN_END: "journal/runEnd",
+  JOURNAL_STEP_BEGIN: "journal/stepBegin",
+  JOURNAL_STEP_PROBED: "journal/stepProbed",
+  JOURNAL_STEP_COMPLETE: "journal/stepComplete",
 } as const;
 
 export const PluginHandshakeParamsSchema = z.object({
@@ -189,6 +194,73 @@ export const ServiceCallResultSchema = z.object({
   value: z.unknown(),
 });
 
+// ---------------------------------------------------------------------------
+// Step journal over RPC (ADR-004 §2.6): a step body runs in another process (Python), and its result is
+// journaled by the kernel. The client asks before each step and reports the result before the next one.
+// ---------------------------------------------------------------------------
+
+export const JournalRunIdSchema = z.string().min(1);
+export const JournalStepNameSchema = z.string().min(1);
+
+/** How a step stays safe when interrupted; `check: true` means the client can run a read-only probe. */
+export const JournalStepPolicySchema = z.object({
+  readOnly: z.boolean().optional(),
+  idempotencyKey: z.string().min(1).optional(),
+  retry: z.literal("never").optional(),
+  check: z.boolean().optional(),
+});
+
+export const JournalRunStatusSchema = z.enum(["running", "completed", "paused", "failed"]);
+
+export const JournalRunBeginParamsSchema = z.object({ runId: JournalRunIdSchema });
+
+export const JournalRunBeginResultSchema = z.object({
+  status: JournalRunStatusSchema,
+  resumed: z.boolean(),
+  result: z.json().optional(),
+  reason: z.string().optional(),
+  pausedStep: z.string().optional(),
+});
+
+export const JournalRunEndParamsSchema = z.object({
+  runId: JournalRunIdSchema,
+  outcome: z.discriminatedUnion("status", [
+    z.object({ status: z.literal("completed"), result: z.json() }),
+    z.object({ status: z.literal("failed"), error: z.string(), step: JournalStepNameSchema.optional() }),
+  ]),
+});
+
+export const JournalStepBeginParamsSchema = z.object({
+  runId: JournalRunIdSchema,
+  /** 0-based position of the step in the run; journaled to detect non-deterministic workflow code. */
+  seq: z.number().int().min(0),
+  name: JournalStepNameSchema,
+  policy: JournalStepPolicySchema.optional(),
+});
+
+/** replay: return this result without running; run: run the body; probe: run the check; pause: stop the run. */
+export const JournalStepDecisionSchema = z.discriminatedUnion("decision", [
+  z.object({ decision: z.literal("replay"), result: z.json() }),
+  z.object({ decision: z.literal("run"), attempt: z.number().int().min(1) }),
+  z.object({ decision: z.literal("probe") }),
+  z.object({ decision: z.literal("pause"), reason: z.string() }),
+]);
+
+export const JournalStepProbedParamsSchema = z.object({
+  runId: JournalRunIdSchema,
+  name: JournalStepNameSchema,
+  done: z.boolean(),
+  result: z.json().optional(),
+});
+
+export const JournalStepCompleteParamsSchema = z.object({
+  runId: JournalRunIdSchema,
+  name: JournalStepNameSchema,
+  result: z.json(),
+});
+
+export const JournalOkResultSchema = z.object({ ok: z.literal(true) });
+
 /**
  * Strongly typed discriminated union of all Taskwright protocol JSON-RPC
  * requests over stdio.
@@ -259,6 +331,36 @@ export const ProtocolRpcRequestSchema = z.discriminatedUnion("method", [
     id: JsonRpcIdSchema,
     method: z.literal(PROTOCOL_METHODS.SERVICE_CALL),
     params: ServiceCallParamsSchema,
+  }),
+  z.object({
+    jsonrpc: z.literal(JSON_RPC_VERSION),
+    id: JsonRpcIdSchema,
+    method: z.literal(PROTOCOL_METHODS.JOURNAL_RUN_BEGIN),
+    params: JournalRunBeginParamsSchema,
+  }),
+  z.object({
+    jsonrpc: z.literal(JSON_RPC_VERSION),
+    id: JsonRpcIdSchema,
+    method: z.literal(PROTOCOL_METHODS.JOURNAL_RUN_END),
+    params: JournalRunEndParamsSchema,
+  }),
+  z.object({
+    jsonrpc: z.literal(JSON_RPC_VERSION),
+    id: JsonRpcIdSchema,
+    method: z.literal(PROTOCOL_METHODS.JOURNAL_STEP_BEGIN),
+    params: JournalStepBeginParamsSchema,
+  }),
+  z.object({
+    jsonrpc: z.literal(JSON_RPC_VERSION),
+    id: JsonRpcIdSchema,
+    method: z.literal(PROTOCOL_METHODS.JOURNAL_STEP_PROBED),
+    params: JournalStepProbedParamsSchema,
+  }),
+  z.object({
+    jsonrpc: z.literal(JSON_RPC_VERSION),
+    id: JsonRpcIdSchema,
+    method: z.literal(PROTOCOL_METHODS.JOURNAL_STEP_COMPLETE),
+    params: JournalStepCompleteParamsSchema,
   }),
 ]);
 
