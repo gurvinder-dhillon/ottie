@@ -37,7 +37,8 @@
       "architecture/adr/ADR-002-initial-repo-structure.html",
       "architecture/adr/ADR-003-single-plugin-model.html",
       "architecture/adr/ADR-004-step-execution-contract.html",
-      "architecture/adr/ADR-005-lockfile-format.html"
+      "architecture/adr/ADR-005-lockfile-format.html",
+      "architecture/adr/ADR-006-replaceable-services.html"
     ],
     "sdlc": [
       "sdlc/index.html",
@@ -249,6 +250,12 @@
       "title": "Selector Lockfile Format, Keys and Healing Rules",
       "status": "Accepted",
       "path": "architecture/adr/ADR-005-lockfile-format.html"
+    },
+    {
+      "id": "ADR-006",
+      "title": "Every RPA Component Is a Replaceable Service; Two Kinds of Extension",
+      "status": "Proposed",
+      "path": "architecture/adr/ADR-006-replaceable-services.html"
     }
   ],
   "requirements": []

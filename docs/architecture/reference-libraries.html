@@ -88,7 +88,7 @@
           <tr>
             <td><strong>DeepSeek Harness</strong><br /><small><code>deepseek-ai/deepseek-harness</code></small></td>
             <td><span class="badge badge-green">MIT</span></td>
-            <td>Cordis "everything is a service" spine, declarative plugin config, and capability-restricted context forks for safe AI execution. <em>Inspiration only:</em> Taskwright implements scoping and disposal with plain capability passing and <code>AsyncDisposableStack</code> instead of depending on Cordis (ADR-003).</td>
+            <td>Cordis "everything is a service" spine (vendored into the repository), typed events with dispatch modes, reversible effects, profiles and bundles patched by configuration. ADR-003 chose not to depend on Cordis; ADR-006 reopens that question in spike G-S05 (vendored Cordis vs our own host).</td>
           </tr>
           <tr>
             <td><strong>Pi &amp; Pi Durable</strong><br /><small><code>earendil-works/pi</code></small></td>
@@ -129,6 +129,26 @@
             <td><strong>Playwright MCP</strong><br /><small><code>microsoft/playwright-mcp</code></small></td>
             <td><span class="badge badge-green">Apache 2.0</span></td>
             <td>Accessibility-snapshot tools with short element refs for agents: the closest prior art for our compact snapshot format and authoring MCP server.</td>
+          </tr>
+          <tr>
+            <td><strong>Vercel Workflow SDK</strong><br /><small><code>vercel/workflow</code></small></td>
+            <td><span class="badge badge-green">Apache 2.0</span></td>
+            <td>Durable TypeScript functions with a replaceable storage and queue backend (a "World": local on <code>node:sqlite</code>, Postgres reference implementation, Vercel, Cloudflare, test and simulator). Candidate default executor, evaluated in spike G-S06 (ADR-006).</td>
+          </tr>
+          <tr>
+            <td><strong>durable-harness</strong><br /><small><code>vercel-labs/durable-harness</code></small></td>
+            <td><span class="badge badge-green">Apache 2.0</span></td>
+            <td>Thin adapters joining any agent harness (Pi, OpenCode, Claude Code, Codex) to any Workflow World: the "two plug-in dimensions joined by adapters" pattern ADR-006 follows.</td>
+          </tr>
+          <tr>
+            <td><strong>LiteParse</strong><br /><small><code>run-llama/liteparse</code></small></td>
+            <td><span class="badge badge-green">Apache 2.0</span></td>
+            <td>Local document parsing (PDF text with bounding boxes, Markdown, screenshots, Tesseract OCR, complexity check; Node, Python, WASM, CLI). Candidate default for the <code>documents</code> service (ADR-006). Its optional OCRia-nano-1 models are licensed separately ("other" on Hugging Face): review before enabling. Office formats need LibreOffice (MPL-2.0) installed on the worker.</td>
+          </tr>
+          <tr>
+            <td><strong>Docling / Unstructured / Marker</strong><br /><small><code>docling-project/docling</code>, <code>Unstructured-IO/unstructured</code>, <code>datalab-to/marker</code></small></td>
+            <td><span class="badge badge-green">MIT / Apache 2.0 / Apache 2.0</span></td>
+            <td>Alternative <code>documents</code> providers for heavier layouts and tables. Marker's model weights are licensed separately from its code: review before use.</td>
           </tr>
           <tr>
             <td><strong>Temporal / Hatchet / Airflow</strong></td>

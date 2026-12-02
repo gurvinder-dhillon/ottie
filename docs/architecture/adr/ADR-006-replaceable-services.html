@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADR-006: Every RPA Component Is a Replaceable Service — Taskwright Docs</title>
+  <link rel="stylesheet" href="../../assets/styles.css" />
+</head>
+<body data-root="../.." data-page="architecture/adr/ADR-006-replaceable-services.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="id-tag">ADR-006</span>
+      <span class="badge badge-amber">Status: Proposed</span>
+      <span class="badge badge-blue">Tier 2 · Append-Only Decision Record</span>
+      <span class="badge badge-purple">Amends ADR-003 · Linked: CAP-09, CAP-10, CAP-22, CAP-24</span>
+    </div>
+
+    <h1>ADR-006: Every RPA Component Is a Replaceable Service; Two Kinds of Extension</h1>
+    <p class="lead">
+      Taskwright's core stays small: a set of versioned service contracts plus the few parts that are genuinely ours (the step contract, lockfile and healing, the locator layer). Every other RPA component is a replaceable service whose default is an existing open-source project behind a thin adapter. The list of services is open: users, partners and the community can add new ones. Business-level <em>activities</em> are a second, much simpler kind of extension for automation builders.
+    </p>
+
+    <h2>1. Context</h2>
+    <p>ADR-003 gave Taskwright one plugin contract, but its <code>provides</code> list is closed: a plugin can supply a driver, three fixed hooks, tools, a secret store, or (declared, not built) an executor. The locator engine, step journal, lockfile, healing, traces, model access and the MCP surface are fixed core packages. That makes drivers replaceable, but not the rest of the platform.</p>
+    <p>Projects that do this well:</p>
+    <ul>
+      <li><strong>DeepSeek Harness</strong> (MIT): "everything is a plugin", including its own agent loop. Plugins provide named services on a shared context, communicate through typed events with explicit dispatch modes, and register everything as reversible effects (the Cordis framework, which DeepSeek <em>vendors</em> into its repository). Products are profiles assembled from bundles, patched by configuration; the <code>dsh-superagent</code> product is itself a bundle.</li>
+      <li><strong>Pi</strong> (MIT): a deliberately small scope with good defaults; everything else (including features many tools ship built in) comes from extensions and shareable packages.</li>
+      <li><strong>Vercel Workflow SDK</strong> (Apache-2.0): durable functions whose storage and queueing backend is a replaceable <em>World</em> (local on <code>node:sqlite</code>, Postgres, Vercel, Cloudflare, test and simulator worlds), with a public manifest of community Worlds.</li>
+      <li><strong>Vercel durable-harness</strong> (Apache-2.0): rebuilds nothing; thin adapters connect any agent harness to any World, two independent plug-in dimensions.</li>
+    </ul>
+
+    <h2>2. Decision</h2>
+    <ol>
+      <li><strong>Open service registry.</strong> The kernel holds named services (<code>web</code>, <code>desktop</code>, <code>executor</code>, <code>secrets</code>, …). Each service is a versioned contract in <code>@taskwright/protocol</code> with a default implementation. A plugin may provide any existing service, replace the default, or <strong>define a new service</strong> with its own contract. The catalogue below is the starting set, not a closed list.</li>
+      <li><strong>Several providers where it makes sense.</strong> Driver services allow several providers side by side (Playwright and Selenium in one installation), routed per target by <code>canHandle</code> (ADR-003). Singleton services (executor, secrets) take one provider per profile.</li>
+      <li><strong>Wrap before build.</strong> A service's default is an existing permissive open-source project behind a thin adapter. We build an implementation only when no suitable one exists, and record why in the service's issue (reuse levels: <code>docs/architecture/reference-libraries.html</code>).</li>
+      <li><strong>Interception through typed events.</strong> Hooks become events with an explicit dispatch mode (observe, or wrap with <code>next()</code> like Cordis "waterfall" events). <code>beforeAction</code>, <code>afterAction</code> and <code>onTargetNotFound</code> are the first three; services add their own.</li>
+      <li><strong>Composition by profiles and bundles.</strong> A <em>bundle</em> is a versioned set of plugins, packs and configuration; a <em>profile</em> stacks bundles and the user's own overrides. Taskwright ships default profiles; partners and Centres of Excellence ship their own ("Taskwright for SAP finance").</li>
+      <li><strong>The plugin author's API stays the same.</strong> <code>definePlugin</code> and the in-process and stdio hosts of ADR-003 remain. How the registry is implemented, vendored Cordis or our own host, is decided by spike G-S05 without changing plugin code.</li>
+      <li><strong>The executor contract follows the Workflow SDK's World model.</strong> Whether a Workflow SDK World becomes the default executor, or our own journal (G-S02) does, is decided by spike G-S06 against the ADR-004 crash test.</li>
+    </ol>
+
+    <h2>3. Component Catalogue (starting set)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Service</th><th>What the contract covers</th><th>Default (wrapped)</th><th>Alternatives</th><th>Build or wrap</th></tr></thead>
+        <tbody>
+          <tr><td><code>web</code></td><td>targets, snapshots, actions on browser pages</td><td>Playwright</td><td>Selenium (WebDriver BiDi), Puppeteer, remote browsers (Steel, Browserbase)</td><td>wrap</td></tr>
+          <tr><td><code>desktop</code></td><td>the same contract for native apps</td><td>agent-desktop</td><td>cua-driver, Terminator, pywinauto (stdio)</td><td>wrap; we own the adapter (section 6)</td></tr>
+          <tr><td><code>legacy.*</code></td><td>Java Swing, SAP GUI, terminal 3270</td><td>first-party plugins adapting pyjab (v1.6.0+), SAP GUI Scripting</td><td>community plugins</td><td>adapt</td></tr>
+          <tr><td><code>vision</code></td><td>screenshots and visual grounding</td><td>native capture + external models</td><td>OmniParser, UI-TARS (out-of-process)</td><td>wrap</td></tr>
+          <tr><td><code>documents</code></td><td>parse PDFs, Office files and images into text, Markdown, tables and positions; page screenshots; a complexity check</td><td>LiteParse (local, fast; OCR via Tesseract)</td><td>Docling, Unstructured, Marker locally; LlamaParse, Azure Document Intelligence, AWS Textract in the cloud (only where the flow's model policy allows documents to leave the machine)</td><td>wrap</td></tr>
+          <tr><td><code>locators</code></td><td>chained locators, XPath, auto-wait</td><td>ours (PH0-T06), pushing down to Playwright's own locators on web</td><td>PlatynUI XPath engine</td><td>build (thin)</td></tr>
+          <tr><td><code>lockfile</code>, <code>healers</code></td><td>fingerprints; the healing ladder, one plugin per rung</td><td>ours (ADR-005)</td><td>community healing strategies</td><td><strong>build: our product</strong></td></tr>
+          <tr><td><code>executor</code></td><td>durable steps, waits, signals (ADR-004)</td><td>decided by G-S06: Workflow SDK World or our journal</td><td>Temporal, DBOS, Hatchet</td><td>wrap if G-S06 passes</td></tr>
+          <tr><td><code>secrets</code></td><td>resolve references at the driver</td><td>environment, OS keychain</td><td>HashiCorp Vault, 1Password, CyberArk, AWS</td><td>wrap</td></tr>
+          <tr><td><code>llm</code></td><td>model calls for AI steps and healing</td><td>Vercel AI SDK or <code>pi-ai</code></td><td>any provider adapter, local models</td><td>wrap</td></tr>
+          <tr><td><code>human</code></td><td>approvals, corrections, live takeover</td><td>web inbox</td><td>Slack, Teams, email</td><td>build the inbox, wrap channels</td></tr>
+          <tr><td><code>trace</code></td><td>run events and trace bundles</td><td>OpenTelemetry exporters</td><td>any OTel backend</td><td>wrap</td></tr>
+          <tr><td><code>mcp</code></td><td>authoring and run-time MCP servers</td><td>official MCP TypeScript SDK</td><td>—</td><td>wrap</td></tr>
+          <tr><td><code>recorder</code></td><td>human actions to code</td><td>Playwright codegen, Terminator's recorder</td><td>—</td><td>adapt</td></tr>
+          <tr><td><code>triggers</code>, <code>queues</code></td><td>schedules, webhooks, work queues</td><td>from the executor where it offers them</td><td>Temporal schedules, cloud queues</td><td>wrap</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Our own activities (<code>ai.extract</code>, the PDF and Office helpers) use the <code>documents</code> service rather than a specific parser, so a profile can switch parsers without changing flows. Documents are untrusted input: parsers run with timeouts, and out-of-process where possible (Threat Model). Optional models shipped by parsers (for example LiteParse's OCRia-nano-1, Marker's models) are licensed separately from their code and need a licence review before they are enabled.</p>
+    <p>Cypress is not a candidate web driver: it is a test runner that runs inside the browser, not a library another program can drive.</p>
+
+    <h2>4. Two Kinds of Extension</h2>
+    <p>Most users come from UiPath, Automation Anywhere or Power Automate. What they call a "component" is usually an <em>activity</em> ("Read Excel range", "Post invoice in SAP"), not an engine service. Taskwright therefore has two kinds of extension with very different audiences:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Activities (in packs)</th><th>Services (in plugins)</th></tr></thead>
+        <tbody>
+          <tr><td><strong>What</strong></td><td>Business-level steps with typed inputs and outputs: <code>excel.readRange</code>, <code>sap.postInvoice</code>, <code>outlook.sendMail</code></td><td>Engine parts from the catalogue: a driver, an executor, a vault, a healing rung, a model provider, a new service</td></tr>
+          <tr><td><strong>Who writes them</strong></td><td>Automation builders, Centres of Excellence, often the coding agent from a description or a recording</td><td>Developers, vendors, the core team</td></tr>
+          <tr><td><strong>Who uses them</strong></td><td>Everyone, including no-code and low-code users, who install packs from the catalogue (<code>taskwright add @acme/sap-pack</code>) and pick activities</td><td>Mostly invisible: chosen through a profile</td></tr>
+          <tr><td><strong>Language</strong></td><td>TypeScript or Python</td><td>TypeScript in-process; Python or any language over stdio (ADR-003)</td></tr>
+          <tr><td><strong>Effort</strong></td><td>A typed function with a schema, a test and a lockfile; generated from a template or by the coding agent</td><td>Implement a contract and pass its conformance kit; drivers are a few methods, an executor is a substantial contract</td></tr>
+          <tr><td><strong>Quality gate</strong></td><td>The pack's own tests run in <code>taskwright test</code></td><td>The service's conformance kit (Provider TCK, ADR-004 contract suite)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>For no-code and low-code users</strong> the path is: install packs, describe the automation to the coding agent (or record it), and review the result. Reviewing generated code is the gap: the generated visual view of flows (PH4-T06) is likely needed earlier than Phase 4 for this audience. That is an open question for the roadmap, not decided here.</p>
+
+    <h2>5. Orchestration: Replace It, or Run Inside Another</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Pattern</th><th>How</th><th>Examples</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Replace our executor</strong> (inside a run)</td><td>An <code>executor</code> plugin runs every <code>ctx.step</code>; flow code does not change. It must pass the ADR-004 contract suite.</td><td>Temporal, Workflow SDK Worlds, DBOS, Hatchet</td></tr>
+          <tr><td><strong>Orchestrate from outside</strong> (around whole runs)</td><td>A scheduler starts a Taskwright run as one task through the CLI, an operator or the API, and gets structured output and the trace link back.</td><td>Airflow, Dagster, Prefect, Kestra, cron, CI. These schedule runs; they are not step executors.</td></tr>
+          <tr><td><strong>Be a step of someone else's workflow</strong></td><td>A Taskwright flow is exposed as an activity or an MCP tool.</td><td>a Temporal activity, Google ADK or LangGraph tools through MCP</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>6. What We Maintain</h2>
+    <ul>
+      <li><strong>Core:</strong> the service contracts and their versioning, the registry or its vendored copy (G-S05), the step contract, lockfile and healing, the locator layer, the CLI and MCP surfaces, Python SDK packaging and the embedded Node (PH1-T23).</li>
+      <li><strong>Official plugins:</strong> thin adapters for the default of each service, each tested against its conformance kit in CI.</li>
+      <li><strong>Desktop automation is the largest ongoing cost, and we accept it.</strong> agent-desktop keeps the operating-system accessibility engines (UI Automation, AX, AT-SPI) upstream; we own the adapter, role and text normalisation, workarounds for difficult applications, fixture apps, the conformance kit and the first-party legacy plugins (Java, SAP). Fixes that belong upstream go upstream. If agent-desktop stalls, the same contract lets us switch to cua-driver or Terminator, or fork as a last resort.</li>
+      <li><strong>Not maintained by us:</strong> community plugins and packs. The registry shows whether each one passes its conformance kit.</li>
+    </ul>
+
+    <h2>7. How the Ecosystem Grows</h2>
+    <ul>
+      <li><strong>Discovery:</strong> plugins and packs are ordinary npm and PyPI packages with the keywords <code>taskwright-plugin</code> and <code>taskwright-pack</code>, indexed by a Git-backed registry manifest (like the Workflow SDK's Worlds manifest) that anyone can submit to.</li>
+      <li><strong>Trust tiers:</strong> <em>core</em> (this repository), <em>official</em> (maintained by the core team), <em>verified</em> (community, passing the conformance kit in CI), <em>community</em> (listed, unverified). Every plugin is pinned by version and checksum (Threat Model T4).</li>
+      <li><strong>Getting started:</strong> <code>taskwright new pack</code> and <code>taskwright new plugin</code> templates in both languages, a cookbook per service ("add a web driver", "add a vault"), and good-first-plugin issues.</li>
+      <li><strong>Stability:</strong> service contracts follow semantic versioning with a deprecation window; a plugin declares which contract versions it supports, and the kernel refuses incompatible ones with a clear message.</li>
+      <li><strong>Distribution for organisations:</strong> bundles and profiles let a partner or Centre of Excellence publish a curated Taskwright (drivers, packs, policies) that no-code users install as one thing.</li>
+    </ul>
+
+    <h2>8. Consequences</h2>
+    <ul>
+      <li>More contracts to version and document; each needs a conformance kit.</li>
+      <li>The plugin registry becomes a supply-chain surface: pinning, checksums and provenance are mandatory (Threat Model T4).</li>
+      <li>If G-S05 chooses Cordis, we maintain a vendored copy and its sync procedure, as DeepSeek does.</li>
+      <li>Merged work is kept: <code>UiNode</code>, <code>DriverProvider</code> and the stdio protocol become service contracts; only the plugin host of PH0-T04 may be replaced.</li>
+    </ul>
+
+    <h2>9. Proof Required to Accept</h2>
+    <ul>
+      <li>G-S05 decides the registry implementation, with a third-party-style plugin defining a <strong>new</strong> service and a Python plugin providing an existing one.</li>
+      <li>G-S06 decides the default executor against the ADR-004 crash test.</li>
+      <li>One activity pack and one driver plugin are each built from a template using only public contracts, with their tests passing.</li>
+    </ul>
+
+    <footer class="doc-footer">
+      <a href="ADR-005-lockfile-format.html">← ADR-005 Lockfile</a>
+      <a href="../threat-model.html">Next: Threat Model →</a>
+    </footer>
+  </main>
+  <script src="../../assets/app.js"></script>
+</body>
+</html>

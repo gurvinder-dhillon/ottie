@@ -20,6 +20,11 @@
       Replaces the three overlapping extension mechanisms in ADR-001 (Cordis services, Pi-style single-file extensions, and a separate JSON-RPC driver protocol) with one plugin contract that can run in-process (TypeScript) or out-of-process over JSON-RPC on stdio (Python or any language).
     </p>
 
+    <div class="callout">
+      <div class="callout-title">Amendment proposed in ADR-006 (2026-12-02)</div>
+      <p>ADR-006 (Proposed) keeps this ADR's single contract and its in-process and stdio hosts, but replaces the closed <code>provides</code> list with an open registry of named services that plugins can provide, replace or newly define. See <a href="ADR-006-replaceable-services.html">ADR-006</a>.</p>
+    </div>
+
     <h2>1. Context</h2>
     <p>ADR-001 introduced three ways to extend Taskwright. Each was reasonable on its own, but together they create three concepts for contributors to learn, three code paths to test, and a third-party framework (Cordis) at the centre of the kernel. Cordis is mature and widely used (MIT, since 2022, about 10k GitHub stars, used by Koishi), but its v4 line is still in release candidates and nearly all of its commits come from one maintainer. We still need all three properties they were chosen for:</p>
     <ul>
