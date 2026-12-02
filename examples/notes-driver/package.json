@@ -1,6 +1,7 @@
 {
   "name": "notes-driver",
   "version": "0.1.0",
+  "private": true,
   "description": "A Taskwright driver plugin",
   "license": "Apache-2.0",
   "type": "module",
@@ -21,7 +22,10 @@
     "@taskwright/protocol": "workspace:*"
   },
   "devDependencies": {
-    "@taskwright/core": "workspace:*"
+    "@taskwright/core": "workspace:*",
+    "@types/node": "22.20.7",
+    "typescript": "5.8.3",
+    "vitest": "3.2.2"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
