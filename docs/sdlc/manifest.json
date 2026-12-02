@@ -1,0 +1,61 @@
+{
+  "project": "Taskwright",
+  "version": "0.1.0",
+  "description": "Machine-readable traceability index linking Strategy, Capabilities (CAP), Architecture Decisions (ADR), Roadmap Tasks (PH), PRDs, and Stories.",
+  "tiers": {
+    "strategy": [
+      "strategy/product-vision.html",
+      "strategy/moat-and-positioning.html",
+      "strategy/usage-and-extensibility.html",
+      "strategy/gtm-and-community.html"
+    ],
+    "product": [
+      "product/features-and-capabilities.html"
+    ],
+    "architecture": [
+      "architecture/system-architecture.html",
+      "architecture/plugin-and-sdk-design.html",
+      "architecture/reference-libraries.html",
+      "architecture/adr/ADR-001-core-runtime-and-plugins.html",
+      "architecture/adr/ADR-002-initial-repo-structure.html"
+    ],
+    "sdlc": [
+      "sdlc/index.html",
+      "sdlc/roadmap.html",
+      "sdlc/requirements/_template-prd.html",
+      "sdlc/stories/_template-story.html"
+    ]
+  },
+  "capabilities": [
+    { "id": "CAP-01", "name": "Unified TypeScript & Python Code-First SDK", "pillar": "Authoring", "phase": "PH1" },
+    { "id": "CAP-02", "name": "Hybrid Multi-Surface Workflows (Web + Desktop + Java + Vision)", "pillar": "Execution", "phase": "PH1" },
+    { "id": "CAP-03", "name": "Playwright-Style Chained Locators & Auto-Wait", "pillar": "Execution", "phase": "PH1" },
+    { "id": "CAP-04", "name": "PlatynUI-Style XPath 2.0 Structural Queries", "pillar": "Execution", "phase": "PH1" },
+    { "id": "CAP-05", "name": "CUA / Live Snapshot-Ref Mode & Inbound MCP Server", "pillar": "AI & Agents", "phase": "PH1" },
+    { "id": "CAP-06", "name": "Web Automation Provider (Playwright / CDP)", "pillar": "Providers", "phase": "PH1" },
+    { "id": "CAP-07", "name": "Cross-Platform Desktop Provider (agent-desktop)", "pillar": "Providers", "phase": "PH1" },
+    { "id": "CAP-08", "name": "Screenshot & Vision Grounding Provider", "pillar": "Providers", "phase": "PH1" },
+    { "id": "CAP-09", "name": "Polyglot JSON-RPC/stdio Plugin Protocol (TS & Python Plugins)", "pillar": "Extensibility", "phase": "PH1" },
+    { "id": "CAP-10", "name": "Pi-Style Single-File User Extensions & Lifecycle Hooks", "pillar": "Extensibility", "phase": "PH1" },
+    { "id": "CAP-11", "name": "Explore -> Compile -> Lockfile (rpa.lock.json)", "pillar": "AI & Agents", "phase": "PH2" },
+    { "id": "CAP-12", "name": "Tiered Self-Healing & Automated Git PR Loop", "pillar": "AI & Agents", "phase": "PH2" },
+    { "id": "CAP-13", "name": "Demonstrate-to-Code Workflow Recorder", "pillar": "Authoring", "phase": "PH2" },
+    { "id": "CAP-14", "name": "Legacy Java Swing/AWT Provider (32/64-bit JAB Sidecar)", "pillar": "Providers", "phase": "PH2" },
+    { "id": "CAP-15", "name": "Network-to-API Promoter (HAR to Typed HTTP)", "pillar": "Execution", "phase": "PH2" },
+    { "id": "CAP-16", "name": "Built-In Pi-Durable Event Log Execution (SQLite / Postgres)", "pillar": "Orchestration", "phase": "PH3" },
+    { "id": "CAP-17", "name": "Work Queues, Idempotency, SLAs & Dead-Letter Replay", "pillar": "Orchestration", "phase": "PH3" },
+    { "id": "CAP-18", "name": "Schedules, Webhooks & Pluggable Event Triggers", "pillar": "Orchestration", "phase": "PH3" },
+    { "id": "CAP-19", "name": "HITL Action Center (Approval Forms + Live WebRTC/noVNC Takeover)", "pillar": "Orchestration", "phase": "PH3" },
+    { "id": "CAP-20", "name": "Secrets & Persistent Authenticated Session Vault (Blind Injection)", "pillar": "Security", "phase": "PH3" },
+    { "id": "CAP-21", "name": "Time-Travel Trace Viewer & Autonomous `taskwright fix`", "pillar": "Observability", "phase": "PH3" },
+    { "id": "CAP-22", "name": "Swappable Orchestrators (Temporal Plugin & Airflow/ADK Connectors)", "pillar": "Ecosystem", "phase": "PH4" },
+    { "id": "CAP-23", "name": "Typed Document Intelligence & Uniform Agent/Workflow Composition", "pillar": "AI & Agents", "phase": "PH4" },
+    { "id": "CAP-24", "name": "Enterprise Governance (RBAC, Scoped Forks, PII Redaction, Audit, Sandboxes)", "pillar": "Security", "phase": "PH4" }
+  ],
+  "adrs": [
+    { "id": "ADR-001", "title": "TypeScript Cordis Spine, Pi-Style Extensions & Polyglot Driver Protocol", "status": "Accepted", "path": "architecture/adr/ADR-001-core-runtime-and-plugins.html" },
+    { "id": "ADR-002", "title": "Initial Proposed Monorepo & Package Boundaries", "status": "Proposed", "path": "architecture/adr/ADR-002-initial-repo-structure.html" }
+  ],
+  "requirements": [],
+  "stories": []
+}

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phased Roadmap &amp; Tasks — Taskwright Docs</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-root=".." data-page="sdlc/roadmap.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="badge badge-amber">Tier 3 · SDLC Delivery Plan</span>
+      <span class="badge">No Time Estimates · Dependency &amp; Exit-Criteria Driven</span>
+      <span class="badge badge-blue">Task IDs: PH0-T01 .. PH4-T06</span>
+    </div>
+
+    <h1>Phased Roadmap &amp; High-Level Task Breakdown</h1>
+    <p class="lead">
+      Taskwright is sequenced into five incremental phases—starting with a viral, zero-friction developer &amp; AI-agent wedge and layering self-healing, enterprise durability, and ecosystem scale without architectural rewrites.
+    </p>
+
+    <div class="diagram-box">
+      <div class="mermaid">
+flowchart LR
+    P0["Phase 0\nFoundation &amp; Contracts"] --> P1["Phase 1\nUniversal Kernel &amp; MCP"]
+    P1 --> P2["Phase 2\nSelf-Healing, Java &amp; Recorder"]
+    P2 --> P3["Phase 3\nDurable Control Plane &amp; HITL"]
+    P3 --> P4["Phase 4\nEnterprise Scale &amp; Ecosystem"]
+      </div>
+      <div class="diagram-caption">Each phase ships a standalone, immediately valuable release with clear exit criteria.</div>
+    </div>
+
+    <!-- PHASE 0 -->
+    <h2>Phase 0 — Foundation, Contracts &amp; Monorepo Bootstrap</h2>
+    <p><strong>Goal:</strong> Establish the clean repository skeleton, core protocol schemas, Cordis spine, and cross-OS CI/TCK harness so all subsequent providers and features develop in parallel with high engineering discipline.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Task ID</th><th>High-Level Task</th><th>Linked Capabilities / ADRs</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr id="PH0-T01">
+            <td><span class="id-tag">PH0-T01</span></td>
+            <td><strong>Monorepo &amp; Cross-OS CI Setup:</strong> Initialize <code>pnpm</code>/Turborepo + Python <code>uv</code> workspaces, linting, strict TS config, and GitHub Actions matrix (Linux Xvfb, macOS, Windows).</td>
+            <td><a href="../architecture/adr/ADR-002-initial-repo-structure.html">ADR-002</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH0-T02">
+            <td><span class="id-tag">PH0-T02</span></td>
+            <td><strong>Canonical Protocol Package (<code>@taskwright/protocol</code>):</strong> Define versioned Zod/JSON schemas for <code>UiNode</code>, <code>DriverProvider</code>, <code>ActionRequest</code>, <code>TargetDescriptor</code>, and JSON-RPC/stdio transport.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-09">CAP-09</a>, <a href="../architecture/adr/ADR-001-core-runtime-and-plugins.html">ADR-001</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH0-T03">
+            <td><span class="id-tag">PH0-T03</span></td>
+            <td><strong>Provider Conformance Test Kit (<code>@taskwright/provider-tck</code>):</strong> Build automated fixture suite validating node normalization, <code>STALE_REF</code> handling, timeouts, and clean LIFO disposal.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-09">CAP-09</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Phase 0 Exit Criteria:</strong> Mock provider passes <code>@taskwright/provider-tck</code> across Linux, macOS, and Windows in CI.</p>
+
+    <!-- PHASE 1 -->
+    <h2>Phase 1 — Universal Automation Kernel, Dual SDKs &amp; MCP (Developer Wedge)</h2>
+    <p><strong>Goal:</strong> Deliver a standalone, code-first, cross-platform automation engine that AI coding agents and developers can use immediately across Web, Native Desktop, and Vision—plus effortless custom plugin creation.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Task ID</th><th>High-Level Task</th><th>Linked Capabilities</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr id="PH1-T01">
+            <td><span class="id-tag">PH1-T01</span></td>
+            <td><strong>Cordis Core Kernel &amp; Auto-Router:</strong> Implement Cordis service spine, <code>ctx.effect()</code> resource management, capability-scoped forks, and <code>canHandle</code> target routing.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-02">CAP-02</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH1-T02">
+            <td><span class="id-tag">PH1-T02</span></td>
+            <td><strong>Locator, XPath 2.0 &amp; Auto-Wait Engine:</strong> Implement Playwright-style chained locators, PlatynUI-style XPath structural queries, actionability checks, and transparent <code>STALE_REF</code> retry loop.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-03">CAP-03</a>, <a href="../product/features-and-capabilities.html#CAP-04">CAP-04</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH1-T03">
+            <td><span class="id-tag">PH1-T03</span></td>
+            <td><strong>Core Providers (Playwright + <code>agent-desktop</code> + Vision/Screenshots):</strong> Ship the three default non-overlapping providers passing the TCK across Web, macOS, Windows, Linux, and pixel fallback.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-06">CAP-06</a>, <a href="../product/features-and-capabilities.html#CAP-07">CAP-07</a>, <a href="../product/features-and-capabilities.html#CAP-08">CAP-08</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH1-T04">
+            <td><span class="id-tag">PH1-T04</span></td>
+            <td><strong>Pi-Style Extensions &amp; Polyglot Plugin Host:</strong> Ship <code>.taskwright/extensions/*.ts</code> with live <code>/reload</code> + JSON-RPC/stdio plugin host and Python <code>taskwright-plugin</code> helper (validated with reference SAP/custom plugin example).</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-09">CAP-09</a>, <a href="../product/features-and-capabilities.html#CAP-10">CAP-10</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH1-T05">
+            <td><span class="id-tag">PH1-T05</span></td>
+            <td><strong>TypeScript &amp; Python SDKs + CLI:</strong> Ship ergonomic <code>@taskwright/sdk</code>, thin RPC Python SDK (<code>taskwright</code>), and CLI (<code>init</code>, <code>run</code>, <code>inspect</code>).</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-01">CAP-01</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH1-T06">
+            <td><span class="id-tag">PH1-T06</span></td>
+            <td><strong>CUA Snapshot-Ref Mode &amp; Inbound/Outbound MCP Server:</strong> Expose <code>taskwright mcp</code> so Claude Code, Codex, Antigravity, Cursor, Pi, and Google ADK can inspect live Web+Desktop apps and author bots.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-05">CAP-05</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Phase 1 Exit Criteria:</strong> A single TypeScript or Python workflow automates a hybrid Browser + Native Desktop + Screenshot journey deterministically, and an AI coding agent authors it end-to-end via <code>taskwright mcp</code>.</p>
+
+    <!-- PHASE 2 -->
+    <h2>Phase 2 — Self-Healing Compiler, Recorder &amp; Legacy Enterprise Reach</h2>
+    <p><strong>Goal:</strong> Unlock Taskwright's core competitive moat—zero-token deterministic compilation, automatic self-healing PRs, demonstrate-to-code authoring, Network-to-API promotion, and legacy Windows Java Swing support.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Task ID</th><th>High-Level Task</th><th>Linked Capabilities</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr id="PH2-T01">
+            <td><span class="id-tag">PH2-T01</span></td>
+            <td><strong>Lockfile Compiler (<code>rpa.lock.json</code>):</strong> Bind semantic intents (<code>act</code>, <code>vision.click</code>) to versioned deterministic locators/anchors with strict post-condition assertions (<code>assertAfter</code>).</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-11">CAP-11</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH2-T02">
+            <td><span class="id-tag">PH2-T02</span></td>
+            <td><strong>Tiered Self-Healing &amp; Auto-PR Bot:</strong> Implement fallback ladder (Lockfile → Fuzzy A11y → Read-Only Cordis Fork Vision/VLM with PII redaction) that updates <code>rpa.lock.json</code> and opens a Git PR with diffs/screenshots.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-12">CAP-12</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH2-T03">
+            <td><span class="id-tag">PH2-T03</span></td>
+            <td><strong>Demonstrate-to-Code Recorder:</strong> Capture human web + desktop actions and accessibility trees into clean, idiomatic TS/Python workflow code.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-13">CAP-13</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH2-T04">
+            <td><span class="id-tag">PH2-T04</span></td>
+            <td><strong>Legacy Java Swing/AWT Provider (32/64-bit JAB Sidecar):</strong> Build first-party Windows JAB JSON-RPC provider with automatic 32-bit/64-bit JVM bitness detection and dispatch for <code>SunAwtFrame</code>/<code>SunAwtDialog</code>.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-14">CAP-14</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH2-T05">
+            <td><span class="id-tag">PH2-T05</span></td>
+            <td><strong>Network-to-API Promoter:</strong> Capture authenticated HAR/XHR/GraphQL traffic during browser runs and generate typed HTTP steps reusing active session cookies.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-15">CAP-15</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Phase 2 Exit Criteria:</strong> Intentionally mutating a target UI triggers automatic self-healing, succeeds with verified post-conditions, updates <code>rpa.lock.json</code>, and generates a clean Git PR; a Windows Java Swing fixture passes the TCK.</p>
+
+    <!-- PHASE 3 -->
+    <h2>Phase 3 — Durable Orchestration Plane, HITL &amp; Observability</h2>
+    <p><strong>Goal:</strong> Deliver a turnkey, self-hostable open-source RPA Control Plane matching legacy enterprise ops (durability, queues, schedules, vault, live human takeover, and time-travel debugging).</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Task ID</th><th>High-Level Task</th><th>Linked Capabilities</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr id="PH3-T01">
+            <td><span class="id-tag">PH3-T01</span></td>
+            <td><strong>Pi-Durable Execution Backend (SQLite / Postgres):</strong> Build append-only event log (<code>commit_seq</code>), crash recovery, multi-day sleeps/alarms, and real-time WebSocket session streaming behind <code>ExecutorService</code>.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-16">CAP-16</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH3-T02">
+            <td><span class="id-tag">PH3-T02</span></td>
+            <td><strong>Work Queues, Triggers &amp; Worker Fleet Dispatch:</strong> Implement transactional queues (idempotency, priorities, SLAs, DLQ replay), Cron/Webhook/Event triggers, and Control Plane ↔ remote OS Worker dispatch.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-17">CAP-17</a>, <a href="../product/features-and-capabilities.html#CAP-18">CAP-18</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH3-T03">
+            <td><span class="id-tag">PH3-T03</span></td>
+            <td><strong>HITL Action Center &amp; Live Takeover:</strong> Ship auto-generated approval forms (from Zod/Pydantic), Slack/Teams webhook plugin, and live WebRTC/noVNC browser/desktop takeover with pause/resume.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-19">CAP-19</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH3-T04">
+            <td><span class="id-tag">PH3-T04</span></td>
+            <td><strong>Secrets &amp; Persistent Authenticated Session Vault:</strong> Implement encrypted credential store with blind injection (<code>vault.fillSecret</code>), pluggable vault interface, and managed SSO browser profile storage.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-20">CAP-20</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH3-T05">
+            <td><span class="id-tag">PH3-T05</span></td>
+            <td><strong>Time-Travel Trace Viewer &amp; <code>taskwright fix</code>:</strong> Build synchronized <code>.rpatrace</code> bundle format, interactive web trace viewer, and CLI workflow letting coding agents inspect and patch failed production runs.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-21">CAP-21</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Phase 3 Exit Criteria:</strong> Single-command <code>taskwright dev</code> and Docker Compose Control Plane survive mid-run worker crashes, pause for live human takeover on a 2FA screen, resume cleanly, and produce a replayable trace bundle.</p>
+
+    <!-- PHASE 4 -->
+    <h2>Phase 4 — Enterprise Scale, Orchestrator Plugins &amp; Ecosystem</h2>
+    <p><strong>Goal:</strong> Cement Taskwright as the enterprise-ready, ecosystem-connected standard with swappable orchestrators, document/agent intelligence, compliance governance, and a community plugin registry.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Task ID</th><th>High-Level Task</th><th>Linked Capabilities</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr id="PH4-T01">
+            <td><span class="id-tag">PH4-T01</span></td>
+            <td><strong>Temporal Executor Plugin &amp; Airflow / ADK Connectors:</strong> Ship <code>@taskwright/executor-temporal</code>, <code>taskwright-airflow</code> Operator, and official Google ADK <code>McpToolset</code> integration guides.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-22">CAP-22</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH4-T02">
+            <td><span class="id-tag">PH4-T02</span></td>
+            <td><strong>Typed Document AI &amp; Uniform Agent/Flow Composition:</strong> Ship schema-validated PDF/invoice extraction + ADK-style composable Agentic Nodes unified on the durable event log.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-23">CAP-23</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH4-T03">
+            <td><span class="id-tag">PH4-T03</span></td>
+            <td><strong>Enterprise Vault, Governance &amp; Audit Plugins:</strong> Ship HashiCorp/AWS/CyberArk vault adapters, SSO/RBAC, OpenTelemetry/SIEM immutable audit exports, and policy guardrails.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-24">CAP-24</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH4-T04">
+            <td><span class="id-tag">PH4-T04</span></td>
+            <td><strong>Snapshot-Forkable Sandbox Fleets:</strong> Integrate Steel Browser, containerized Linux Xvfb desktops, and microVM/Lume snapshot-forking ("login once, fork many parallel workers").</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-24">CAP-24</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+          <tr id="PH4-T05">
+            <td><span class="id-tag">PH4-T05</span></td>
+            <td><strong>Community Plugin &amp; Domain Pack Registry:</strong> Launch curated catalog for community providers (SAP, Mainframe, Excel) and reusable ERP flow packs with automated TCK badges.</td>
+            <td><a href="../product/features-and-capabilities.html#CAP-24">CAP-24</a></td>
+            <td><span class="badge">Planned</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Phase 4 Exit Criteria:</strong> Same workflow executes interchangeably on local Pi-Durable and Temporal; enterprises deploy governed multi-worker fleets with external vaults, SSO, and community Domain Packs.</p>
+
+    <footer class="doc-footer">
+      <a href="index.html">← SDLC Hub</a>
+      <a href="requirements/_template-prd.html">Next: PRD Template →</a>
+    </footer>
+  </main>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

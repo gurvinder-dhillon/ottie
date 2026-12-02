@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Product Vision — Taskwright Docs</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-root=".." data-page="strategy/product-vision.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="badge badge-purple">Tier 1 · Evergreen Strategy</span>
+      <span class="badge">Audience: All Stakeholders, Investors, Tech Leaders</span>
+      <span class="badge badge-green">Cadence: Rarely Updated</span>
+    </div>
+
+    <h1>Product Vision</h1>
+    <p class="lead">
+      Taskwright is the open-source, code-first automation platform for the AI era: <strong>authored by AI coding agents, compiled into deterministic TypeScript and Python code, self-healed on UI change, and governed like an enterprise RPA suite.</strong>
+    </p>
+
+    <h2>1. The Market Inflection ("Why Now?")</h2>
+    <p>
+      For a decade, enterprises automated repetitive back-office and operational work using legacy Robotic Process Automation (RPA)—UiPath, Automation Anywhere, Microsoft Power Automate, and Blue Prism. Those tools solved a real problem, but they were designed for a pre-AI world:
+    </p>
+    <ul>
+      <li><strong>Proprietary drag-and-drop silos:</strong> Workflows live in opaque XML/XAML canvases that cannot be cleanly diffed, code-reviewed, unit-tested, or written by modern AI coding agents.</li>
+      <li><strong>Brittle maintenance tax:</strong> When an ERP or vendor portal shifts a button, traditional bots break and trigger expensive manual maintenance cycles.</li>
+      <li><strong>Punitive enterprise licensing:</strong> Organizations routinely pay tens to hundreds of thousands of dollars annually just to run basic attended and unattended software robots.</li>
+    </ul>
+    <p>
+      Meanwhile, the 2025–2026 wave of <strong>AI Computer-Use Agents (CUAs)</strong> and browser agents proved that AI can understand any UI visually and semantically—yet <strong>pure LLM agents fail in production operations</strong> because running a reasoning model on every click is too slow, too costly at scale, and too unpredictable for finance, healthcare, and regulated workflows.
+    </p>
+
+    <div class="callout callout-success">
+      <div class="callout-title">The Inflection Point</div>
+      <p>
+        Modern AI coding agents (Claude Code, Codex, Antigravity, Cursor, Pi) are extraordinarily good at writing, testing, and repairing real TypeScript and Python code. The winning automation platform no longer needs a proprietary drag-and-drop studio—it needs a <strong>clean, unified, code-first runtime</strong> that coding agents can drive, compile, lock, and maintain autonomously.
+      </p>
+    </div>
+
+    <h2>2. Vision &amp; Mission</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Vision</h3>
+        <p>Become the <strong>open-source standard for universal software automation</strong>—unifying Web, Desktop, Legacy Enterprise Apps, APIs, and AI Agents under one Git-native, infinitely extensible platform.</p>
+      </div>
+      <div class="card">
+        <h3>Mission</h3>
+        <p>Empower every developer, QA engineer, RPA team, and AI agent to build resilient, zero-lock-in automations that run at deterministic code speed and scale safely from a single laptop to global enterprise fleets.</p>
+      </div>
+    </div>
+
+    <h2>3. Who Taskwright Serves (Target Personas)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Persona</th>
+            <th>Core Pain Today</th>
+            <th>How Taskwright Wins Them</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Software &amp; AI Engineers</strong></td>
+            <td>Hate legacy drag-and-drop RPA studios; tired of gluing together Playwright, custom desktop scripts, cron, and flaky LLM loops.</td>
+            <td>Idiomatic TS &amp; Python SDK, Git-native workflows, MCP server for coding agents, 1-file Pi-style extensions.</td>
+          </tr>
+          <tr>
+            <td><strong>RPA Developers &amp; CoE Teams</strong></td>
+            <td>Crushed by UiPath/AA licensing costs and selector breakage across SAP, legacy Java Swing, Citrix, and web portals.</td>
+            <td>Hybrid Web + Desktop + Java + Vision in one workflow, self-healing lockfiles, work queues, vault, and HITL takeover.</td>
+          </tr>
+          <tr>
+            <td><strong>QA &amp; Test Automation Engineers</strong></td>
+            <td>Need reliable end-to-end tests spanning browsers <em>and</em> native desktop apps (Electron, macOS, Windows, Linux) without flaky selectors.</td>
+            <td>Playwright-style chained locators + PlatynUI-style XPath, auto-wait, time-travel trace viewer, deterministic CI speed.</td>
+          </tr>
+          <tr>
+            <td><strong>Startups &amp; Lean Ops Teams</strong></td>
+            <td>Need to automate vendor portals, onboarding, billing, and data syncs without hiring a dedicated RPA consulting team.</td>
+            <td>Zero-config <code>taskwright dev</code> (embedded SQLite durability), AI coding agent writes bots in minutes, Apache 2.0 open source.</td>
+          </tr>
+          <tr>
+            <td><strong>Enterprise Architects &amp; Tech Leaders</strong></td>
+            <td>Require governance, RBAC, PII redaction, audit trails, air-gapped LLMs, and integration with existing Temporal, Airflow, or CyberArk stacks.</td>
+            <td>Zero vendor lock-in, swappable orchestrator/vault plugins, capability-isolated Cordis forks, blind secret injection.</td>
+          </tr>
+          <tr>
+            <td><strong>Investors &amp; Strategic Partners</strong></td>
+            <td>Looking for the category-defining open-source successor to legacy multi-billion-dollar RPA incumbents in the AI-agent era.</td>
+            <td>Developer-led OSS adoption wedge + compounding plugin ecosystem + enterprise control-plane monetization path.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>4. Core Design Principles</h2>
+    <ol>
+      <li><strong>Deterministic by Default, Agentic on Ambiguity:</strong> Compile AI explorations into deterministic code that runs at zero LLM token cost on the happy path; invoke AI only when layouts change or unstructured reasoning is genuinely required.</li>
+      <li><strong>Code-First, Git-Native, Agent-Friendly:</strong> Real TypeScript and Python code—versioned in Git, reviewed in PRs, tested in CI, and authored effortlessly by AI coding agents.</li>
+      <li><strong>Extensible Without Waiting on Core:</strong> Everything from OS drivers (SAP, Java, Citrix) to durability (Temporal, Pi-Durable), vaults (CyberArk, AWS), and approvals (Slack, Teams) is a clean plugin.</li>
+      <li><strong>Build on Giants, Never Fork High-Churn Drivers:</strong> Consume well-maintained upstream drivers (Playwright, <code>vercel-labs/agent-desktop</code>) behind a stable contract; own the permanent RPA brain.</li>
+      <li><strong>Dual-Plane Simplicity:</strong> One process locally (<code>taskwright dev</code>), cleanly separable into Worker Fleet + Durable Control Plane in production—or embeddable as a standalone kernel inside Airflow, Temporal, or Google ADK.</li>
+      <li><strong>Security by Architecture, Not Prompts:</strong> Blind secret injection, automatic PII redaction before vision fallback, and capability-restricted execution scopes.</li>
+    </ol>
+
+    <h2>5. Explicit Non-Goals</h2>
+    <div class="callout callout-warn">
+      <div class="callout-title">What Taskwright Will NOT Build</div>
+      <ul>
+        <li><strong>No proprietary drag-and-drop programming language:</strong> Visual views exist for observability, trace replay, and human approvals—never as a replacement for real code.</li>
+        <li><strong>No rebuilding browser or OS accessibility engines from scratch:</strong> We wrap Playwright and <code>agent-desktop</code> (and swap cleanly if better upstream drivers emerge).</li>
+        <li><strong>No forced all-or-nothing orchestrator lock-in:</strong> Teams already standardized on Temporal, Airflow, or Google ADK must be able to adopt our Automation Kernel standalone on day one.</li>
+        <li><strong>No AGPL viral contamination in the core:</strong> Core kernel and first-party SDKs remain strictly permissive (Apache 2.0 / MIT).</li>
+      </ul>
+    </div>
+
+    <footer class="doc-footer">
+      <a href="../index.html">← Documentation Hub</a>
+      <a href="moat-and-positioning.html">Next: MOAT &amp; Positioning →</a>
+    </footer>
+  </main>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

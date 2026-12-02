@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GTM &amp; Community — Taskwright Docs</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-root=".." data-page="strategy/gtm-and-community.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="badge badge-purple">Tier 1 · Evergreen Strategy</span>
+      <span class="badge">Audience: Investors, Founders, DevRel, Community</span>
+      <span class="badge badge-green">Cadence: Rarely Updated</span>
+    </div>
+
+    <h1>Go-To-Market, Developer Adoption &amp; Community</h1>
+    <p class="lead">
+      How Taskwright wins bottom-up developer adoption, builds a thriving open-source plugin ecosystem, and converts bottom-up usage into durable enterprise revenue.
+    </p>
+
+    <h2>1. The Bottom-Up Developer Adoption Wedge</h2>
+    <p>
+      Enterprise RPA tools historically relied on top-down CIO sales cycles. Taskwright flips the motion by starting where automation actually gets built today—inside the developer's IDE and AI coding agent:
+    </p>
+
+    <div class="diagram-box">
+      <div class="mermaid">
+flowchart LR
+    W1["1. Zero-Friction CLI + MCP\n(npx taskwright init)"] --> W2["2. AI Coding Agent Builds 1st Bot\n(Web + Desktop in 5 mins)"]
+    W2 --> W3["3. Team Commits Bots to Git\n(Self-Healing Lockfile + Trace Viewer)"]
+    W3 --> W4["4. Ops Deploys Control Plane\n(Queues, Vault, HITL Takeover)"]
+    W4 --> W5["5. Enterprise Expansion\n(SSO, RBAC, Audit, Fleet, Cloud/SLA)"]
+      </div>
+      <div class="diagram-caption">Product-led open-source flywheel: from single-developer MCP tool to enterprise automation standard.</div>
+    </div>
+
+    <h3>High-Leverage Distribution Channels</h3>
+    <ul>
+      <li><strong>AI Coding Agent Ecosystems:</strong> Ship first-class MCP templates, skills, and quickstarts for Claude Code, Codex, Cursor, Antigravity, Pi, and Google ADK. Every time an agent needs to automate a desktop or hybrid web+desktop task, Taskwright is the default tool.</li>
+      <li><strong>"Replace Your Brittle Script / Legacy Bot" Playbooks:</strong> Publish side-by-side migrations from UiPath, Selenium, PyAutoGUI, and raw Browser-Use loops showing deterministic speed + zero recurring token bills.</li>
+      <li><strong>QA &amp; Testing Crossover:</strong> Position the Automation Kernel as "Playwright that also drives your native macOS/Windows/Linux desktop apps"—capturing the huge QA engineering community immediately.</li>
+      <li><strong>Visual Proof Demos:</strong> Short, unedited screen recordings showing a coding agent exploring a messy desktop + browser workflow via MCP, compiling it into clean TS/Python, breaking a UI element, and watching Taskwright self-heal and open a GitHub PR.</li>
+    </ul>
+
+    <h2>2. Attracting Open-Source Contributors &amp; Plugin Authors</h2>
+    <p>
+      Most open-source projects struggle to attract contributors because the core codebase is intimidating. Taskwright is intentionally engineered so <strong>contributors don't have to touch the core to ship high-impact features</strong>:
+    </p>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Plugin-First Contribution Model</h3>
+        <p>Contributors can build standalone plugins in <strong>TypeScript or Python</strong>—SAP, Salesforce, Workday, NetSuite, Excel COM, Mainframe 3270, Slack HITL, Jira triggers, 1Password Vault—in small, self-contained repos.</p>
+      </div>
+      <div class="card">
+        <h3>Automated Provider TCK</h3>
+        <p>Every driver plugin validates against Taskwright's <strong>Technology Compatibility Kit (TCK)</strong>—a turnkey fixture test suite that gives contributors instant green/red confidence without manual QA.</p>
+      </div>
+      <div class="card">
+        <h3>Official Plugin &amp; Domain Pack Registry</h3>
+        <p>A curated Git-backed directory showcasing community drivers, HITL adapters, and reusable ERP flow packs (with automated compatibility badges and author attribution).</p>
+      </div>
+      <div class="card">
+        <h3>"Good First Plugin" &amp; Bounty Program</h3>
+        <p>Well-scoped specs (using our SDLC PRD &amp; Story templates) for high-demand community integrations, hackathons, and sponsored enterprise connector bounties.</p>
+      </div>
+    </div>
+
+    <h2>3. Open-Core Commercial &amp; Enterprise GTM Strategy</h2>
+    <p>
+      Taskwright follows the proven <strong>permissive open-source core + enterprise governance &amp; managed cloud</strong> model (similar to Temporal, Playwright/Browserbase, Sentry, and PostHog):
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tier</th>
+            <th>License / Delivery</th>
+            <th>What's Included</th>
+            <th>Target Buyer</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Taskwright OSS (Core)</strong></td>
+            <td><strong>Apache 2.0</strong> (Self-Hosted / Local / CI)</td>
+            <td>Full Automation Kernel, TS &amp; Python SDKs, MCP Server, Playwright + agent-desktop + Java JAB + Vision providers, Self-Healing Lockfile, Pi-Durable SQLite/Postgres runner, Basic Web UI, Queues, Trace Viewer, Temporal/Airflow connectors.</td>
+            <td>Individual devs, QA engineers, startups, OSS community, internal teams.</td>
+          </tr>
+          <tr>
+            <td><strong>Taskwright Enterprise</strong></td>
+            <td>Commercial License (Self-Hosted VPC / Air-Gapped)</td>
+            <td>SSO/SAML/SCIM, fine-grained RBAC &amp; approval policies, CyberArk/HSM vault adapters, SOC2/HIPAA immutable compliance exports, multi-tenant namespaces, high-density Windows/macOS fleet management, SLA &amp; dedicated support.</td>
+            <td>Banks, healthcare systems, insurance, logistics, Fortune 500 CoEs replacing UiPath/AA.</td>
+          </tr>
+          <tr>
+            <td><strong>Taskwright Cloud</strong></td>
+            <td>Managed SaaS (Usage + Fleet Compute)</td>
+            <td>Turnkey managed Control Plane, snapshot-forkable browser &amp; desktop microVM sandboxes (stealth proxies, persistent SSO sessions), zero-ops Action Center, hosted Trace archive &amp; auto-PR bot.</td>
+            <td>Startups, scale-ups, and enterprises wanting zero sandbox/VDI ops overhead.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>4. Investor Narrative (Why This Category Is Massive)</h2>
+    <ul>
+      <li><strong>Proven Multi-Billion-Dollar Demand:</strong> Enterprise RPA is already a massive, entrenched budget line—unlike speculative AI categories, buyers already have allocated headcount and ROI metrics for UI process automation.</li>
+      <li><strong>Structural Architectural Disruption:</strong> AI coding agents broke the legacy drag-and-drop moat overnight, while token economics and reliability constraints block pure LLM agents from owning enterprise ops. Taskwright captures the synthesis.</li>
+      <li><strong>Superior Economics &amp; Retention:</strong> Once a company builds 50+ workflows, reusable Domain Packs, and <code>rpa.lock.json</code> fleets on Taskwright's Control Plane and Trace/Vault layer, retention is extraordinarily sticky—without resorting to anti-developer lock-in.</li>
+    </ul>
+
+    <footer class="doc-footer">
+      <a href="usage-and-extensibility.html">← Usage &amp; Extensibility</a>
+      <a href="../product/features-and-capabilities.html">Next: Features &amp; Capabilities →</a>
+    </footer>
+  </main>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

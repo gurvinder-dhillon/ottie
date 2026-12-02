@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Usage &amp; Extensibility — Taskwright Docs</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-root=".." data-page="strategy/usage-and-extensibility.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="badge badge-purple">Tier 1 · Evergreen Strategy</span>
+      <span class="badge">Audience: RPA Devs, QA, Software Engineers, Enterprises</span>
+      <span class="badge badge-green">Cadence: Rarely Updated</span>
+    </div>
+
+    <h1>Usage &amp; Extensibility Playbook</h1>
+    <p class="lead">
+      How developers, QA teams, RPA engineers, AI coding agents, startups, and enterprises use Taskwright day-to-day—and how anyone can extend it for proprietary apps without waiting on the core team.
+    </p>
+
+    <h2>1. Real-World Hybrid Workflow (One Script, All Surfaces)</h2>
+    <p>
+      In Taskwright, a single workflow seamlessly crosses Web, Native Desktop, Legacy Java, Vision, and Human-in-the-Loop approvals with shared state, secrets, durability, and one synchronized trace timeline:
+    </p>
+
+<pre><code>import { workflow, z } from "@taskwright/sdk";
+
+const InvoiceSchema = z.object({
+  vendor: z.string(),
+  invoiceNo: z.string(),
+  amount: z.number(),
+});
+
+export const reconcileVendorInvoice = workflow({
+  id: "finance.reconcile-invoice",
+  queue: "ap-invoices",
+  async run(ctx, item: { portalUrl: string }) {
+    // 1. Web Browser (Playwright Provider — deterministic, $0 LLM)
+    const pdfPath = await ctx.step("download-invoice", async () => {
+      const page = await ctx.web.open(item.portalUrl, { sessionProfile: "vendor-prod" });
+      await ctx.vault.fillSecret(page, "#pin", "VENDOR_PORTAL_PIN"); // Blind injection
+      return page.getByRole("link", { name: "Download Latest PDF" }).download();
+    });
+
+    // 2. Typed Document AI + Confidence Routing
+    const { data: invoice, confidence } = await ctx.step("parse-pdf", () =>
+      ctx.doc.extract(pdfPath, InvoiceSchema)
+    );
+
+    // 3. Durable Human-in-the-Loop (pauses cleanly for hours/days with zero compute held)
+    if (confidence &lt; 0.92 || invoice.amount &gt; 10_000) {
+      const decision = await ctx.hitl.approve({
+        title: `Approve #${invoice.invoiceNo} ($${invoice.amount})`,
+        schema: InvoiceSchema,
+        initialData: invoice,
+      });
+      if (!decision.approved) return { status: "rejected" };
+    }
+
+    // 4. Native Desktop ERP (agent-desktop Provider — Playwright locators + XPath)
+    await ctx.step("enter-in-erp", async () => {
+      const erp = await ctx.desktop.attach({ app: "AcmeERP" });
+      await erp.locator("role=textbox[name='Vendor']").fill(invoice.vendor);
+      await erp.xpath("//Table[@name='Lines']//Row[last()]/Cell[3]").fill(String(invoice.amount));
+      await erp.act("Post Document", { assertAfter: "Document posted banner is visible" });
+    });
+
+    // 5. Legacy Java Swing Treasury App (auto-routed to Java JAB Provider) + Vision fallback
+    await ctx.step("authorize-payment", async () => {
+      const bank = await ctx.desktop.attach({ title: "Treasury Client" });
+      await bank.locator("role=button[name='Authorize']").click();
+      await bank.vision.click("green confirm checkmark", { redactPii: true });
+    });
+
+    return { status: "reconciled", invoiceNo: invoice.invoiceNo };
+  },
+});</code></pre>
+
+    <h2>2. User Journeys by Audience</h2>
+
+    <h3>A. AI Coding Agent + Developer (Authoring in Minutes)</h3>
+    <ol>
+      <li>Developer runs <code>npx taskwright init</code> and enables the built-in <strong>Taskwright MCP Server</strong> in Claude Code, Cursor, Antigravity, or Pi.</li>
+      <li>Developer tells the agent: <em>"Log into our staging portal, export the monthly CSV, open it in LibreOffice/Excel, and upload the summary."</em></li>
+      <li>The agent uses Taskwright's live <strong>CUA / Snapshot-Ref MCP tools</strong> to explore both the browser and desktop app, verifies each step, and writes clean, typed TypeScript or Python code + <code>rpa.lock.json</code> into Git.</li>
+      <li>The workflow now runs in production deterministically at zero LLM cost—and if a button moves next month, Taskwright self-heals and opens a Git PR.</li>
+    </ol>
+
+    <h3>B. QA &amp; Test Automation Teams</h3>
+    <ul>
+      <li>Use Taskwright directly inside Vitest, Jest, Playwright Test, or Pytest to validate <strong>cross-boundary E2E journeys</strong> (e.g., Web onboarding → native macOS/Windows desktop installer → Electron app sync).</li>
+      <li>Inspect failures using the <strong>Time-Travel Trace Viewer</strong> (synchronized code line, DOM/Accessibility tree diff, screenshots, and network HAR).</li>
+    </ul>
+
+    <h3>C. Enterprise RPA &amp; Ops Teams</h3>
+    <ul>
+      <li>Deploy Taskwright Control Plane via Docker/Kubernetes with <strong>Work Queues</strong>, <strong>Cron/Event Triggers</strong>, <strong>CyberArk/HashiCorp Vault</strong>, and <strong>Slack/Teams HITL approvals</strong>.</li>
+      <li>When an unattended bot hits unexpected 2FA or a CAPTCHA, an operator clicks <strong>Take Control</strong> in the Web Action Center (live WebRTC/noVNC takeover), resolves the prompt in 10 seconds, and hands control straight back to the bot.</li>
+    </ul>
+
+    <h3>D. Platform Teams Already Running Temporal, Airflow, or Google ADK</h3>
+    <ul>
+      <li><strong>Temporal users:</strong> Add <code>@taskwright/executor-temporal</code> in <code>rpa.yml</code>—every <code>ctx.step()</code> runs as a Temporal Activity automatically.</li>
+      <li><strong>Airflow / Dagster / Kestra users:</strong> Invoke Taskwright flows from existing DAGs via the thin <code>TaskwrightOperator</code>, Python SDK, or CLI.</li>
+      <li><strong>Google ADK / LangGraph / Pi users:</strong> Mount Taskwright's MCP Server via <code>McpToolset</code> to give existing AI agents rock-solid Web + Desktop + Java + Vision hands.</li>
+    </ul>
+
+    <h2>3. How Users Extend Taskwright (Zero Gatekeeping)</h2>
+    <p>
+      Users never wait on core maintainers to support a proprietary enterprise app, custom guardrail, or internal tool. Taskwright provides <strong>three clean extension surfaces</strong>:
+    </p>
+
+    <div class="grid-3">
+      <div class="card">
+        <h3>1. Pi-Style 1-File Extensions</h3>
+        <p>Drop a <code>.ts</code> file into <code>.taskwright/extensions/</code> with live <code>/reload</code> for approval gates, domain allowlists, PII scrubbing, or custom telemetry hooks.</p>
+      </div>
+      <div class="card">
+        <h3>2. Polyglot Driver Plugins</h3>
+        <p>Write a 40-line <strong>Python or TypeScript</strong> JSON-RPC/stdio plugin (e.g., SAP GUI Scripting via <code>win32com</code>, Mainframe 3270, custom ERP) and register it in <code>rpa.yml</code>.</p>
+      </div>
+      <div class="card">
+        <h3>3. Reusable Domain Packs</h3>
+        <p>Publish versioned npm/PyPI packs (e.g., <code>@acme/taskwright-sap</code>) bundling reusable sub-flows, pre-verified <code>rpa.lock.json</code> selectors, and MCP tool descriptions.</p>
+      </div>
+    </div>
+
+    <h3>Example: User-Built 20-Line Security Gate (Pi Style)</h3>
+<pre><code>// .taskwright/extensions/wire-transfer-guard.ts
+import { defineExtension } from "@taskwright/sdk";
+
+export default defineExtension((tw) =&gt; {
+  tw.beforeAction(async (ctx, action, next) =&gt; {
+    if (action.targetName?.match(/wire transfer|delete account/i)) {
+      const ok = await ctx.hitl.confirm(`Allow sensitive action: "${action.targetName}"?`);
+      if (!ok) throw new Error("Blocked by wire-transfer-guard");
+    }
+    return next();
+  });
+});</code></pre>
+
+    <h3>Example: User-Built Python SAP Plugin (Zero Core Changes)</h3>
+<pre><code># plugins/sap_gui_provider.py — plugs into Taskwright via JSON-RPC over stdio
+import win32com.client
+from taskwright_plugin import DriverProvider, serve_plugin
+
+class SapGuiProvider(DriverProvider):
+    id = "sap-gui"
+
+    def can_handle(self, target):
+        return 100 if target.window_class == "SAP_FRONTEND_SESSION" else 0
+
+    def snapshot(self, target_id, opts):
+        session = win32com.client.GetObject("SAPGUI").GetScriptingEngine.Children(0).Children(0)
+        return serialize_sap_tree(session.ActiveWindow)
+
+    def perform(self, target_id, ref, action):
+        el = resolve_sap_control(ref)
+        if action["type"] == "click": el.press()
+        elif action["type"] == "fill": el.text = action["value"]
+
+serve_plugin(SapGuiProvider())</code></pre>
+
+    <footer class="doc-footer">
+      <a href="moat-and-positioning.html">← MOAT &amp; Positioning</a>
+      <a href="gtm-and-community.html">Next: GTM &amp; Community →</a>
+    </footer>
+  </main>
+  <script src="../assets/app.js"></script>
+</body>
+</html>

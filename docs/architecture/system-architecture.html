@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>System Architecture — Taskwright Docs</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-root=".." data-page="architecture/system-architecture.html">
+  <main class="content">
+    <div class="doc-meta">
+      <span class="badge badge-blue">Tier 2 · Living Architecture</span>
+      <span class="badge">Audience: Architects, Core Engineers, Security, Contributors</span>
+      <span class="badge">Linked: ADR-001, ADR-002</span>
+    </div>
+
+    <h1>System Architecture</h1>
+    <p class="lead">
+      Taskwright uses a <strong>Two-Plane, One-Spine Hexagonal Architecture</strong>: a single TypeScript <strong>Cordis</strong> plugin runtime powering both a standalone <strong>Automation Kernel (Data Plane)</strong> and a swappable <strong>Durable Orchestration Plane (Control Plane)</strong>.
+    </p>
+
+    <h2>1. Architectural Overview (Two Planes, One Shared Spine)</h2>
+    <p>
+      Why two deployable planes on one shared plugin framework?
+    </p>
+    <ul>
+      <li><strong>Different failure domains &amp; machine placement:</strong> Automation Workers must run where UIs live (Windows VDI, macOS VM, Docker browser sandbox, or a developer laptop) and can crash/reboot. The Control Plane must stay durable, hold approvals for days, manage queues, and dispatch steps across OS-tagged workers.</li>
+      <li><strong>Zero duplicate maintenance:</strong> Both planes share the exact same <strong>Cordis</strong> IoC service container, reversible effect cleanup (<code>ctx.effect</code>), and Pi-style extension hook pipeline. In local dev (<code>taskwright dev</code>), both load into one single process with zero external infrastructure.</li>
+      <li><strong>Standalone adoption:</strong> Teams using Temporal, Airflow, Google ADK, or Vitest/Pytest can embed <em>only</em> the Automation Kernel without running the Control Plane.</li>
+    </ul>
+
+    <div class="diagram-box">
+      <div class="mermaid">
+flowchart TD
+    subgraph Surfaces["Consumer Surfaces"]
+      TS["TypeScript SDK"]
+      PY["Python SDK (RPC Client)"]
+      MCP["Inbound MCP Server (Claude / Cursor / ADK)"]
+      UI["Web Control Plane &amp; Trace Viewer"]
+    end
+
+    subgraph ControlPlane["Plane 2: Durable Orchestration Plane (Optional / Split in Prod)"]
+      Log["Durable Event Log (Pi-Durable SQLite/PG or Temporal Plugin)"]
+      Q["Work Queues, SLAs &amp; Triggers (Cron / Webhook / Event)"]
+      HITL["HITL Action Center (Forms + WebRTC/noVNC Takeover)"]
+      Vault["Secrets &amp; Persistent Session Vault (Blind Injection)"]
+    end
+
+    subgraph DataPlane["Plane 1: Automation Kernel / Worker (Cordis Spine)"]
+      Hooks["Pi-Style Interception Pipeline (beforeAction / Guards / PII Mask)"]
+      Router["Smart Target Auto-Router (canHandle scoring)"]
+      Loc["Locator &amp; XPath 2.0 Engine + Auto-Wait"]
+      Heal["Lockfile (rpa.lock.json) + Scoped Fork Self-Healer"]
+      Trace["Synchronized Trace Recorder (.rpatrace)"]
+    end
+
+    subgraph Providers["Pluggable DriverProviders (Zero Forking)"]
+      PWeb["Playwright Provider (Web / Electron)"]
+      PDesk["agent-desktop Provider (Win UIA / Mac AX / Linux AT-SPI)"]
+      PJab["Java JAB Sidecar (32/64-bit Swing/AWT)"]
+      PVis["Vision Provider (Screenshots + OmniParser / VLM)"]
+      PBYO["User BYO Plugins (SAP GUI, Mainframe, Custom ERP)"]
+    end
+
+    Surfaces --> ControlPlane
+    Surfaces --> DataPlane
+    ControlPlane <-->|"gRPC / WebSocket (or in-process in dev)"| DataPlane
+    DataPlane --> Providers
+      </div>
+      <div class="diagram-caption">Taskwright Two-Plane Architecture: colocated in one process for local dev, split cleanly across cloud + OS workers in production.</div>
+    </div>
+
+    <h2>2. The Four Fixed Kernel Invariants</h2>
+    <p>While drivers, orchestrators, vaults, and triggers are swappable plugins, four thin invariants stay fixed in the core so every plugin composes reliably:</p>
+    <ol>
+      <li><strong>Workflow Primitives:</strong> <code>ctx.step()</code>, <code>ctx.callFlow()</code>, <code>ctx.sleep()</code>, and <code>ctx.waitForSignal()</code>—guaranteeing workflows run identically on local Pi-Durable SQLite or Temporal.</li>
+      <li><strong>Canonical UI Node Model &amp; Query Language:</strong> Every provider maps its native UI elements into one normalized <code>UiNode</code> tree queried by Playwright-style chained locators and PlatynUI-style XPath predicates.</li>
+      <li><strong>Standard Artifacts:</strong> <code>rpa.lock.json</code> (compiled/healed selectors) and <code>.rpatrace</code> (synchronized trace bundles) stay uniform across all providers.</li>
+      <li><strong>Cordis Lifecycle &amp; Hook Pipeline:</strong> Every OS resource registers via <code>ctx.effect()</code> for guaranteed LIFO teardown, and every UI action traverses the security/redaction hook chain before reaching a provider.</li>
+    </ol>
+
+    <h2>3. Explore → Compile → Lock → Self-Heal Execution Flow</h2>
+    <div class="diagram-box">
+      <div class="mermaid">
+sequenceDiagram
+    participant Dev as Coding Agent / Dev
+    participant Kernel as Taskwright Kernel
+    participant Prov as Desktop/Web Provider
+    participant Vis as Vision / VLM (Scoped Fork)
+    participant Git as Git Repo + rpa.lock.json
+
+    Note over Dev,Prov: 1. Authoring (Live CUA / MCP Mode)
+    Dev->>Kernel: snapshot() via MCP
+    Kernel->>Prov: skeleton + drill accessibility tree
+    Prov-->>Dev: compact @refs + optional screenshot
+    Dev->>Git: Commit typed TS/Python code + rpa.lock.json
+
+    Note over Kernel,Prov: 2. Deterministic Production Run ($0 LLM)
+    Kernel->>Prov: Resolve locator against live tree + auto-wait
+    Prov-->>Kernel: Action executed at machine speed
+
+    Note over Kernel,Git: 3. UI Change -> Tiered Self-Healing
+    Kernel->>Prov: Cached locator fails
+    Kernel->>Kernel: Tier 1: Local fuzzy A11y match (0ms API)
+    Kernel->>Vis: Tier 2: Redacted screenshot + DOM snippet in read-only Cordis fork
+    Vis-->>Kernel: Healed locator verified via post-condition assertion
+    Kernel->>Git: Update lockfile cache &amp; open Auto-Fix PR
+      </div>
+      <div class="diagram-caption">LLM reasoning is paid at most once per UI change—never per routine execution.</div>
+    </div>
+
+    <h2>4. Uniform Workflow &amp; Agent Composition (Google ADK Pattern)</h2>
+    <p>
+      Borrowing from <strong>Google ADK</strong> and <strong>Pi Durable</strong>, every execution unit in Taskwright implements a uniform <code>Runnable</code> contract emitting events onto the same monotonically sequenced append-only log (<code>commit_seq</code>):
+    </p>
+    <ul>
+      <li><strong>Deterministic Code Steps:</strong> Fast, repeatable Playwright, <code>agent-desktop</code>, XPath, Java JAB, or HTTP operations.</li>
+      <li><strong>Structural &amp; Reusable Flows:</strong> <code>Sequential</code>, <code>Parallel</code>, <code>Loop</code>, and versioned Domain Pack sub-flows.</li>
+      <li><strong>Agentic / CUA Nodes:</strong> Embedded LLM reasoning loops (or external Google ADK / Pi agents connected via <code>McpToolset</code>) for unstructured documents, exception triage, or exploratory steps.</li>
+    </ul>
+    <p>
+      Because deterministic steps and AI agent turns share one durable event stream, <strong>crash recovery, time-travel trace replay, and multiplayer WebSocket HITL viewing/takeover</strong> work seamlessly across both.
+    </p>
+
+    <h2>5. Security &amp; Isolation by Architecture</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Cordis Scoped Context Forks</h3>
+        <p>When invoking an AI self-healer or untrusted sub-agent, the Kernel spawns a <strong>Cordis child fork</strong> that exposes only read-only observation (<code>snapshot</code>, <code>vision</code>) and <em>physically omits</em> <code>ctx.vault</code> and destructive write services.</p>
+      </div>
+      <div class="card">
+        <h3>Blind Secret Injection</h3>
+        <p><code>ctx.vault.fillSecret(target, "KEY")</code> resolves the secret inside the trusted Kernel right at input delivery—AI coding agents, runtime LLMs, logs, and <code>.rpatrace</code> bundles never see plaintext credentials.</p>
+      </div>
+      <div class="card">
+        <h3>Automatic PII Redaction Proxy</h3>
+        <p>Before any screenshot or accessibility subtree leaves the worker for an external VLM, password fields, SSN/card patterns, and policy-tagged bounding boxes are blurred/masked automatically.</p>
+      </div>
+      <div class="card">
+        <h3>Leak-Free LIFO Disposal</h3>
+        <p>Every browser context, desktop lock, 32/64-bit JAB sidecar, and WebRTC stream is registered via Cordis <code>ctx.effect()</code>—guaranteeing deterministic cleanup on completion, timeout, or crash.</p>
+      </div>
+    </div>
+
+    <h2>6. High-Level Package Boundary Map</h2>
+    <p>Living boundary overview (see <a href="adr/ADR-002-initial-repo-structure.html">ADR-002</a> for the initial proposed monorepo layout):</p>
+    <div class="diagram-box">
+      <div class="mermaid">
+flowchart LR
+    SDK["SDKs\n(sdk-ts, sdk-python, cli)"] --> Core["Core Kernel\n(core, locators, self-heal, mcp)"]
+    Orch["Orchestration\n(durable-sqlite, queues, hitl, temporal-plugin)"] --> Core
+    Core --> Proto["Provider Protocol\n(provider-sdk, json-rpc, tck)"]
+    Proto --> FirstParty["First-Party Providers\n(playwright, agent-desktop, vision, java-jab)"]
+    Proto --> Community["Community / BYO Plugins\n(sap-gui, mainframe, cyberark, slack)"]
+      </div>
+      <div class="diagram-caption">Strict one-way dependency flow: plugins never depend on core internals, only on the stable Provider Protocol.</div>
+    </div>
+
+    <footer class="doc-footer">
+      <a href="../product/features-and-capabilities.html">← Features &amp; Capabilities</a>
+      <a href="plugin-and-sdk-design.html">Next: Plugin &amp; SDK Design →</a>
+    </footer>
+  </main>
+  <script src="../assets/app.js"></script>
+</body>
+</html>
