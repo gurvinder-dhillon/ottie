@@ -238,6 +238,31 @@ importers:
         specifier: 3.2.2
         version: 3.2.2(@types/node@22.20.7)(supports-color@7.2.0)
 
+  examples/hybrid-web-desktop:
+    dependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@taskwright/journal':
+        specifier: workspace:*
+        version: link:../../packages/journal
+      '@taskwright/provider-agent-desktop':
+        specifier: workspace:*
+        version: link:../../plugins/provider-agent-desktop
+      '@taskwright/provider-playwright':
+        specifier: workspace:*
+        version: link:../../plugins/provider-playwright
+      '@taskwright/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk-ts
+    devDependencies:
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@taskwright/provider-tck':
+        specifier: workspace:*
+        version: link:../../packages/provider-tck
+
   examples/notes-driver:
     dependencies:
       '@taskwright/protocol':

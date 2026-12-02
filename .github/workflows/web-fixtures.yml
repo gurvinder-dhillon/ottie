@@ -9,6 +9,9 @@ on:
   pull_request:
     paths:
       - "plugins/provider-playwright/**"
+      - "examples/hybrid-web-desktop/**"
+      - "examples/python-plugin/**"
+      - "python/taskwright-plugin/**"
       - "packages/sdk-ts/**"
       - "packages/journal/**"
       - "packages/locators/**"
@@ -20,6 +23,9 @@ on:
     branches: [main]
     paths:
       - "plugins/provider-playwright/**"
+      - "examples/hybrid-web-desktop/**"
+      - "examples/python-plugin/**"
+      - "python/taskwright-plugin/**"
       - "packages/sdk-ts/**"
       - "packages/journal/**"
       - "packages/locators/**"
@@ -87,6 +93,20 @@ jobs:
 
       - name: Run SDK end-to-end test in a real browser (PH0-T16)
         run: pnpm --filter @taskwright/sdk run test:browser
+
+      - name: Phase 0 exit suite (PH0-T18; the macOS part runs locally, pending checks are listed as todo)
+        env:
+          TASKWRIGHT_EXIT_EVIDENCE_DIR: ${{ runner.temp }}/phase0-exit-evidence
+        run: pnpm --filter hybrid-web-desktop run test:exit
+
+      - name: Upload Phase 0 exit evidence (event logs, page screenshot; scanned for secrets by the suite)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase0-exit-evidence
+          path: ${{ runner.temp }}/phase0-exit-evidence
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Upload failure screenshots and traces
         if: failure()

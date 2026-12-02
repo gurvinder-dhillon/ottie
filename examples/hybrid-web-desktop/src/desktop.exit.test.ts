@@ -1,0 +1,116 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createRuntime } from "@taskwright/sdk";
+import { hybridInvoice } from "./flow.js";
+import { createExitKernel } from "./kernel.js";
+
+// Phase 0 exit check: "Hybrid flow (web fixture → macOS fixture app) runs green on macOS in a local run."
+// Runs only on macOS, with the Accessibility permission granted (AGENTS.md §7: it acts only on the fixture app it
+// launches, closes it, and saves screenshots of nothing but the windows Taskwright launched).
+
+interface Fixture {
+  url: string;
+  submissions: Array<{ invoiceNumber: string }>;
+  close(): Promise<void>;
+}
+
+const SECRET = "tw-phase0-macos-secret-7a2f41";
+const here = fileURLToPath(new URL(".", import.meta.url));
+const evidence = process.env["TASKWRIGHT_EXIT_EVIDENCE_DIR"];
+let fixture: Fixture;
+let app: { appName: string; bundleId: string };
+let work: string;
+
+function running(appName: string): boolean {
+  try {
+    return execFileSync("pgrep", ["-x", appName], { encoding: "utf8" }).trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
+describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → macOS flow (local macOS run)", () => {
+  beforeAll(async () => {
+    const web = (await import(pathToFileURL(resolve(here, "../../../fixtures/web/server.mjs")).href)) as {
+      startWebFixtureServer(): Promise<Fixture>;
+    };
+    const mac = (await import(pathToFileURL(resolve(here, "../../../fixtures/macos-app/build.mjs")).href)) as {
+      buildMacosFixtureApp(): { appName: string; bundleId: string };
+    };
+    fixture = await web.startWebFixtureServer();
+    app = mac.buildMacosFixtureApp();
+    work = mkdtempSync(join(tmpdir(), "tw-phase0-exit-mac-"));
+    if (evidence) mkdirSync(evidence, { recursive: true });
+  });
+
+  afterAll(async () => {
+    await fixture?.close();
+    if (work) rmSync(work, { recursive: true, force: true });
+  });
+
+  it("submits on the web fixture, enters the confirmation in the macOS fixture app, and closes the app", async () => {
+    const { kernel, web, desktop } = await createExitKernel({ journal: join(work, "hybrid.db"), secret: SECRET, desktop: true });
+    if (!desktop) throw new Error("the desktop driver is required on macOS");
+    const permissions = await desktop.getPermissions();
+    expect(permissions.accessibility, "grant Accessibility to the terminal or app running this test").toBe("granted");
+
+    // Evidence: just before Taskwright closes a window it launched, save a screenshot of that window only.
+    // Best effort: window screenshots need the macOS Screen Recording permission, which is not required to pass.
+    const shots: Record<string, string> = {};
+    const keep = async (name: string, capture: (() => Promise<Uint8Array>) | undefined) => {
+      if (!evidence || !capture) return;
+      try {
+        writeFileSync(join(evidence, name), await capture());
+        shots[name] = "saved";
+      } catch (error) {
+        shots[name] = `not saved: ${error instanceof Error ? error.message : String(error)}`;
+      }
+    };
+    const closePage = web.closePage.bind(web);
+    web.closePage = async (id) => {
+      await keep("web-portal-final.png", web.captureScreenshot && (() => web.captureScreenshot?.(id) as Promise<Uint8Array>));
+      return closePage(id);
+    };
+    const closeApp = desktop.closeApp.bind(desktop);
+    desktop.closeApp = async (id, options) => {
+      await keep(
+        "macos-fixture-final.png",
+        desktop.captureScreenshot && (() => desktop.captureScreenshot?.(id) as Promise<Uint8Array>),
+      );
+      return closeApp(id, options);
+    };
+
+    try {
+      const runtime = createRuntime({ kernel, project: "phase0-exit", environment: "macos-local" });
+      const outcome = await runtime.run(
+        hybridInvoice,
+        { portal: fixture.url, invoice: "INV-HYBRID-1", amount: 450, desktop: true, desktopApp: app.bundleId },
+        { runId: "hybrid-1", trigger: { kind: "test" } },
+      );
+      expect(outcome, JSON.stringify(outcome)).toMatchObject({
+        status: "completed",
+        result: {
+          portal: expect.stringContaining("INV-HYBRID-1"),
+          desktop: expect.stringContaining("Submitted: INV-HYBRID-1"),
+        },
+      });
+      expect(fixture.submissions.filter((s) => s.invoiceNumber === "INV-HYBRID-1")).toHaveLength(1);
+      const summary = await runtime.eventSummary("hybrid-1");
+      expect(summary).toMatchObject({ model_calls: 0, steps_failed: 0 });
+      expect(running(app.appName)).toBe(false); // the app the flow launched was closed
+      await kernel.createDriverSecretResolver().resolve("PORTAL_API_SECRET");
+      expect(kernel.masker.scanDirectory(work, [SECRET])).toEqual([]);
+      if (evidence) {
+        writeFileSync(join(evidence, "hybrid-run.json"), JSON.stringify({ outcome, summary, shots }, null, 2));
+        expect(kernel.masker.scanDirectory(evidence, [SECRET])).toEqual([]);
+      }
+    } finally {
+      await kernel.dispose();
+      expect(running(app.appName)).toBe(false);
+    }
+  }, 180_000);
+});
