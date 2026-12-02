@@ -1,0 +1,89 @@
+name: web-fixtures
+
+# Runs Chromium browser integration & Provider TCK tests only when browser-related
+# packages or fixtures change, so other PRs never pay for a browser download.
+# CI budget: ubuntu-latest only, timeout-minutes: 10, cancel-in-progress concurrency.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "plugins/provider-playwright/**"
+      - "packages/provider-tck/**"
+      - "packages/protocol/**"
+      - "fixtures/web/**"
+      - ".github/workflows/web-fixtures.yml"
+  push:
+    branches: [main]
+    paths:
+      - "plugins/provider-playwright/**"
+      - "packages/provider-tck/**"
+      - "packages/protocol/**"
+      - "fixtures/web/**"
+      - ".github/workflows/web-fixtures.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-fixtures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Read exact Playwright version from lockfile
+        id: pw
+        run: |
+          VERSION=$(node -e '
+            const fs = require("node:fs");
+            const lock = fs.readFileSync("pnpm-lock.yaml", "utf8");
+            const m = /playwright@([0-9]+\.[0-9]+\.[0-9]+)/.exec(lock);
+            if (!m) process.exit(1);
+            console.log(m[1]);
+          ')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium headless shell
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-shell
+
+      - name: Install Chromium headless shell
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @taskwright/provider-playwright exec playwright install --with-deps --only-shell chromium
+
+      - name: Install Chromium OS dependencies (cache hit)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @taskwright/provider-playwright exec playwright install-deps chromium
+
+      - name: Build workspace
+        run: pnpm build
+
+      - name: Run Playwright provider TCK & web fixture integration tests
+        env:
+          TASKWRIGHT_TEST_ARTIFACTS_DIR: ${{ runner.temp }}/web-fixtures-artifacts
+        run: pnpm --filter @taskwright/provider-playwright run test:browser
+
+      - name: Upload failure screenshots and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-fixtures-failure-artifacts
+          path: ${{ runner.temp }}/web-fixtures-artifacts
+          retention-days: 7
+          if-no-files-found: ignore
