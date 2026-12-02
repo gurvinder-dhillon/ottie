@@ -6,36 +6,36 @@
     "unsigned": "exit -9",
     "adhoc": "exit 0",
     "spctl ad-hoc": "rejected",
-    "adhoc + quarantine (as if downloaded by a browser)": "exit -9 "
+    "adhoc + quarantine (as if downloaded by a browser)": "skipped (pass --gatekeeper-dialog; it pops up a dialog). Last result: killed (exit -9)"
   },
   "timings": {
     "A/node pip install": {
-      "ms": 325
+      "ms": 350
     },
     "A/node": {
-      "firstMs": 922,
+      "firstMs": 1081,
       "medianMs": 21,
       "runs": 5
     },
     "A/bun pip install": {
-      "ms": 305
+      "ms": 314
     },
     "A/bun": {
-      "firstMs": 598,
-      "medianMs": 10,
+      "firstMs": 767,
+      "medianMs": 11,
       "runs": 5
     },
     "B/download taskwright install": {
-      "ms": 146
+      "ms": 161
     },
     "B/download": {
-      "firstMs": 863,
-      "medianMs": 21,
+      "firstMs": 866,
+      "medianMs": 23,
       "runs": 5
     },
     "B/download air-gapped": {
-      "firstMs": 868,
-      "medianMs": 21,
+      "firstMs": 873,
+      "medianMs": 22,
       "runs": 5
     }
   },
@@ -113,12 +113,12 @@
     {
       "name": "B/download: tampered download is rejected and nothing is cached",
       "ok": true,
-      "detail": "error: checksum mismatch for http://127.0.0.1:51098/node-darwin-arm64: got 06c7b82cec07bb7d81a3f373933cb1a2c46e9a9090f3f"
+      "detail": "error: checksum mismatch for http://127.0.0.1:51363/node-darwin-arm64: got 06c7b82cec07bb7d81a3f373933cb1a2c46e9a9090f3f"
     },
     {
       "name": "B/download: offline install fails cleanly and points to TASKWRIGHT_KERNEL",
       "ok": true,
-      "detail": "error: could not download the kernel from http://127.0.0.1:51093/node-darwin-arm64 (<urlopen error [Errno 61] Connection refused>). On an of"
+      "detail": "error: could not download the kernel from http://127.0.0.1:51359/node-darwin-arm64 (<urlopen error [Errno 61] Connection refused>). On an of"
     },
     {
       "name": "B/download: air-gapped install works via TASKWRIGHT_KERNEL with no network",

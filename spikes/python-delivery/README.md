@@ -18,6 +18,7 @@ node scripts/fetch.mjs                   # official Node v26.13.0 archives, SHA-
 node scripts/build.mjs                   # Node SEA + Bun executables for macOS, Linux and Windows
 python3 -I scripts/build_wheels.py       # option A wheels (per platform) and the option B wheel
 python3 -I scripts/e2e.py                # installs each wheel into a fresh venv and calls the kernel
+                                         # add --gatekeeper-dialog on macOS to re-test a quarantined copy (shows a dialog)
 ```
 
 The kernel is a stand-in (`kernel/main.mjs`, JSON-RPC over stdio): what matters for delivery is the embedded runtime, not the kernel's code. The wheel builder and the tests use only the Python standard library. Linux runs in CI (`.github/workflows/spike-g-s03.yml`, `ubuntu-latest`, only on changes to this folder).
@@ -86,6 +87,25 @@ So ad-hoc signing is enough for both options as long as the kernel arrives throu
 | Corporate proxies / PyPI mirrors | work as for any wheel                               | the kernel host must be reachable or mirrored separately                                   |
 | Release work                     | build one wheel per platform                        | publish binaries + manifest, keep URLs alive                                               |
 | macOS signing                    | ad-hoc enough                                       | ad-hoc enough for installer downloads; Developer ID for manual downloads                   |
+
+## Operational consequences of bundling a runtime
+
+**The Gatekeeper dialog seen during the spike.** One macOS check deliberately marks a temporary copy of the kernel as downloaded by a browser (the `com.apple.quarantine` attribute) to see what Gatekeeper does. Gatekeeper refuses to run an ad-hoc signed, quarantined executable and shows a "Not Opened … Move to Trash" dialog. That check is now opt-in (`--gatekeeper-dialog`), since it pops up a window on the developer's screen.
+
+**Will users see it?** Not when they install with pip or `taskwright install`: neither sets the quarantine attribute (tested), so the ad-hoc signed kernel runs. They would see it if they download a kernel binary with a browser, AirDrop or a chat app, for example for a manual air-gapped install. The fix is to sign the macOS kernel with an Apple Developer ID and notarize it in the release pipeline, which also helps enterprises whose device management rejects unsigned code. Tracked in PH1-T23.
+
+**Security updates for the embedded Node.** Yes: bundling Node means we own its patching, as Playwright, Electron apps and every single-executable tool do. Option B does not avoid this (it still ships Node). What it takes, tracked in PH1-T23:
+
+- Bundle an LTS line of Node and release a patched build within a stated window after each Node security release; a scheduled check flags when the bundled version has a published security release.
+- Pin and record the exact Node version in each release.
+- Let enterprises that patch Node themselves run a kernel built on their own managed Node via `TASKWRIGHT_KERNEL`.
+
+**Enterprise scanners.** Scanners (Trivy, Grype, Snyk, Defender and others) will find the embedded Node in the wheel and report any CVEs for that Node version, so a stale runtime would be flagged. Being current is the main answer; the rest is evidence that makes reviews easy (PH1-T23):
+
+- A CycloneDX SBOM per release listing Node and every npm and Python dependency, with VEX statements for findings that do not apply.
+- PyPI Trusted Publishing with build-provenance attestations, and published checksums.
+- Developer ID signing and notarization on macOS, Authenticode signing on Windows (SmartScreen and Defender reputation; the Windows run checks unsigned behaviour).
+- CI scans of the built wheels that fail on high or critical findings.
 
 ## Decision
 

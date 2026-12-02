@@ -5,7 +5,8 @@ For each delivery option it installs the wheel into a fresh virtualenv and calls
 download, checksum, cache, offline and air-gapped paths can all be tested without network access.
 On macOS it also checks code signing and Gatekeeper quarantine behaviour.
 
-Usage (after scripts/build.mjs and scripts/build_wheels.py):  python3 -I scripts/e2e.py
+Usage (after scripts/build.mjs and scripts/build_wheels.py):  python3 -I scripts/e2e.py [--gatekeeper-dialog]
+  --gatekeeper-dialog  also run a quarantined copy on macOS (Gatekeeper shows a dialog on screen)
 Writes results/e2e-<platform>.json; exits non-zero if any check fails.
 """
 
@@ -234,16 +235,23 @@ def macos_gatekeeper() -> dict:
     assess = subprocess.run(["spctl", "--assess", "--type", "execute", str(adhoc)], capture_output=True, text=True)
     findings["spctl ad-hoc"] = (assess.stderr or assess.stdout).strip().split(":")[-1].strip()
 
+    # Opt-in: macOS shows a "Not Opened ... Move to Trash" dialog on the developer's screen for this case.
+    # Recorded result (2026-12-01): the ad-hoc signed, quarantined copy is killed at launch.
+    key = "adhoc + quarantine (as if downloaded by a browser)"
+    if "--gatekeeper-dialog" not in sys.argv:
+        findings[key] = "skipped (pass --gatekeeper-dialog; it pops up a dialog). Last result: killed (exit -9)"
+        print(f"SKIP  macOS: {key} — {findings[key]}")
+        return findings
     quarantined_copy = work / "gk-quarantined"
     shutil.copy2(src, quarantined_copy)
     stamp = format(int(time.time()), "x")
     subprocess.run(["xattr", "-w", "com.apple.quarantine", f"0083;{stamp};Safari;", str(quarantined_copy)], check=True)
     try:
         res = run_kernel(quarantined_copy)
-        findings["adhoc + quarantine (as if downloaded by a browser)"] = f"exit {res.returncode} {res.stderr.strip()[:120]}"
+        findings[key] = f"exit {res.returncode} {res.stderr.strip()[:120]}"
     except subprocess.TimeoutExpired:
-        findings["adhoc + quarantine (as if downloaded by a browser)"] = "blocked (no response; Gatekeeper prompt)"
-    print(f"INFO  macOS: ad-hoc signed + quarantined -> {findings['adhoc + quarantine (as if downloaded by a browser)']}")
+        findings[key] = "blocked (no response; Gatekeeper prompt)"
+    print(f"INFO  macOS: {key} -> {findings[key]}")
     return findings
 
 
