@@ -1,0 +1,350 @@
+import { performance } from "node:perf_hooks";
+import { describe, expect, it } from "vitest";
+import type { ActionRequest, ActionResult, DriverProvider, UiNode } from "@taskwright/protocol";
+import {
+  LocatorTimeoutError,
+  SelectorParseError,
+  StrictModeViolationError,
+  createLocator,
+  isActionable,
+  matchSelector,
+  parseSelector,
+} from "./index.js";
+
+function node(ref: string, role: UiNode["role"], extra: Partial<UiNode> = {}): UiNode {
+  const children = extra.children;
+  return {
+    ref,
+    role,
+    states: { enabled: true, visible: true, focused: false },
+    hasChildren: Boolean(children && children.length > 0),
+    ...extra,
+  };
+}
+
+function build2000NodeTree(): { root: UiNode; totalNodes: number } {
+  // 1 window + 1 toolbar (10 buttons) + 1 table (248 rows * 8 nodes = 1984) + 1 dialog (4 nodes) = 2000 nodes
+  const toolbarButtons: UiNode[] = [];
+  for (let i = 0; i < 10; i++) {
+    toolbarButtons.push(node(`@b:tb-${i}`, "button", { name: `Tool ${i}` }));
+  }
+
+  const rows: UiNode[] = [];
+  for (let r = 0; r < 248; r++) {
+    const cells: UiNode[] = [];
+    for (let c = 0; c < 6; c++) {
+      cells.push(
+        node(`@b:r${r}-c${c}`, "cell", {
+          name: `Cell ${r}-${c}`,
+          value: `val-${r}-${c}`,
+        }),
+      );
+    }
+    cells.push(
+      node(`@b:r${r}-btn`, "button", {
+        name: r === 240 ? "Post Invoice" : `Edit ${r}`,
+      }),
+    );
+    rows.push(
+      node(`@b:row-${r}`, "row", {
+        name: `Row ${r}`,
+        children: cells,
+      }),
+    );
+  }
+
+  const dialog = node("@b:dialog", "dialog", {
+    name: "Confirm Payment",
+    children: [
+      node("@b:dlg-text", "text", { name: "Proceed with payment?" }),
+      node("@b:dlg-cancel", "button", { name: "Cancel" }),
+      node("@b:dlg-ok", "button", { name: "Confirm" }),
+    ],
+  });
+
+  const root = node("@b:root", "window", {
+    name: "ERP Workspace",
+    children: [
+      node("@b:toolbar", "toolbar", { children: toolbarButtons }),
+      node("@b:table", "table", { name: "Invoices", children: rows }),
+      dialog,
+    ],
+  });
+
+  // Count nodes to guarantee exact >= 2,000 size.
+  let totalNodes = 0;
+  const stack: UiNode[] = [root];
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (!cur) continue;
+    totalNodes++;
+    if (cur.children) {
+      for (const ch of cur.children) stack.push(ch);
+    }
+  }
+
+  return { root, totalNodes };
+}
+
+describe("@taskwright/locators", () => {
+  describe("parseSelector", () => {
+    it("parses chained role, name, text, automationId, and nth locators", () => {
+      const parsed = parseSelector("role=dialog[name='Confirm'] >> role=row[nth=1] >> role=button[name~='Post']");
+      expect(parsed.segments).toEqual([
+        { role: "dialog", name: "Confirm", nameExact: true },
+        { role: "row", nth: 1 },
+        { role: "button", name: "Post", nameExact: false },
+      ]);
+
+      const textSel = parseSelector(`text="Total: $42" >> id=submit-btn`);
+      expect(textSel.segments).toEqual([{ text: "Total: $42", textExact: true }, { automationId: "submit-btn" }]);
+    });
+
+    it("rejects empty selectors, unknown roles, and unclosed quotes/brackets", () => {
+      expect(() => parseSelector("")).toThrow(SelectorParseError);
+      expect(() => parseSelector("role=notarole")).toThrow(SelectorParseError);
+      expect(() => parseSelector("role=button[name='unterminated")).toThrow(SelectorParseError);
+      expect(() => parseSelector("role=button[name='ok'")).toThrow(SelectorParseError);
+      expect(() => parseSelector("role=button[nth=-1]")).toThrow(SelectorParseError);
+    });
+  });
+
+  describe("matchSelector", () => {
+    const tree = node("@w:0", "window", {
+      name: "App",
+      children: [
+        node("@d:1", "dialog", {
+          name: "Invoice",
+          children: [
+            node("@r:0", "row", {
+              children: [
+                node("@c:0", "cell", { name: "Amount", value: "$100" }),
+                node("@b:0", "button", { name: "Post" }),
+              ],
+            }),
+            node("@r:1", "row", {
+              children: [
+                node("@c:1", "cell", { name: "Amount", value: "$250" }),
+                node("@b:1", "button", { name: "Post", automationId: "post-2" }),
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+
+    it("matches chained locators with nth and text/value filters", () => {
+      expect(matchSelector(tree, "role=dialog[name='Invoice'] >> role=button[name='Post']").map((n) => n.ref)).toEqual([
+        "@b:0",
+        "@b:1",
+      ]);
+
+      expect(
+        matchSelector(tree, "role=dialog[name='Invoice'] >> role=row[nth=1] >> role=button[name='Post']").map(
+          (n) => n.ref,
+        ),
+      ).toEqual(["@b:1"]);
+
+      expect(matchSelector(tree, "text='$250'").map((n) => n.ref)).toEqual(["@c:1"]);
+
+      expect(matchSelector(tree, "id=post-2").map((n) => n.ref)).toEqual(["@b:1"]);
+    });
+
+    it("matches a 2,000-node tree in under 2 ms (median)", () => {
+      const { root, totalNodes } = build2000NodeTree();
+      expect(totalNodes).toBeGreaterThanOrEqual(2000);
+
+      const parsed = parseSelector("role=table[name='Invoices'] >> role=row >> role=button[name='Post Invoice']");
+
+      // Warm up JIT
+      for (let i = 0; i < 20; i++) {
+        matchSelector(root, parsed);
+      }
+
+      const timings: number[] = [];
+      for (let i = 0; i < 100; i++) {
+        const start = performance.now();
+        const found = matchSelector(root, parsed);
+        timings.push(performance.now() - start);
+        expect(found).toHaveLength(1);
+        expect(found[0]?.ref).toBe("@b:r240-btn");
+      }
+
+      timings.sort((a, b) => a - b);
+      const medianMs = timings[Math.floor(timings.length / 2)] ?? Infinity;
+      expect(medianMs).toBeLessThan(2.0);
+    });
+  });
+
+  describe("Locator auto-wait, actionability, strict mode, and STALE_REF retry", () => {
+    it("auto-waits for an element to appear and become visible + enabled", async () => {
+      let snapshotCalls = 0;
+      const performed: Array<{ ref: string; action: ActionRequest }> = [];
+
+      const driver: DriverProvider = {
+        id: "mock",
+        capabilities: {
+          backgroundActions: true,
+          skeletonDrill: false,
+          nativeQueryPushdown: false,
+          screenshots: false,
+        },
+        canHandle: () => 100,
+        listTargets: async () => [],
+        snapshot: async () => {
+          snapshotCalls++;
+          if (snapshotCalls === 1) {
+            return {
+              snapshotId: `s-${snapshotCalls}`,
+              root: node("@r", "window", { children: [] }),
+            };
+          }
+          if (snapshotCalls === 2) {
+            return {
+              snapshotId: `s-${snapshotCalls}`,
+              root: node("@r", "window", {
+                children: [
+                  node("@btn-1", "button", {
+                    name: "Submit",
+                    states: { enabled: false, visible: true, focused: false },
+                  }),
+                ],
+              }),
+            };
+          }
+          return {
+            snapshotId: `s-${snapshotCalls}`,
+            root: node("@r", "window", {
+              children: [
+                node("@btn-1", "button", {
+                  name: "Submit",
+                  states: { enabled: true, visible: true, focused: false },
+                }),
+              ],
+            }),
+          };
+        },
+        perform: async (_targetId, ref, action): Promise<ActionResult> => {
+          performed.push({ ref, action });
+          return { ok: true };
+        },
+      };
+
+      const loc = createLocator(driver, "t1", "role=button[name='Submit']", {
+        timeoutMs: 1_000,
+        pollIntervalMs: 10,
+      });
+
+      const res = await loc.click();
+      expect(res.ok).toBe(true);
+      expect(snapshotCalls).toBe(3);
+      expect(performed).toEqual([{ ref: "@btn-1", action: { kind: "click" } }]);
+    });
+
+    it("transparently re-snapshots and retries on STALE_REF", async () => {
+      let snapGen = 0;
+      let performAttempts = 0;
+      const attemptedRefs: string[] = [];
+
+      const driver: DriverProvider = {
+        id: "mock",
+        capabilities: {
+          backgroundActions: true,
+          skeletonDrill: false,
+          nativeQueryPushdown: false,
+          screenshots: false,
+        },
+        canHandle: () => 100,
+        listTargets: async () => [],
+        snapshot: async () => {
+          snapGen++;
+          return {
+            snapshotId: `s-${snapGen}`,
+            root: node("@r", "window", {
+              children: [node(`@s${snapGen}:btn`, "button", { name: "Save" })],
+            }),
+          };
+        },
+        perform: async (_targetId, ref): Promise<ActionResult> => {
+          performAttempts++;
+          attemptedRefs.push(ref);
+          if (performAttempts < 3) {
+            return {
+              ok: false,
+              error: {
+                code: "STALE_REF",
+                message: "Snapshot invalidated",
+                retryable: true,
+              },
+            };
+          }
+          return { ok: true, value: "saved" };
+        },
+      };
+
+      const loc = createLocator(driver, "t1", "role=button[name='Save']", {
+        timeoutMs: 1_000,
+        pollIntervalMs: 10,
+      });
+
+      const res = await loc.click();
+      expect(res).toEqual({ ok: true, value: "saved" });
+      expect(attemptedRefs).toEqual(["@s1:btn", "@s2:btn", "@s3:btn"]);
+    });
+
+    it("throws StrictModeViolationError on multiple matches and LocatorTimeoutError on timeout", async () => {
+      const driver: DriverProvider = {
+        id: "mock",
+        capabilities: {
+          backgroundActions: true,
+          skeletonDrill: false,
+          nativeQueryPushdown: false,
+          screenshots: false,
+        },
+        canHandle: () => 100,
+        listTargets: async () => [],
+        snapshot: async () => ({
+          snapshotId: "s-1",
+          root: node("@r", "window", {
+            children: [node("@b1", "button", { name: "Delete" }), node("@b2", "button", { name: "Delete" })],
+          }),
+        }),
+        perform: async () => ({ ok: true }),
+      };
+
+      const ambiguous = createLocator(driver, "t1", "role=button[name='Delete']", {
+        timeoutMs: 100,
+        pollIntervalMs: 10,
+      });
+      await expect(ambiguous.click()).rejects.toBeInstanceOf(StrictModeViolationError);
+
+      // Narrowing with .nth(1) succeeds.
+      expect((await ambiguous.nth(1).click()).ok).toBe(true);
+
+      // Missing element times out.
+      const missing = createLocator(driver, "t1", "role=button[name='Missing']", {
+        timeoutMs: 60,
+        pollIntervalMs: 10,
+      });
+      await expect(missing.click()).rejects.toBeInstanceOf(LocatorTimeoutError);
+
+      // Actionability helper check.
+      expect(
+        isActionable(
+          node("@x", "button", {
+            states: { visible: true, enabled: false, focused: false },
+          }),
+          "read",
+        ),
+      ).toBe(true);
+      expect(
+        isActionable(
+          node("@x", "button", {
+            states: { visible: true, enabled: false, focused: false },
+          }),
+          "click",
+        ),
+      ).toBe(false);
+    });
+  });
+});
