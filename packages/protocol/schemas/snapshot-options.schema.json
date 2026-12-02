@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://taskwright.dev/schemas/v0.1.0/snapshot-options.schema.json",
+  "title": "SnapshotOptions",
+  "x-protocol-version": "0.1.0",
+  "type": "object",
+  "properties": {
+    "skeleton": {
+      "type": "boolean"
+    },
+    "rootRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "maxDepth": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://taskwright.dev/schemas/v0.1.0/ui-node.schema.json",
+  "title": "UiNode",
+  "x-protocol-version": "0.1.0",
+  "type": "object",
+  "properties": {
+    "ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "window",
+        "dialog",
+        "button",
+        "textbox",
+        "checkbox",
+        "radio",
+        "combobox",
+        "menu",
+        "menuitem",
+        "tab",
+        "table",
+        "row",
+        "cell",
+        "link",
+        "text",
+        "image",
+        "tree",
+        "treeitem",
+        "toolbar",
+        "custom"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "value": {
+      "type": "string"
+    },
+    "automationId": {
+      "type": "string"
+    },
+    "bounds": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": ["x", "y", "w", "h"],
+      "additionalProperties": false
+    },
+    "states": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "focused": {
+          "type": "boolean"
+        },
+        "checked": {
+          "type": "boolean"
+        }
+      },
+      "required": ["enabled", "visible", "focused"],
+      "additionalProperties": false
+    },
+    "hasChildren": {
+      "type": "boolean"
+    },
+    "children": {
+      "type": "array",
+      "items": {
+        "$ref": "#"
+      }
+    },
+    "nativeAttrs": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    }
+  },
+  "required": ["ref", "role", "states", "hasChildren"],
+  "additionalProperties": false
+}
