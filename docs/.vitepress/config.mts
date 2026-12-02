@@ -71,6 +71,10 @@ export default withMermaid({
             text: "ADR-006: Replaceable Services",
             link: "/architecture/adr/ADR-006-replaceable-services",
           },
+          {
+            text: "ADR-007: Scale-Out & Operations",
+            link: "/architecture/adr/ADR-007-scale-out-and-operations",
+          },
         ],
       },
       {
