@@ -26,17 +26,18 @@ If code and docs disagree, stop and raise it; do not silently pick one.
 4. **Security.** Follow the threat model. No secrets in code, fixtures, logs, traces, lockfiles or test results. Only permissive dependencies (Apache-2.0, MIT, BSD, ISC) in core; copyleft only as optional out-of-process plugins.
 5. **Reuse before you build, and respect licences.** Before writing new code, check the issue's **Reference / reuse** section and `docs/architecture/reference-libraries.html`. Each pointer has a level: _depend_, _adapt_ (permissive licences only, verified at the exact version; keep the copyright, add an SPDX header naming the source and a `THIRD_PARTY_NOTICES` entry, and record the source commit in the PR) or _study_ (copyleft or source-available such as AGPL, GPL, SSPL: ideas only, never copy code).
 6. **Keep the core small.** Any new third-party runtime dependency in a core package (`packages/`) needs a recorded reason in its PR; a framework-level dependency needs an ADR. Prefer platform features (`node:sqlite`, `AsyncDisposableStack`) and thin adapters over frameworks (ADR-006).
+   Every publishable package carries publish metadata (README, description, repository, `files`, `engines`); `pnpm check:packages` enforces it. Examples and templates are `private`.
 7. **Desktop automation safety.** Automation that drives real apps on a developer machine may only act on apps it launched itself (for agent-desktop: `launch --no-attach`), must close them in a `finally` block, and must never write raw snapshots or screenshots of other apps to disk.
 
 ## Repository layout
 
 ```
-packages/   TypeScript core: protocol (public contracts), core (kernel, hosts, service registry), locators, mcp
+packages/   TypeScript packages: protocol (public contracts), core (kernel, hosts, service registry), locators, mcp,
+            create-taskwright (`npm create` templates for packs and plugins; placeholder `__name__`)
 python/     Python packages, e.g. taskwright-plugin (stdio plugin helper, standard library only)
-templates/  Starting points for community packs and plugins (`pack`, `driver-plugin`); placeholder `__name__`
-examples/   Generated from templates/ and tested in CI; never edit by hand (regenerate instead)
-docs/       HTML documentation portal (hand-written; nav lives in docs/assets/app.js)
-scripts/    Repository tooling (e.g. scripts/check-docs.mjs, scripts/new-from-template.mjs)
+examples/   Generated from the create-taskwright templates and tested in CI; never edit by hand (edit the template)
+docs/       HTML documentation portal (hand-written; nav lives in docs/assets/app.js; moving to VitePress in PH0-T20)
+scripts/    Repository tooling: check-docs, check-packages, e2e-create, and roadmap/ (issues and roadmap generator)
 spikes/     Time-boxed, reproducible experiments for gate spikes; not product code (see below)
 .github/    Issue and PR templates, workflows
 ```
@@ -58,9 +59,13 @@ A spike answers one question from a `G-Sxx` issue with runnable evidence. Spikes
 ```bash
 pnpm install && pnpm build && pnpm test            # TypeScript packages and examples
 pnpm lint && pnpm typecheck                         # ESLint (no non-null assertions) and tsc
-pnpm check:templates                                # examples/ still match templates/
-node scripts/new-from-template.mjs pack my-pack     # start a new pack (or driver-plugin) from a template
-uv run pytest && uv run ruff check python           # Python helper tests and lint
+pnpm check:templates                                # examples/ still match the create-taskwright templates
+pnpm check:packages --pack                          # publish metadata and npm pack contents (after build)
+pnpm test:e2e-create                                # a generated pack and driver install from tarballs and pass
+pnpm new pack my-pack                               # new example from a template (or driver-plugin)
+uv sync --all-packages && uv run pytest             # Python tests (--all-packages installs python/*)
+uv run ruff check python scripts                    # Python lint
+python3 scripts/roadmap/gen_roadmap.py              # regenerate the roadmap from the issue spec
 node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates
 npx prettier@3.10.1 --check .                       # formatting
 cd spikes/journal && npm run test:inhouse           # ADR-004 crash test, strict (no dependencies)
