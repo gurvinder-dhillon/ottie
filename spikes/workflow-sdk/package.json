@@ -1,0 +1,11 @@
+{
+  "name": "@taskwright/spike-workflow-sdk",
+  "private": true,
+  "version": "0.0.0",
+  "description": "G-S06: Vercel Workflow SDK as the default executor, under the ADR-004 crash test",
+  "type": "module",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "workflow": "5.6.1"
+  }
+}
