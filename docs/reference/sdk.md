@@ -122,6 +122,11 @@ class Locator {
   check(checked?: boolean, options?: LocatorOptions): Promise<void>;
   hover(options?: LocatorOptions): Promise<void>;
   focus(options?: LocatorOptions): Promise<void>;
+  /**
+   * The element's text as the driver's snapshot shows it (its value, else its name). It waits for the element like
+   * an action does, but performs no driver action, so it works for labels that have no interactive handle.
+   */
+  textContent(options?: LocatorOptions): Promise<string>;
   /** Reads the element's text (default), value, name or checked state. */
   read(property?: "text" | "value" | "name" | "checked", options?: LocatorOptions): Promise<unknown>;
   private act;
