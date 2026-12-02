@@ -1,5 +1,12 @@
-// Shared crash test for G-S02 (the ADR-004 contract, Phase 0 subset).
-// Usage: node shared/crash-test.mjs <path/to/run.mjs> [label] [--allow-conservative-pause]
+// SPDX-License-Identifier: Apache-2.0
+// The ADR-004 contract suite (Phase 0 subset), for any executor. Moved here from the G-S02 spike
+// (spikes/journal/shared/crash-test.mjs) in PH0-T05.
+//
+// Usage: node contract/crash-test.mjs <path/to/run.mjs> [label] [--allow-conservative-pause] [--results <file.json>]
+//
+// <run.mjs> runs the fixture workflow (contract/fixture.mjs) on the executor under test:
+//   node run.mjs <workdir>   exits 0 when the run completed, 3 when it paused; KILL_AT=<step>:<point> in its
+//   environment must make it SIGKILL itself at that fault point. See contract/run-journal.mjs.
 //
 // For every step x crash point: start the workflow with KILL_AT=<step>:<point> (expect SIGKILL),
 // restart it, run it a third time, and check the side effects recorded by the external system:
@@ -10,24 +17,28 @@
 //   - an unprotected state-changing step that was interrupted PAUSES the run instead of repeating;
 //   - running a finished run again does nothing.
 //
-// --allow-conservative-pause (ADR-004 §8, for executors that record an attempt before user code runs):
+// --allow-conservative-pause (ADR-004 §9, for executors that record an attempt before user code runs):
 // a run that should have completed may instead pause at the unprotected step, but only if that step and
 // every later step never ran, the earlier steps still meet the rules above, and nothing repeated.
 // A run that repeats a side effect fails in either mode. The in-house journal is tested strict (the default).
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { STEPS, CRASH_POINTS, EXIT, externalSystem } from "./fixture.mjs";
 
 const args = process.argv.slice(2);
 const allowConservativePause = args.includes("--allow-conservative-pause");
-const positional = args.filter((a) => !a.startsWith("--"));
+const resultsFlag = args.indexOf("--results");
+const resultsFile = resultsFlag === -1 ? undefined : resolve(args[resultsFlag + 1]);
+const positional = args.filter((a, i) => !a.startsWith("--") && (resultsFlag === -1 || i !== resultsFlag + 1));
+if (!positional[0]) {
+  console.error("usage: crash-test.mjs <run.mjs> [label] [--allow-conservative-pause] [--results <file.json>]");
+  process.exit(2);
+}
 const runner = resolve(positional[0]);
 const label = positional[1] ?? runner;
-const here = dirname(fileURLToPath(import.meta.url));
 
 function start(dir, env = {}) {
   const r = spawnSync(process.execPath, [runner, dir], {
@@ -155,8 +166,6 @@ const summary = {
   failed: failures,
   cases: results,
 };
-mkdirSync(join(here, "..", "results"), { recursive: true });
-const out = join(here, "..", "results", `${label}.json`);
-writeFileSync(out, JSON.stringify(summary, null, 2) + "\n");
-console.log(`\n${label}: ${summary.passed} passed, ${summary.failed} failed -> ${out}`);
+if (resultsFile) writeFileSync(resultsFile, JSON.stringify(summary, null, 2) + "\n");
+console.log(`\n${label}: ${summary.passed} passed, ${summary.failed} failed${resultsFile ? ` -> ${resultsFile}` : ""}`);
 process.exit(failures ? 1 : 0);

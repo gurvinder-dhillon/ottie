@@ -83,3 +83,28 @@ External executors (the Workflow SDK, Temporal) record an attempt before user co
 
 Evidence: `spikes/journal/results/`, `spikes/workflow-sdk/results/workflow-sdk-conservative.json`, and the G-D02 pull request.
 :::
+
+## 10. Implemented in PH0-T05 (2026-12-02)
+
+::: tip The contract suite now lives with the journal
+`@taskwright/journal` (`packages/journal`) implements sections 2.1 to 2.6 and 2.7 for Phase 0: journaled steps, resume, `readOnly`, `idempotencyKey`, `check` probes, `retry: "never"` and pause instead of repeat. It also adds:
+
+- **Determinism check:** on resume, the nth step must have the same name as the journaled nth step.
+- **Plain-JSON results:** results must be plain JSON, and the error says where they aren't.
+- **Resolving a pause:** a person confirms the result, or allows the step to run again.
+- **Python steps over RPC (§2.6):** `journal/runBegin`, `journal/runEnd`, `journal/stepBegin`, `journal/stepProbed` and `journal/stepComplete`.
+
+The journal is provided as the default `executor` service (ADR-006).
+
+`postCondition` is not part of Phase 0; it arrives with PH1-T02.
+
+**Contract suite:** `packages/journal/contract/crash-test.mjs`, with the fixture in the same folder. CI runs it on every change to the journal:
+
+- The journal passes 21 / 21 in strict mode.
+- Three deliberately broken executors must fail it:
+  - one that journals nothing (21 failures);
+  - a payment step wrongly declared read-only (the 2 payment cases);
+  - an executor that pauses after the payment ran, under `--allow-conservative-pause` (19 failures).
+
+The G-S02 and G-S06 spikes (`spikes/journal`, `spikes/workflow-sdk`) were deleted in the same change, following the spike lifecycle. Their code and result files remain in git history, at commit `a64142b` on `main`.
+:::
