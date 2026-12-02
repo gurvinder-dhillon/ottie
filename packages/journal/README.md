@@ -29,6 +29,17 @@ const outcome = await journal.run("invoice-INV-1", async (ctx) => {
 - **Steps in other processes (ADR-004 §2.6):** `serveJournalRpc` serves the `journal/*` JSON-RPC methods, so a step body can run in Python and its result is journaled by the kernel.
 - **Executor service (ADR-006):** `journalExecutorPlugin({ path })` provides the default `executor` service, and `getExecutor(kernel.services)` returns whichever executor is loaded.
 
+## Several processes
+
+Many processes can share one journal file: the journal waits for locks rather than failing.
+
+Each run has a **lease**, so only one worker runs it at a time:
+
+- A second process gets `RunLeasedError`.
+- A worker whose expired lease was taken over gets `LeaseLostError` before its next write.
+- The owner renews the lease while it runs (`leaseMs`, default 30 s).
+- On the same machine, a crashed owner's run is taken over at once. From another machine, only after the lease expires.
+
 ## Contract suite
 
 `contract/crash-test.mjs` is the ADR-004 contract suite, and every executor must pass it. It kills the process with SIGKILL at 4 points in each of 5 steps, restarts it, runs it again, and counts the real side effects.
