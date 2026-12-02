@@ -46,7 +46,10 @@ function policyOf(policy: z.infer<typeof JournalStepBeginParamsSchema>["policy"]
 /** Maps each `journal/*` method onto the journal. Pure: one request in, one reply out. */
 export function createJournalRpcHandler(journal: Journal): (message: unknown) => JsonRpcReply {
   const handlers: Record<string, Handler> = {
-    [PROTOCOL_METHODS.JOURNAL_RUN_BEGIN]: (p) => journal.beginRun(parsed(JournalRunBeginParamsSchema, p).runId),
+    [PROTOCOL_METHODS.JOURNAL_RUN_BEGIN]: (p) => {
+      const { runId, identity } = parsed(JournalRunBeginParamsSchema, p);
+      return journal.beginRun(runId, identity);
+    },
     [PROTOCOL_METHODS.JOURNAL_RUN_END]: (p) => {
       const { runId, outcome } = parsed(JournalRunEndParamsSchema, p);
       if (outcome.status === "completed") journal.completeRun(runId, outcome.result as Json);

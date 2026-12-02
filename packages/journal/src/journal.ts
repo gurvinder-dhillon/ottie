@@ -14,8 +14,8 @@
 
 import { hostname } from "node:os";
 import { DatabaseSync } from "node:sqlite";
-import { RunEventInputSchema, summarizeRunEvents } from "@taskwright/protocol";
-import type { RunEvent, RunEventInput, RunEventSummary } from "@taskwright/protocol";
+import { RunEventInputSchema, RunIdentitySchema, summarizeRunEvents } from "@taskwright/protocol";
+import type { RunEvent, RunEventInput, RunEventSummary, RunIdentity } from "@taskwright/protocol";
 
 /** A value that can be journaled: what JSON can represent exactly. */
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -76,6 +76,8 @@ export type PauseResolution =
 export interface RunInfo {
   readonly runId: string;
   readonly status: RunStatus;
+  /** Who and what the run belongs to (ADR-007 §2.4). Absent for runs journaled before PH0-T23. */
+  readonly identity?: RunIdentity;
   readonly reason?: string;
   readonly pausedStep?: string;
   readonly createdAt: string;
@@ -125,6 +127,25 @@ export class RunLeasedError extends Error {
 }
 
 /** This process lost its lease (it expired and another worker took the run over); it must stop writing. */
+/** Filters for `listRuns` (ADR-007 §2.3: run queries on the executor contract). */
+export interface RunFilter {
+  readonly project?: string;
+  readonly environment?: string;
+  readonly flowId?: string;
+  readonly status?: RunStatus;
+}
+
+/** A run was resumed under a different project, environment or flow from the one it started with. */
+export class RunIdentityMismatchError extends Error {
+  constructor(runId: string, field: string, journaled: string, given: string) {
+    super(
+      `run "${runId}" belongs to ${field} "${journaled}" but was resumed as ${field} "${given}"; ` +
+        "a run keeps its project, environment and flow for its whole life",
+    );
+    this.name = "RunIdentityMismatchError";
+  }
+}
+
 export class LeaseLostError extends Error {
   constructor(readonly runId: string) {
     super(`this worker no longer owns run "${runId}": its lease expired and another worker took it over`);
@@ -159,7 +180,7 @@ export class JournalValueError extends Error {
   }
 }
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 /** Throws unless `value` survives JSON exactly (no undefined, functions, Dates, Maps, NaN, cycles…). */
 export function assertJson(
@@ -197,6 +218,14 @@ interface RunRow {
   owner_host: string | null;
   owner_pid: number | null;
   lease_until: string | null;
+  project: string | null;
+  environment: string | null;
+  flow_id: string | null;
+  flow_version: string | null;
+  trigger_kind: string | null;
+  trigger_id: string | null;
+  worker_id: string | null;
+  worker_host: string | null;
   reason: string | null;
   paused_step: string | null;
   result: string | null;
@@ -267,7 +296,15 @@ export class Journal implements Disposable {
         owner_id TEXT,
         owner_host TEXT,
         owner_pid INTEGER,
-        lease_until TEXT
+        lease_until TEXT,
+        project TEXT,
+        environment TEXT,
+        flow_id TEXT,
+        flow_version TEXT,
+        trigger_kind TEXT,
+        trigger_id TEXT,
+        worker_id TEXT,
+        worker_host TEXT
       );
       CREATE TABLE IF NOT EXISTS steps (
         run_id TEXT NOT NULL REFERENCES runs (id),
@@ -292,7 +329,7 @@ export class Journal implements Disposable {
         PRIMARY KEY (run_id, seq)
       );
     `);
-    // Version 2 journals have no lease columns yet.
+    // Version 2 journals have no lease columns, and version 3 journals no identity columns.
     const columns = new Set(
       (this.db.prepare("PRAGMA table_info(runs)").all() as Array<{ name: string }>).map((c) => c.name),
     );
@@ -301,10 +338,19 @@ export class Journal implements Disposable {
       ["owner_host", "TEXT"],
       ["owner_pid", "INTEGER"],
       ["lease_until", "TEXT"],
+      ["project", "TEXT"],
+      ["environment", "TEXT"],
+      ["flow_id", "TEXT"],
+      ["flow_version", "TEXT"],
+      ["trigger_kind", "TEXT"],
+      ["trigger_id", "TEXT"],
+      ["worker_id", "TEXT"],
+      ["worker_host", "TEXT"],
     ] as const) {
       if (!columns.has(column)) this.db.exec(`ALTER TABLE runs ADD COLUMN ${column} ${type}`);
     }
     this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    this.db.exec("CREATE INDEX IF NOT EXISTS runs_by_identity ON runs (project, environment, status)");
   }
 
   /** Runs `fn` in a write transaction taken up front (BEGIN IMMEDIATE), so concurrent writers queue. */
@@ -326,8 +372,12 @@ export class Journal implements Disposable {
    * Runs (or resumes) a workflow. Completed steps replay their journaled results; the run ends completed,
    * paused (an unprotected state-changing step was interrupted) or failed (a step or the workflow threw).
    */
-  async run<T extends Json>(runId: string, workflow: Workflow<T>): Promise<RunOutcome<T>> {
-    const begun = this.beginRun(runId);
+  async run<T extends Json>(
+    runId: string,
+    workflow: Workflow<T>,
+    options: { readonly identity?: RunIdentity } = {},
+  ): Promise<RunOutcome<T>> {
+    const begun = this.beginRun(runId, options.identity);
     if (begun.status === "completed") {
       return { status: "completed", runId, result: begun.result as T, resumed: true };
     }
@@ -420,7 +470,10 @@ export class Journal implements Disposable {
   // ---------------------------------------------------------------- primitives (also exposed over RPC)
 
   /** Starts a run, or resumes it. A failed run is resumed (its completed steps replay). */
-  beginRun(runId: string): {
+  beginRun(
+    runId: string,
+    identity?: RunIdentity,
+  ): {
     status: RunStatus;
     resumed: boolean;
     result?: Json;
@@ -428,6 +481,7 @@ export class Journal implements Disposable {
     pausedStep?: string;
   } {
     if (!runId) throw new Error("runId must not be empty");
+    if (identity) RunIdentitySchema.parse(identity);
     // Reading the run and taking its lease are one transaction: two workers can never both take it.
     const begun = this.transaction(() => {
       const row = this.db.prepare("SELECT * FROM runs WHERE id = ?").get(runId) as RunRow | undefined;
@@ -436,14 +490,54 @@ export class Journal implements Disposable {
       if (!row) {
         this.db
           .prepare(
-            `INSERT INTO runs (id, status, created_at, updated_at, owner_id, owner_host, owner_pid, lease_until)
-             VALUES (?, 'running', ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO runs (id, status, created_at, updated_at, owner_id, owner_host, owner_pid, lease_until,
+               project, environment, flow_id, flow_version, trigger_kind, trigger_id, worker_id, worker_host)
+             VALUES (?, 'running', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
-          .run(runId, now, now, this.ownerId, this.ownerHost, this.ownerPid, leaseUntil);
+          .run(
+            runId,
+            now,
+            now,
+            this.ownerId,
+            this.ownerHost,
+            this.ownerPid,
+            leaseUntil,
+            identity?.project ?? null,
+            identity?.environment ?? null,
+            identity?.flow.id ?? null,
+            identity?.flow.version ?? null,
+            identity?.trigger.kind ?? null,
+            identity?.trigger.id ?? null,
+            identity?.worker.id ?? null,
+            identity?.worker.host ?? null,
+          );
         return { row, resumed: false };
       }
+      if (identity) this.assertSameIdentity(runId, row, identity);
       if (row.status === "completed" || row.status === "paused") return { row, resumed: true };
       this.assertLeaseFree(runId, row);
+      if (identity) {
+        // A run keeps its project, environment, flow and trigger; the worker is whoever runs it now.
+        this.db
+          .prepare(
+            `UPDATE runs SET worker_id = ?, worker_host = ?,
+               project = COALESCE(project, ?), environment = COALESCE(environment, ?), flow_id = COALESCE(flow_id, ?),
+               flow_version = COALESCE(flow_version, ?), trigger_kind = COALESCE(trigger_kind, ?),
+               trigger_id = COALESCE(trigger_id, ?)
+             WHERE id = ?`,
+          )
+          .run(
+            identity.worker.id,
+            identity.worker.host,
+            identity.project,
+            identity.environment,
+            identity.flow.id,
+            identity.flow.version,
+            identity.trigger.kind,
+            identity.trigger.id ?? null,
+            runId,
+          );
+      }
       this.db
         .prepare(
           `UPDATE runs SET status = 'running', reason = NULL, paused_step = NULL, updated_at = ?,
@@ -612,6 +706,11 @@ export class Journal implements Disposable {
       if (value !== undefined) compact[key] = value;
     }
     compact["model_calls"] = modelCalls;
+    const who = this.db.prepare("SELECT project, environment, flow_id FROM runs WHERE id = ?").get(runId) as
+      Pick<RunRow, "project" | "environment" | "flow_id"> | undefined;
+    if (who?.project) compact["project"] = who.project;
+    if (who?.environment) compact["environment"] = who.environment;
+    if (who?.flow_id) compact["flow_id"] = who.flow_id;
     const event = compact as unknown as RunEvent;
 
     this.db
@@ -650,10 +749,22 @@ export class Journal implements Disposable {
     return row && toRunInfo(runId, row);
   }
 
-  listRuns(): RunInfo[] {
-    const rows = this.db.prepare("SELECT id, * FROM runs ORDER BY created_at, id").all() as unknown as Array<
-      RunRow & { id: string }
-    >;
+  listRuns(filter: RunFilter = {}): RunInfo[] {
+    const where: string[] = [];
+    const args: string[] = [];
+    for (const [column, value] of [
+      ["project", filter.project],
+      ["environment", filter.environment],
+      ["flow_id", filter.flowId],
+      ["status", filter.status],
+    ] as const) {
+      if (value !== undefined) {
+        where.push(`${column} = ?`);
+        args.push(value);
+      }
+    }
+    const sql = `SELECT id, * FROM runs ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY created_at, id`;
+    const rows = this.db.prepare(sql).all(...args) as unknown as Array<RunRow & { id: string }>;
     return rows.map((row) => toRunInfo(row.id, row));
   }
 
@@ -751,6 +862,16 @@ export class Journal implements Disposable {
     if (row.owner_id !== this.ownerId) throw new LeaseLostError(runId);
   }
 
+  private assertSameIdentity(runId: string, row: RunRow, identity: RunIdentity): void {
+    for (const [field, journaled, given] of [
+      ["project", row.project, identity.project],
+      ["environment", row.environment, identity.environment],
+      ["flow", row.flow_id, identity.flow.id],
+    ] as const) {
+      if (journaled !== null && journaled !== given) throw new RunIdentityMismatchError(runId, field, journaled, given);
+    }
+  }
+
   /**
    * A run's lease is free when nobody holds it, when we hold it, when its owner on this machine has died (so a
    * crashed worker is taken over at once), or when an owner on another machine let it expire. An owner on this
@@ -811,10 +932,23 @@ function elapsedMs(startedIso: string, finished: Date): number {
   return Math.max(0, finished.getTime() - start);
 }
 
+function identityOf(row: RunRow): RunIdentity | undefined {
+  if (!row.project || !row.environment || !row.flow_id || !row.flow_version || !row.trigger_kind) return undefined;
+  return {
+    project: row.project,
+    environment: row.environment,
+    flow: { id: row.flow_id, version: row.flow_version },
+    trigger: { kind: row.trigger_kind, ...(row.trigger_id ? { id: row.trigger_id } : {}) },
+    worker: { id: row.worker_id ?? "unknown", host: row.worker_host ?? "unknown" },
+  };
+}
+
 function toRunInfo(runId: string, row: RunRow): RunInfo {
+  const identity = identityOf(row);
   return {
     runId,
     status: row.status,
+    ...(identity ? { identity } : {}),
     ...(row.reason ? { reason: row.reason } : {}),
     ...(row.paused_step && row.status === "paused" ? { pausedStep: row.paused_step } : {}),
     createdAt: row.created_at,

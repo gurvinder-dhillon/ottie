@@ -136,7 +136,7 @@ describe("run lease", () => {
     expect(b.beginRun("r")).toMatchObject({ status: "completed" }); // released: anyone can read it
   });
 
-  it("upgrades a version 2 journal (no lease columns) in place", () => {
+  it("upgrades a version 2 journal (no lease or identity columns) in place", () => {
     const path = join(workdir(), "journal.db");
     const raw = new DatabaseSync(path);
     raw.exec(`
@@ -153,6 +153,6 @@ describe("run lease", () => {
     const version = (check.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
     check.close();
     expect(columns).toEqual(expect.arrayContaining(["owner_id", "owner_host", "owner_pid", "lease_until"]));
-    expect(version).toBe(3);
+    expect(version).toBe(4);
   });
 });

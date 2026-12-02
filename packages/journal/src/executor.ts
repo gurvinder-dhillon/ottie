@@ -10,20 +10,36 @@ import type {
   RunEventSummary,
   ServiceImplementation,
   ServiceLookup,
+  RunIdentity,
 } from "@taskwright/protocol";
 import { Journal } from "./journal.js";
-import type { Json, JournalOptions, PauseResolution, RunInfo, RunOutcome, StepInfo, Workflow } from "./journal.js";
+import type {
+  Json,
+  JournalOptions,
+  PauseResolution,
+  RunFilter,
+  RunInfo,
+  RunOutcome,
+  StepInfo,
+  Workflow,
+} from "./journal.js";
 
 /** The `executor` service contract. 0.x: it may still change before the public alpha. */
 export const EXECUTOR_SERVICE = "executor";
-export const EXECUTOR_CONTRACT_VERSION = "0.1.0";
+export const EXECUTOR_CONTRACT_VERSION = "0.2.0";
 
 /** What every executor provides. Workflows are functions, so this service is in-process only. */
 export interface ExecutorService {
-  run<T extends Json>(runId: string, workflow: Workflow<T>): Promise<RunOutcome<T>>;
+  /** Runs or resumes `runId`; `identity` is recorded when the run starts and checked when it resumes (ADR-007). */
+  run<T extends Json>(
+    runId: string,
+    workflow: Workflow<T>,
+    options?: { readonly identity?: RunIdentity },
+  ): Promise<RunOutcome<T>>;
   resolvePause(runId: string, resolution: PauseResolution): Promise<void>;
   getRun(runId: string): Promise<RunInfo | undefined>;
-  listRuns(): Promise<RunInfo[]>;
+  /** Runs, optionally filtered by project, environment, flow and status (ADR-007 §2.3). */
+  listRuns(filter?: RunFilter): Promise<RunInfo[]>;
   steps(runId: string): Promise<StepInfo[]>;
   recordEvent(runId: string, event: RunEventInput): Promise<RunEvent>;
   events(runId: string): Promise<RunEvent[]>;
@@ -46,10 +62,10 @@ export function journalExecutorPlugin(options: JournalExecutorOptions): DefinedP
   let journal: Journal | undefined;
   const open = (): Journal => (journal ??= new Journal(path, journalOptions));
   const executor: ExecutorService = {
-    run: (runId, workflow) => open().run(runId, workflow),
+    run: (runId, workflow, options) => open().run(runId, workflow, options),
     resolvePause: async (runId, resolution) => open().resolvePause(runId, resolution),
     getRun: async (runId) => open().getRun(runId),
-    listRuns: async () => open().listRuns(),
+    listRuns: async (filter) => open().listRuns(filter),
     steps: async (runId) => open().steps(runId),
     recordEvent: async (runId, event) => open().recordEvent(runId, event),
     events: async (runId) => open().events(runId),
