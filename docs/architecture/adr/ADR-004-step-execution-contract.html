@@ -70,6 +70,14 @@
       <li>Contract test: a step with <code>check</code> that reports done is not re-executed after a crash (the fixture counts side effects).</li>
     </ul>
 
+    <h2>7. Spike Evidence (G-S02, 2026-12-01)</h2>
+    <div class="callout callout-success">
+      <div class="callout-title">Both proofs above exist and pass</div>
+      <p>Spike <code>spikes/journal/</code> implements the Phase 0 subset on Node's built-in <code>node:sqlite</code> (no dependencies) and passes a shared crash test: SIGKILL at 4 points in each of 5 steps, plus a baseline, <strong>21 / 21</strong>. The test was mutation-tested: removing the pause, re-running completed steps, or ignoring <code>check</code> each make it fail.</p>
+      <p>Pi Durable 1.7.0 was run through the same test. Idiomatic Pi (one phase per step) failed 3 cases: a crash after the effect repeated the invoice and the payment, because a phase re-runs from its top. With the same started-marker / check / pause layer on top it passed 21 / 21, but brings 132 MB of dependencies, an experimental API and no Postgres storage.</p>
+      <p><strong>Decision:</strong> PH0-T05 builds the in-house journal; the crash test becomes this ADR's contract suite. Pi Durable remains the design reference for sleeps, signals and child tasks in Phase 3. Details: <code>spikes/journal/README.md</code>.</p>
+    </div>
+
     <footer class="doc-footer">
       <a href="ADR-003-single-plugin-model.html">← ADR-003 Plugin Model</a>
       <a href="ADR-005-lockfile-format.html">Next: ADR-005 Lockfile →</a>
