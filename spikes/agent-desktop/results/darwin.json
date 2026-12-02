@@ -1,20 +1,20 @@
 {
   "spike": "G-S01",
-  "agentDesktop": {
-    "os": "macos",
-    "target": "aarch64",
-    "version": "1.4.0"
-  },
   "os": {
     "platform": "darwin",
     "release": "25.6.0",
     "arch": "arm64"
   },
   "node": "v26.13.0",
-  "startedAt": "2026-12-02T03:36:07.255Z",
+  "startedAt": "2026-12-02T04:16:06.710Z",
+  "agentDesktop": {
+    "os": "macos",
+    "target": "aarch64",
+    "version": "1.4.0"
+  },
   "firstSnapshotAfterLaunchMs": {
-    "TextEdit": 2264,
-    "Calculator": 2315
+    "TextEdit": 2272,
+    "Calculator": 2322
   },
   "latencyDetail": {
     "version (process start only)": {
@@ -24,32 +24,32 @@
     },
     "snapshot -i TextEdit document": {
       "n": 10,
-      "median": 168,
-      "max": 201
+      "median": 169,
+      "max": 188
     },
     "snapshot -i (full interactive tree)": {
       "n": 10,
-      "median": 178,
-      "max": 199
+      "median": 177,
+      "max": 195
     },
     "snapshot --skeleton -i": {
       "n": 10,
-      "median": 174,
-      "max": 176
+      "median": 175,
+      "max": 177
     },
     "find button by name": {
       "n": 10,
-      "median": 171,
-      "max": 174
+      "median": 177,
+      "max": 179
     },
     "click ref": {
       "n": 10,
       "median": 432,
-      "max": 442
+      "max": 437
     },
     "get ref title": {
       "n": 10,
-      "median": 55,
+      "median": 57,
       "max": 63
     }
   },
@@ -89,17 +89,17 @@
     {
       "name": "TextEdit: document text area found by role",
       "ok": true,
-      "detail": "textfield @s64ouw0cwoss8:e2"
+      "detail": "textfield @s3b820zl28egne:e2"
     },
     {
       "name": "TextEdit: set-value then get returns the same text (headless)",
       "ok": true,
-      "detail": "Taskwright spike 1796182570564"
+      "detail": "Taskwright spike 1796184970005"
     },
     {
       "name": "TextEdit: fresh snapshot shows the new text",
       "ok": true,
-      "detail": "Taskwright spike 1796182570564"
+      "detail": "Taskwright spike 1796184970005"
     },
     {
       "name": "Calculator: launch reports a ready window",
@@ -130,48 +130,48 @@
   "latencyMs": {
     "version": {
       "n": 12,
-      "median": 8.7,
+      "median": 6.8,
       "max": 16
     },
     "status": {
       "n": 1,
-      "median": 30.8,
+      "median": 30.6,
       "max": 31
     },
     "launch": {
       "n": 5,
-      "median": 1012,
-      "max": 1168
+      "median": 1140.9,
+      "max": 1177
     },
     "snapshot": {
       "n": 39,
-      "median": 174.4,
-      "max": 2367
+      "median": 175.3,
+      "max": 2327
     },
     "set-value": {
       "n": 1,
-      "median": 88.5,
-      "max": 88
+      "median": 101.7,
+      "max": 102
     },
     "get": {
       "n": 13,
-      "median": 56.2,
-      "max": 83
+      "median": 56.9,
+      "max": 84
     },
     "close-app": {
       "n": 5,
-      "median": 730.5,
-      "max": 750
+      "median": 722.6,
+      "max": 747
     },
     "click": {
       "n": 17,
-      "median": 431.2,
-      "max": 455
+      "median": 432.3,
+      "max": 458
     },
     "find": {
       "n": 11,
-      "median": 170.6,
-      "max": 174
+      "median": 176.9,
+      "max": 179
     }
   },
   "passed": 11,

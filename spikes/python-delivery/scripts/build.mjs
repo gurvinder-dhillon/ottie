@@ -12,7 +12,22 @@ import { HOST_TARGET, NODE_VERSION, nodeBinaryPath, selectedTargets } from "./fe
 
 const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
 const OUT = join(HERE, "dist", "exe");
-const BUN = join(HERE, "node_modules", ".bin", "bun");
+// Bun's npm package ships a placeholder `bin/bun.exe` that its postinstall replaces with the platform
+// binary from @oven/bun-<platform>. Depending on whether install scripts ran, the real binary is in one
+// of these places; use the first that actually runs.
+const BUN_CANDIDATES = {
+  "darwin-arm64": ["@oven/bun-darwin-aarch64/bin/bun", "bun/bin/bun.exe"],
+  "linux-x64": ["@oven/bun-linux-x64/bin/bun", "bun/bin/bun.exe"],
+  "win-x64": ["@oven/bun-windows-x64/bin/bun.exe", "bun/bin/bun.exe"],
+};
+function resolveBun() {
+  for (const candidate of BUN_CANDIDATES[HOST_TARGET]) {
+    const file = join(HERE, "node_modules", candidate);
+    if (spawnSync(file, ["--version"], { encoding: "utf8" }).status === 0) return file;
+  }
+  throw new Error(`no runnable Bun binary found in node_modules for ${HOST_TARGET}`);
+}
+const BUN = resolveBun();
 const BUN_TARGETS = { "darwin-arm64": "bun-darwin-arm64", "linux-x64": "bun-linux-x64", "win-x64": "bun-windows-x64" };
 const ENTRY = join(HERE, "kernel", "main.mjs");
 const HOST_NODE = nodeBinaryPath(HOST_TARGET);

@@ -7,7 +7,7 @@
 
 Note on the baseline: Playwright for Python actually does both. It bundles its Node driver in platform wheels (A) and downloads browsers on `playwright install` (B).
 
-**Status:** macOS and Linux done. Windows pending: it runs inside the single batched Windows CI run shared with G-S01.
+**Status:** done on macOS (local), Linux ([CI run](https://github.com/gurvinder-dhillon/taskwright/actions/runs/46806145144)) and Windows (the single budgeted [Windows run](https://github.com/gurvinder-dhillon/taskwright/actions/runs/46809093332), shared with G-S01).
 
 ## Run it
 
@@ -39,28 +39,28 @@ Every option A wheel is well under PyPI's default 100 MB per-file limit; the Lin
 
 ### End-to-end checks
 
-| Check                                                                                | macOS 26 arm64 | Linux (ubuntu-latest)                                                                                  |
-| ------------------------------------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------ |
-| A (Node, Bun): kernel installed inside the package, executable bit survives pip      | pass           | pass                                                                                                   |
-| A (Node, Bun): `hello()` round trip through the bundled kernel                       | pass           | pass                                                                                                   |
-| B: before install, `hello` fails with a clear hint                                   | pass           | pass                                                                                                   |
-| B: `taskwright install` downloads, verifies SHA-256, caches per version and platform | pass           | pass                                                                                                   |
-| B: second install reuses the verified cache                                          | pass           | pass                                                                                                   |
-| B: a tampered download is rejected and nothing is cached                             | pass           | pass                                                                                                   |
-| B: offline install fails cleanly and points to `TASKWRIGHT_KERNEL`                   | pass           | pass                                                                                                   |
-| B: air-gapped install via `TASKWRIGHT_KERNEL`, no network                            | pass           | pass                                                                                                   |
-| macOS signing and quarantine checks (below)                                          | pass           | n/a                                                                                                    |
-| Total                                                                                | **19 / 19**    | **14 / 14** ([CI run](https://github.com/gurvinder-dhillon/taskwright/actions/runs/46806145144), 73 s) |
+| Check                                                                                | macOS 26 arm64             | Linux (ubuntu-latest)                                                                               | Windows Server 2025                                                                           |
+| ------------------------------------------------------------------------------------ | -------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| A (Node, Bun): kernel installed inside the package, executable bit survives pip      | pass                       | pass                                                                                                | pass                                                                                          |
+| A (Node, Bun): `hello()` round trip through the bundled kernel                       | pass                       | pass                                                                                                | pass                                                                                          |
+| B: before install, `hello` fails with a clear hint                                   | pass                       | pass                                                                                                | pass                                                                                          |
+| B: `taskwright install` downloads, verifies SHA-256, caches per version and platform | pass                       | pass                                                                                                | pass                                                                                          |
+| B: second install reuses the verified cache                                          | pass                       | pass                                                                                                | pass                                                                                          |
+| B: a tampered download is rejected and nothing is cached                             | pass                       | pass                                                                                                | pass                                                                                          |
+| B: offline install fails cleanly and points to `TASKWRIGHT_KERNEL`                   | pass                       | pass                                                                                                | pass                                                                                          |
+| B: air-gapped install via `TASKWRIGHT_KERNEL`, no network                            | pass                       | pass                                                                                                | pass                                                                                          |
+| Platform security checks (below)                                                     | pass (signing, quarantine) | n/a                                                                                                 | pass (Mark of the Web)                                                                        |
+| Total                                                                                | **19 / 19**                | **14 / 14** ([run](https://github.com/gurvinder-dhillon/taskwright/actions/runs/46806145144), 73 s) | **17 / 17** ([run](https://github.com/gurvinder-dhillon/taskwright/actions/runs/46809093332)) |
 
 ### Start-up (`hello()` in a fresh interpreter)
 
-|                          | macOS: first run after install | macOS: later runs (median) | Linux: first run | Linux: later runs (median) |
-| ------------------------ | ------------------------------ | -------------------------- | ---------------- | -------------------------- |
-| A, Node SEA              | 922 ms                         | 21 ms                      | 22 ms            | 24 ms                      |
-| A, Bun                   | 598 ms                         | 10 ms                      | 16 ms            | 16 ms                      |
-| B, Node SEA (downloaded) | 863 ms                         | 21 ms                      | 25 ms            | 23 ms                      |
+|                          | macOS first run | macOS later (median) | Linux first run | Linux later (median) | Windows first run | Windows later (median) |
+| ------------------------ | --------------- | -------------------- | --------------- | -------------------- | ----------------- | ---------------------- |
+| A, Node SEA              | 922 ms          | 21 ms                | 22 ms           | 24 ms                | 585 ms            | 52 ms                  |
+| A, Bun                   | 598 ms          | 10 ms                | 16 ms           | 16 ms                | 46 ms             | 40 ms                  |
+| B, Node SEA (downloaded) | 863 ms          | 21 ms                | 25 ms           | 23 ms                | 142 ms            | 88 ms                  |
 
-On macOS the first run after install is slow because the OS verifies the large signed binary once; Linux has no such first-run cost. (`results/e2e-darwin-arm64.json`, `results/e2e-linux-x64.json`.)
+On macOS the first run after install is slow because the OS verifies the large signed binary once; Linux has no such cost; Windows sits in between. (`results/e2e-*.json`.)
 
 ### macOS code signing and Gatekeeper
 
@@ -75,6 +75,16 @@ On macOS the first run after install is slow because the OS verifies the large s
 | `spctl --assess` on the ad-hoc signed binary                        | rejected (expected: not notarized)                |
 
 So ad-hoc signing is enough for both options as long as the kernel arrives through pip or our installer. A kernel that a person downloads with a browser (for example a manual air-gapped install) is quarantined and blocked unless it is signed with a Developer ID and notarized.
+
+### Windows: Mark of the Web, SmartScreen and Defender
+
+| Situation                                                                                         | Result                                                                                                           |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Kernel installed by pip (A, Node and Bun) or by `taskwright install` (B)                          | **no Mark of the Web** (`Zone.Identifier` stream absent)                                                         |
+| A kernel that does carry the Mark of the Web (as if downloaded with a browser), started from code | runs (SmartScreen checks programs started from Explorer, not from code)                                          |
+| Defender detections during the run                                                                | none, **but real-time protection was off on the runner**, so this says nothing about a managed enterprise laptop |
+
+So on Windows, too, pip delivery avoids the "downloaded from the internet" path. What this run could not test: Defender real-time scanning of a large unsigned executable, and enterprise application-control policies (AppLocker, WDAC) that may block unsigned executables outright. Both are answered by Authenticode signing, tracked in PH1-T23.
 
 ## Comparison
 
@@ -111,4 +121,4 @@ So ad-hoc signing is enough for both options as long as the kernel arrives throu
 
 **Option A: bundle a Node SEA kernel in per-platform wheels.** `pip install taskwright` just works, including behind mirrors and offline, with one artifact to secure, and every wheel is comfortably under PyPI's limit. Keep `TASKWRIGHT_KERNEL` (tested here) as the override for custom kernels. Prefer Node SEA over Bun: same runtime as the TypeScript kernel and its tests, smaller compressed on Linux and Windows; Bun's faster start-up (10–16 ms vs 21–24 ms warm) does not matter next to UI latency.
 
-Consequences for PH1-T01: build wheels per platform in the release pipeline; ad-hoc sign macOS executables during the build; track wheel size in CI with an alert well below 100 MB; Developer ID signing and notarization only if we ship standalone kernel downloads.
+Consequences for PH1-T01: build wheels per platform in the release pipeline; ad-hoc sign macOS executables during the build so they run at all; track wheel size in CI with an alert well below 100 MB. For enterprise trust, sign the kernel properly (Developer ID + notarization on macOS, Authenticode on Windows), publish an SBOM and keep the embedded Node patched (PH1-T23, #77).

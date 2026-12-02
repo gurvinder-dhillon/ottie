@@ -59,8 +59,15 @@ async function main() {
       writeFileSync(file, data);
     }
     if (!existsSync(nodeBinaryPath(target))) {
-      if (archive.endsWith(".zip")) execFileSync("unzip", ["-q", "-o", archive], { cwd: CACHE });
-      else execFileSync("tar", ["-xJf", archive], { cwd: CACHE });
+      if (process.platform === "win32") {
+        // Windows' own bsdtar reads zip; Git's GNU tar may come first on PATH and cannot, so call it explicitly.
+        const systemTar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+        execFileSync(systemTar, ["-xf", archive], { cwd: CACHE });
+      } else if (archive.endsWith(".zip")) {
+        execFileSync("unzip", ["-q", "-o", archive], { cwd: CACHE });
+      } else {
+        execFileSync("tar", ["-xJf", archive], { cwd: CACHE });
+      }
     }
     console.log(`${target}: ${archive} verified (sha256 ${expected.slice(0, 12)}…)`);
   }

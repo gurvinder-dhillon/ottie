@@ -9,49 +9,22 @@
 //
 // Usage: node spike.mjs [--discover]
 
-import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { arch, platform, release, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ad, baseResults, check, finish, findNode, timed, trimTree, walk, stats } from "./lib.mjs";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-const BIN = join(dirname(createRequire(import.meta.url).resolve("agent-desktop/package.json")), "bin", "agent-desktop");
 const DISCOVER = process.argv.includes("--discover");
 const TEXT_AREA_ROLE = /text ?area|textbox|text_area|textfield/i;
-const BIDI_MARKS = /[‎‏‪-‮]/g;
+const BIDI_MARKS = /[\u200e\u200f\u202a-\u202e]/g;
 const SAMPLES = 10;
 
-const timings = {};
-const checks = [];
 const launchedByUs = new Set();
 const tempDirs = [];
 
 // ---------------------------------------------------------------------------------------------
-// agent-desktop CLI
-
-/** Runs one agent-desktop command and resolves with its JSON envelope. */
-function ad(args, { allowFail = false } = {}) {
-  return new Promise((resolve, reject) => {
-    const started = performance.now();
-    execFile(BIN, args, { timeout: 30_000, maxBuffer: 32 * 1024 * 1024 }, (error, stdout) => {
-      (timings[args[0]] ??= []).push(performance.now() - started);
-      let envelope;
-      try {
-        envelope = JSON.parse(stdout);
-      } catch {
-        reject(new Error(`non-JSON output from "${args[0]}": ${String(stdout).slice(0, 300)} ${error ?? ""}`));
-        return;
-      }
-      if (!envelope.ok && !allowFail) {
-        reject(new Error(`${args.join(" ")} -> ${envelope.error?.code}: ${envelope.error?.message}`));
-        return;
-      }
-      resolve(envelope);
-    });
-  });
-}
+// App lifecycle
 
 /** Starts a fresh instance of an app; refuses to attach to one the user already has open. */
 async function launchFresh(app, extraArgs = []) {
@@ -84,48 +57,6 @@ function tempFile(name, contents) {
 
 // ---------------------------------------------------------------------------------------------
 // Helpers
-
-function check(name, ok, detail = "") {
-  checks.push({ name, ok: Boolean(ok), detail });
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  — ${detail}` : ""}`);
-}
-
-function* walk(node) {
-  if (!node) return;
-  yield node;
-  for (const child of node.children ?? []) yield* walk(child);
-}
-
-function findNode(tree, predicate) {
-  for (const node of walk(tree)) if (predicate(node)) return node;
-  return null;
-}
-
-function trimTree(node, depth = 0) {
-  if (!node || depth > 6) return undefined;
-  return {
-    role: node.role,
-    name: node.name,
-    ...(node.value !== undefined && { value: node.value }),
-    ...(node.ref_id && { ref: node.ref_id }),
-    ...(node.children?.length && { children: node.children.map((c) => trimTree(c, depth + 1)).filter(Boolean) }),
-  };
-}
-
-function stats(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  return {
-    n: sorted.length,
-    median: Math.round(sorted[Math.floor(sorted.length / 2)] * 10) / 10,
-    max: Math.round(sorted.at(-1)),
-  };
-}
-
-async function timed(fn) {
-  const started = performance.now();
-  const value = await fn();
-  return { value, ms: Math.round(performance.now() - started) };
-}
 
 /** Name of the frontmost app, read without any extra permission (macOS). */
 function frontmostApp() {
@@ -262,11 +193,8 @@ async function latencyScenario(results) {
 // Main
 
 const results = {
-  spike: "G-S01",
+  ...baseResults("G-S01"),
   agentDesktop: (await ad(["version"])).data,
-  os: { platform: platform(), release: release(), arch: arch() },
-  node: process.version,
-  startedAt: new Date().toISOString(),
   firstSnapshotAfterLaunchMs: {},
   latencyDetail: {},
   discover: {},
@@ -296,13 +224,4 @@ if (permitted) {
 }
 for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
 
-results.checks = checks;
-results.latencyMs = Object.fromEntries(Object.entries(timings).map(([cmd, ms]) => [cmd, stats(ms)]));
-results.passed = checks.filter((c) => c.ok).length;
-results.failed = checks.length - results.passed;
-
-mkdirSync(join(HERE, "results"), { recursive: true });
-const out = join(HERE, "results", `${platform()}${DISCOVER ? "-discover" : ""}.json`);
-writeFileSync(out, `${JSON.stringify(results, null, 2)}\n`);
-console.log(`\n${results.passed} passed, ${results.failed} failed -> ${out}`);
-process.exitCode = results.failed ? 1 : 0;
+finish(results, `${process.platform}${DISCOVER ? "-discover" : ""}`);

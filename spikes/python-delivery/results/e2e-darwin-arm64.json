@@ -10,32 +10,32 @@
   },
   "timings": {
     "A/node pip install": {
-      "ms": 350
+      "ms": 323
     },
     "A/node": {
-      "firstMs": 1081,
+      "firstMs": 1068,
       "medianMs": 21,
       "runs": 5
     },
     "A/bun pip install": {
-      "ms": 314
+      "ms": 304
     },
     "A/bun": {
-      "firstMs": 767,
-      "medianMs": 11,
+      "firstMs": 672,
+      "medianMs": 10,
       "runs": 5
     },
     "B/download taskwright install": {
-      "ms": 161
+      "ms": 135
     },
     "B/download": {
-      "firstMs": 866,
-      "medianMs": 23,
+      "firstMs": 852,
+      "medianMs": 22,
       "runs": 5
     },
     "B/download air-gapped": {
-      "firstMs": 873,
-      "medianMs": 22,
+      "firstMs": 862,
+      "medianMs": 21,
       "runs": 5
     }
   },
@@ -113,12 +113,12 @@
     {
       "name": "B/download: tampered download is rejected and nothing is cached",
       "ok": true,
-      "detail": "error: checksum mismatch for http://127.0.0.1:51363/node-darwin-arm64: got 06c7b82cec07bb7d81a3f373933cb1a2c46e9a9090f3f"
+      "detail": "error: checksum mismatch for http://127.0.0.1:51458/node-darwin-arm64: got 06c7b82cec07bb7d81a3f373933cb1a2c46e9a9090f3f"
     },
     {
       "name": "B/download: offline install fails cleanly and points to TASKWRIGHT_KERNEL",
       "ok": true,
-      "detail": "error: could not download the kernel from http://127.0.0.1:51359/node-darwin-arm64 (<urlopen error [Errno 61] Connection refused>). On an of"
+      "detail": "error: could not download the kernel from http://127.0.0.1:51454/node-darwin-arm64 (<urlopen error [Errno 61] Connection refused>). On an of"
     },
     {
       "name": "B/download: air-gapped install works via TASKWRIGHT_KERNEL with no network",
