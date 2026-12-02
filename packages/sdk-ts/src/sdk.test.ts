@@ -17,6 +17,7 @@ import {
   InputValidationError,
   createRuntime,
   journalExecutorPlugin,
+  newRunId,
   workflow,
   z,
 } from "./index.js";
@@ -356,6 +357,59 @@ describe("@taskwright/sdk", () => {
     const outcome = await runtime.run(flow, {}, { runId: "e" });
     expect(outcome).toMatchObject({ status: "failed", error: "ERP rejected the login with pin [REDACTED]" });
     expect(journalContains(db, SECRET)).toBe(false);
+  });
+
+  it("records the run identity: project, environment, flow version, trigger and worker (ADR-007)", async () => {
+    const { kernel } = await setup();
+    const runtime = createRuntime({
+      kernel,
+      project: "acme-finance",
+      environment: "staging",
+      worker: { id: "w-1", host: "build-host" },
+    });
+    const versioned = workflow({
+      id: "t.identity",
+      version: "2.1.0",
+      input: z.object({}),
+      run: (ctx) => ctx.step("only", () => "ok", { readOnly: true }),
+    });
+    await runtime.run(versioned, {}, { runId: "id-1", trigger: { kind: "schedule", id: "nightly" } });
+    const executor = getExecutor(kernel.services);
+    expect((await executor.getRun("id-1"))?.identity).toEqual({
+      project: "acme-finance",
+      environment: "staging",
+      flow: { id: "t.identity", version: "2.1.0" },
+      trigger: { kind: "schedule", id: "nightly" },
+      worker: { id: "w-1", host: "build-host" },
+    });
+    expect((await executor.events("id-1")).every((e) => e.environment === "staging")).toBe(true);
+
+    // Defaults: project "default", environment "dev", trigger "sdk", this host and process.
+    await createRuntime({ kernel }).run(versioned, {}, { runId: "id-2" });
+    expect((await executor.getRun("id-2"))?.identity).toMatchObject({
+      project: "default",
+      environment: "dev",
+      trigger: { kind: "sdk" },
+      worker: { id: expect.stringMatching(/:\d+$/) },
+    });
+    expect((await executor.listRuns({ environment: "staging" })).map((r) => r.runId)).toEqual(["id-1"]);
+    expect(newRunId()).toMatch(/^run_/);
+  });
+
+  it("masks a secret in a trigger id before it is journaled, and refuses an invalid project", async () => {
+    const { kernel, runtime, db } = await setup();
+    await kernel.createDriverSecretResolver().resolve("PORTAL_PIN"); // registers the value with the masker
+    const flow = workflow({ id: "t.trigger", input: z.object({}), run: async () => null });
+    await runtime.run(flow, {}, { runId: "tr", trigger: { kind: "webhook", id: `delivery?token=${SECRET}` } });
+    expect((await getExecutor(kernel.services).getRun("tr"))?.identity?.trigger).toEqual({
+      kind: "webhook",
+      id: "delivery?token=[REDACTED]",
+    });
+    expect(journalContains(db, SECRET)).toBe(false);
+    await expect(createRuntime({ kernel, project: "Acme Finance" }).run(flow, {}, { runId: "bad" })).rejects.toThrow(
+      /lowercase/,
+    );
+    expect(await getExecutor(kernel.services).getRun("bad")).toBeUndefined();
   });
 
   it("explains a missing driver, a missing executor, reserved step names and bad workflow ids", async () => {

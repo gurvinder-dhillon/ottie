@@ -1,12 +1,15 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Json, Workflow } from "@taskwright/sdk";
 import type { z } from "@taskwright/protocol";
 
 export interface TaskwrightConfig {
+  /** The project name, recorded on every run (ADR-007 §2.4). */
   readonly name?: string;
   readonly journal?: string;
+  /** The default environment for runs (`dev` when absent; `--env` overrides it). */
+  readonly environment?: string;
 }
 
 export const DEFAULT_JOURNAL_PATH = ".taskwright/journal.db";
@@ -27,12 +30,27 @@ export function loadProjectConfig(cwd: string): TaskwrightConfig {
   return {
     ...(typeof obj["name"] === "string" ? { name: obj["name"] } : {}),
     ...(typeof obj["journal"] === "string" ? { journal: obj["journal"] } : {}),
+    ...(typeof obj["environment"] === "string" ? { environment: obj["environment"] } : {}),
   };
 }
 
 /**
  * Resolves the SQLite journal path from `--db`, `taskwright.config.json`, or the default.
  */
+/**
+ * The project and environment recorded on runs: the config's `name` (or the folder name, made lowercase), and
+ * `--env`, the config's `environment`, or `dev`.
+ */
+export function resolveRunScope(cwd: string, env?: string): { project: string; environment: string } {
+  const config = loadProjectConfig(cwd);
+  const fromFolder =
+    basename(resolve(cwd))
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, "-")
+      .replace(/^[-._]+|-+$/g, "") || "default";
+  return { project: config.name ?? fromFolder, environment: env ?? config.environment ?? "dev" };
+}
+
 export function resolveJournalPath(cwd: string, explicitDb?: string): string {
   const config = loadProjectConfig(cwd);
   const raw = explicitDb ?? config.journal ?? DEFAULT_JOURNAL_PATH;

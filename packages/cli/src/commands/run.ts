@@ -1,11 +1,11 @@
-import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { TaskwrightKernel } from "@taskwright/core";
 import { createEnvSecretsPlugin } from "@taskwright/secrets-env";
-import { createRuntime, journalExecutorPlugin } from "@taskwright/sdk";
-import type { Json, RunEvent, RunEventSummary, RunOutcome } from "@taskwright/sdk";
-import { loadWorkflowModule, resolveJournalPath } from "../config.js";
+import { getExecutor } from "@taskwright/journal";
+import { createRuntime, journalExecutorPlugin, newRunId } from "@taskwright/sdk";
+import type { Json, RunEvent, RunEventSummary, RunIdentity, RunOutcome } from "@taskwright/sdk";
+import { loadWorkflowModule, resolveJournalPath, resolveRunScope } from "../config.js";
 
 export interface RunFlowCommandOptions {
   readonly cwd: string;
@@ -15,6 +15,8 @@ export interface RunFlowCommandOptions {
   readonly inputFile?: string;
   readonly runId?: string;
   readonly dbPath?: string;
+  /** Environment recorded on the run (default: the config's `environment`, or `dev`). */
+  readonly environment?: string;
 }
 
 export interface RunFlowCommandResult {
@@ -24,10 +26,12 @@ export interface RunFlowCommandResult {
   readonly outcome: RunOutcome<Json>;
   readonly summary: RunEventSummary;
   readonly events: RunEvent[];
+  readonly identity?: RunIdentity;
 }
 
+/** A new run id, unique across machines (`newRunId` from the protocol). */
 export function generateRunId(): string {
-  return `run-${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
+  return newRunId();
 }
 
 /**
@@ -57,10 +61,11 @@ export async function executeFlow(options: RunFlowCommandOptions): Promise<RunFl
   const runId = options.runId ?? generateRunId();
   const kernel = await createLocalKernel(dbPath);
   try {
-    const runtime = createRuntime({ kernel });
-    const outcome = await runtime.run(flow, input, { runId });
+    const runtime = createRuntime({ kernel, ...resolveRunScope(options.cwd, options.environment) });
+    const outcome = await runtime.run(flow, input, { runId, trigger: { kind: "cli" } });
     const events = await runtime.events(runId);
     const summary = await runtime.eventSummary(runId);
+    const identity = (await getExecutor(kernel.services).getRun(runId))?.identity;
     return {
       runId,
       flowId: flow.id,
@@ -68,6 +73,7 @@ export async function executeFlow(options: RunFlowCommandOptions): Promise<RunFl
       outcome,
       summary,
       events,
+      ...(identity ? { identity } : {}),
     };
   } finally {
     await kernel.dispose();

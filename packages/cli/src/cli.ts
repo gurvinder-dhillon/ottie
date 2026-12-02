@@ -17,8 +17,8 @@ const HELP_TEXT = `taskwright — local CLI for Taskwright automations
 
 Usage:
   taskwright init [dir] [--force]
-  taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--export <name>] [--db <path>] [--json] [--events]
-  taskwright runs [run-id] [--db <path>] [--json] [--events]
+  taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--env <name>] [--export <name>] [--db <path>] [--json] [--events]
+  taskwright runs [run-id] [--project <name>] [--env <name>] [--status <status>] [--db <path>] [--json] [--events]
   taskwright dev [--port <port>] [--host <host>] [--db <path>]
 `;
 
@@ -69,6 +69,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
             input: { type: "string", short: "i" },
             "input-file": { type: "string" },
             "run-id": { type: "string" },
+            env: { type: "string" },
             export: { type: "string" },
             db: { type: "string" },
             json: { type: "boolean", default: false },
@@ -95,6 +96,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           ...(parsed.values["run-id"] !== undefined ? { runId: parsed.values["run-id"] } : {}),
           ...(parsed.values.export !== undefined ? { exportName: parsed.values.export } : {}),
           ...(parsed.values.db !== undefined ? { dbPath: parsed.values.db } : {}),
+          ...(parsed.values.env !== undefined ? { environment: parsed.values.env } : {}),
         });
 
         if (parsed.values.json) {
@@ -102,6 +104,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
             JSON.stringify({
               runId: res.runId,
               flowId: res.flowId,
+              ...(res.identity ? { identity: res.identity } : {}),
               status: res.outcome.status,
               ...(res.outcome.status === "completed"
                 ? { result: res.outcome.result, resumed: res.outcome.resumed }
@@ -120,6 +123,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         } else {
           out(`run_id: ${res.runId}`);
           out(`flow: ${res.flowId}`);
+          if (res.identity) out(`project: ${res.identity.project}  environment: ${res.identity.environment}`);
           out(`status: ${res.outcome.status}`);
           out(`model_calls: ${res.summary.model_calls}`);
           if (res.outcome.status === "completed") {
@@ -146,11 +150,19 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           allowPositionals: true,
           options: {
             db: { type: "string" },
+            project: { type: "string" },
+            env: { type: "string" },
+            status: { type: "string" },
             json: { type: "boolean", default: false },
             events: { type: "boolean", default: false },
           },
         });
 
+        const status = parsed.values.status;
+        if (status !== undefined && !["running", "completed", "paused", "failed"].includes(status)) {
+          err(`--status must be one of running, completed, paused, failed (got "${status}")`);
+          return 1;
+        }
         const runId = parsed.positionals[0];
         if (runId) {
           const detail = inspectRun(cwd, runId, parsed.values.db);
@@ -165,6 +177,11 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           } else {
             out(`run_id: ${detail.run.runId}`);
             out(`status: ${detail.run.status}`);
+            if (detail.run.identity) {
+              const id = detail.run.identity;
+              out(`project: ${id.project}  environment: ${id.environment}  flow: ${id.flow.id}@${id.flow.version}`);
+              out(`trigger: ${id.trigger.kind}${id.trigger.id ? ` (${id.trigger.id})` : ""}  worker: ${id.worker.id}`);
+            }
             out(`model_calls: ${detail.summary.model_calls}`);
             out(`steps: ${detail.steps.length}`);
             for (const step of detail.steps) {
@@ -174,13 +191,18 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           return 0;
         }
 
-        const entries = listRuns(cwd, parsed.values.db);
+        const entries = listRuns(cwd, parsed.values.db, {
+          ...(parsed.values.project !== undefined ? { project: parsed.values.project } : {}),
+          ...(parsed.values.env !== undefined ? { environment: parsed.values.env } : {}),
+          ...(status !== undefined ? { status: status as "running" | "completed" | "paused" | "failed" } : {}),
+        });
         if (parsed.values.json) {
           out(
             JSON.stringify(
               entries.map((e) => ({
                 runId: e.run.runId,
                 status: e.run.status,
+                ...(e.run.identity ? { identity: e.run.identity } : {}),
                 model_calls: e.summary.model_calls,
                 updatedAt: e.run.updatedAt,
               })),
@@ -195,7 +217,8 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         }
 
         for (const e of entries) {
-          out(`${e.run.runId}\t${e.run.status}\tmodel_calls=${e.summary.model_calls}\t${e.run.updatedAt}`);
+          const where = e.run.identity ? `${e.run.identity.project}/${e.run.identity.environment}` : "-";
+          out(`${e.run.runId}\t${e.run.status}\t${where}\tmodel_calls=${e.summary.model_calls}\t${e.run.updatedAt}`);
         }
         return 0;
       }

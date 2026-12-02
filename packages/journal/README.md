@@ -29,6 +29,19 @@ const outcome = await journal.run("invoice-INV-1", async (ctx) => {
 - **Steps in other processes (ADR-004 §2.6):** `serveJournalRpc` serves the `journal/*` JSON-RPC methods, so a step body can run in Python and its result is journaled by the kernel.
 - **Executor service (ADR-006):** `journalExecutorPlugin({ path })` provides the default `executor` service, and `getExecutor(kernel.services)` returns whichever executor is loaded.
 
+## Run identity
+
+`journal.run(runId, workflow, { identity })` records who and what a run belongs to (ADR-007 §2.4):
+
+- the project and environment;
+- the flow id and version;
+- the trigger;
+- the worker.
+
+Every event carries the project, environment and flow id. `listRuns({ project, environment, flowId, status })` filters on them.
+
+A run keeps its project, environment and flow for its whole life: resuming it as anything else throws `RunIdentityMismatchError`. The worker is updated to whoever runs it last.
+
 ## Several processes
 
 Many processes can share one journal file: the journal waits for locks rather than failing.

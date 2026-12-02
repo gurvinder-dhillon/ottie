@@ -90,6 +90,8 @@ export interface FlowContext {
 /** A flow, created by `workflow()`. Run it with `createRuntime(...).run(flow, input, { runId })`. */
 export interface Workflow<I extends z.ZodType = z.ZodType, O extends Json = Json> {
   readonly id: string;
+  /** Recorded on every run (ADR-007 §2.4). Defaults to `0.0.0`. */
+  readonly version: string;
   readonly description?: string;
   readonly input: I;
   readonly run: (ctx: FlowContext, input: z.output<I>) => Promise<O>;
@@ -98,6 +100,8 @@ export interface Workflow<I extends z.ZodType = z.ZodType, O extends Json = Json
 export interface WorkflowDefinition<I extends z.ZodType, O extends Json> {
   /** Stable id, lowercase and dotted, e.g. `finance.reconcile-invoice`. */
   readonly id: string;
+  /** The flow's version, recorded on every run so reports can compare versions (default `0.0.0`). */
+  readonly version?: string;
   readonly description?: string;
   /** Zod schema for the input; it is validated before the run starts. */
   readonly input: I;
@@ -112,5 +116,9 @@ export function workflow<I extends z.ZodType, O extends Json>(definition: Workfl
     throw new Error(`workflow id "${definition.id}" must be lowercase words separated by dots or dashes`);
   }
   if (typeof definition.run !== "function") throw new Error(`workflow "${definition.id}" needs a run function`);
-  return Object.freeze({ ...definition });
+  const version = definition.version ?? "0.0.0";
+  if (!/^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/.test(version)) {
+    throw new Error(`workflow "${definition.id}" has an invalid version "${version}" (for example 1.4.0)`);
+  }
+  return Object.freeze({ ...definition, version });
 }

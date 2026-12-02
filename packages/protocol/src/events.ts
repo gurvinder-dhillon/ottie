@@ -50,6 +50,10 @@ export const RunEventSchema = RunEventInputSchema.extend({
   run_id: z.string().min(1),
   ts: z.string().min(1),
   model_calls: z.number().int().nonnegative(),
+  /** Run identity (ADR-007 §2.4), so an exported event stream is self-describing. Absent on events written before PH0-T23. */
+  project: z.string().min(1).optional(),
+  environment: z.string().min(1).optional(),
+  flow_id: z.string().min(1).optional(),
 });
 
 export type RunEvent = z.infer<typeof RunEventSchema>;

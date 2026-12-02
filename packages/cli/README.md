@@ -26,7 +26,8 @@ Options:
 
 - `--input, -i <json>` — JSON input object (default `{}`)
 - `--input-file <path>` — path to a JSON input file
-- `--run-id <id>` — explicit run ID (pass an existing ID to resume)
+- `--run-id <id>` — explicit run ID (pass an existing ID to resume). New runs get an id that is unique across machines.
+- `--env <name>` — environment recorded on the run (default: `environment` in `taskwright.config.json`, or `dev`)
 - `--export <name>` — named export to run (defaults to `default`, `flow`, or `workflow`)
 - `--db <path>` — SQLite journal path (default `.taskwright/journal.db`)
 - `--json` — print compact JSON output
@@ -34,13 +35,16 @@ Options:
 
 ### `taskwright runs [run-id] [options]`
 
-Lists runs in the local SQLite journal with status and `model_calls`, or inspects a single run's steps and events.
+Lists runs in the local SQLite journal with their status, project, environment and `model_calls`, or inspects a single run's identity, steps and events.
 
 ```bash
 taskwright runs
+taskwright runs --env prod --status failed
+taskwright runs --project acme-finance --json
 taskwright runs demo-1 --events
-taskwright runs --json
 ```
+
+Every run records its identity (ADR-007): the project (`name` in `taskwright.config.json`, or the folder name), the environment, the flow id and version, the trigger (`cli` here, `dev` from `taskwright dev`) and the worker.
 
 ### `taskwright dev [options]`
 

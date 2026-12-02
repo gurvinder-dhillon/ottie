@@ -3,7 +3,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { getExecutor } from "@taskwright/journal";
 import { createRuntime } from "@taskwright/sdk";
-import { loadWorkflowModule, resolveJournalPath } from "../config.js";
+import { loadWorkflowModule, resolveJournalPath, resolveRunScope } from "../config.js";
 import { createLocalKernel, generateRunId } from "./run.js";
 
 export interface DevServerOptions {
@@ -53,7 +53,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   const dbPath = resolveJournalPath(options.cwd, options.dbPath);
 
   const kernel = await createLocalKernel(dbPath);
-  const runtime = createRuntime({ kernel });
+  const runtime = createRuntime({ kernel, ...resolveRunScope(options.cwd) });
   const executor = getExecutor(kernel.services);
 
   const server: Server = createServer((req, res) => {
@@ -115,7 +115,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
           const input = body["input"] ?? {};
 
           const flow = await loadWorkflowModule(options.cwd, flowFile, exportName);
-          const outcome = await runtime.run(flow, input, { runId });
+          const outcome = await runtime.run(flow, input, { runId, trigger: { kind: "dev" } });
           const [summary, events] = await Promise.all([runtime.eventSummary(runId), runtime.events(runId)]);
           sendJson(res, 200, { runId, flowId: flow.id, outcome, summary, events });
           return;
