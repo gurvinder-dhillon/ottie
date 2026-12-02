@@ -1,0 +1,94 @@
+# Spike G-S03: how `pip install taskwright` gets the TypeScript kernel
+
+**Question:** the kernel is TypeScript (ADR-001) but Python users must be able to `pip install taskwright` without installing Node. Compare:
+
+- **Option A — bundled:** a single-executable kernel inside per-platform wheels (the Playwright driver pattern).
+- **Option B — download on install:** a tiny wheel plus `taskwright install`, which downloads a pinned, checksum-verified kernel binary (the Playwright _browsers_ pattern).
+
+Note on the baseline: Playwright for Python actually does both. It bundles its Node driver in platform wheels (A) and downloads browsers on `playwright install` (B).
+
+**Status:** macOS and Linux done. Windows pending: it runs inside the single batched Windows CI run shared with G-S01.
+
+## Run it
+
+```bash
+cd spikes/python-delivery
+npm ci                                   # pinned Bun 1.4.4
+node scripts/fetch.mjs                   # official Node v26.13.0 archives, SHA-256 verified, into .cache/
+node scripts/build.mjs                   # Node SEA + Bun executables for macOS, Linux and Windows
+python3 -I scripts/build_wheels.py       # option A wheels (per platform) and the option B wheel
+python3 -I scripts/e2e.py                # installs each wheel into a fresh venv and calls the kernel
+```
+
+The kernel is a stand-in (`kernel/main.mjs`, JSON-RPC over stdio): what matters for delivery is the embedded runtime, not the kernel's code. The wheel builder and the tests use only the Python standard library. Linux runs in CI (`.github/workflows/spike-g-s03.yml`, `ubuntu-latest`, only on changes to this folder).
+
+## Results
+
+### Executable and wheel sizes
+
+|                                   | macOS arm64 | Linux x64   | Windows x64 |
+| --------------------------------- | ----------- | ----------- | ----------- |
+| Node SEA executable, raw          | 145.7 MB    | 150.7 MB    | 100.2 MB    |
+| **Option A wheel, Node SEA**      | **43.8 MB** | **47.0 MB** | **38.6 MB** |
+| Bun executable, raw               | 88.7 MB     | 109.1 MB    | 115.3 MB    |
+| Option A wheel, Bun               | 40.3 MB     | 51.6 MB     | 54.5 MB     |
+| **Option B wheel** (any platform) | 4.7 KB      | 4.7 KB      | 4.7 KB      |
+
+Every option A wheel is well under PyPI's default 100 MB per-file limit; the Linux wheels built natively in CI have the same sizes as those cross-built on the Mac. Bun is smaller raw on macOS but **not** smaller once compressed on Linux and Windows. (`results/executables-*.json`, `results/wheels-*.json`.)
+
+### End-to-end checks
+
+| Check                                                                                | macOS 26 arm64 | Linux (ubuntu-latest)                                                                                  |
+| ------------------------------------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------ |
+| A (Node, Bun): kernel installed inside the package, executable bit survives pip      | pass           | pass                                                                                                   |
+| A (Node, Bun): `hello()` round trip through the bundled kernel                       | pass           | pass                                                                                                   |
+| B: before install, `hello` fails with a clear hint                                   | pass           | pass                                                                                                   |
+| B: `taskwright install` downloads, verifies SHA-256, caches per version and platform | pass           | pass                                                                                                   |
+| B: second install reuses the verified cache                                          | pass           | pass                                                                                                   |
+| B: a tampered download is rejected and nothing is cached                             | pass           | pass                                                                                                   |
+| B: offline install fails cleanly and points to `TASKWRIGHT_KERNEL`                   | pass           | pass                                                                                                   |
+| B: air-gapped install via `TASKWRIGHT_KERNEL`, no network                            | pass           | pass                                                                                                   |
+| macOS signing and quarantine checks (below)                                          | pass           | n/a                                                                                                    |
+| Total                                                                                | **19 / 19**    | **14 / 14** ([CI run](https://github.com/gurvinder-dhillon/taskwright/actions/runs/46806145144), 73 s) |
+
+### Start-up (`hello()` in a fresh interpreter)
+
+|                          | macOS: first run after install | macOS: later runs (median) | Linux: first run | Linux: later runs (median) |
+| ------------------------ | ------------------------------ | -------------------------- | ---------------- | -------------------------- |
+| A, Node SEA              | 922 ms                         | 21 ms                      | 22 ms            | 24 ms                      |
+| A, Bun                   | 598 ms                         | 10 ms                      | 16 ms            | 16 ms                      |
+| B, Node SEA (downloaded) | 863 ms                         | 21 ms                      | 25 ms            | 23 ms                      |
+
+On macOS the first run after install is slow because the OS verifies the large signed binary once; Linux has no such first-run cost. (`results/e2e-darwin-arm64.json`, `results/e2e-linux-x64.json`.)
+
+### macOS code signing and Gatekeeper
+
+| Situation                                                           | Result                                            |
+| ------------------------------------------------------------------- | ------------------------------------------------- |
+| Node SEA as built                                                   | **unsigned** (injection removes Node's signature) |
+| Unsigned executable launched                                        | **killed at launch** (SIGKILL) on Apple Silicon   |
+| Ad-hoc signed (`codesign --sign -`), not quarantined                | runs                                              |
+| Bun compile output                                                  | already ad-hoc signed                             |
+| Files installed by pip (A) or downloaded by Python's `urllib` (B)   | **no quarantine attribute**                       |
+| Ad-hoc signed **and** quarantined (as if downloaded with a browser) | **killed**                                        |
+| `spctl --assess` on the ad-hoc signed binary                        | rejected (expected: not notarized)                |
+
+So ad-hoc signing is enough for both options as long as the kernel arrives through pip or our installer. A kernel that a person downloads with a browser (for example a manual air-gapped install) is quarantined and blocked unless it is signed with a Developer ID and notarized.
+
+## Comparison
+
+| Criterion                        | A — bundled                                         | B — download on install                                                                    |
+| -------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `pip install` is enough          | **yes**                                             | no: needs `taskwright install` (or auto-install on first use)                              |
+| Works offline / air-gapped       | **yes**: wheels can be mirrored like any wheel      | via `TASKWRIGHT_KERNEL` and a manual copy (needs Developer ID signing on macOS, see above) |
+| Wheel size                       | 39–55 MB per platform, under the 100 MB limit       | 4.7 KB                                                                                     |
+| Supply chain                     | one artifact, pip's own hashes (`--require-hashes`) | a second download channel to secure: pinned SHA-256 in the wheel (tested), plus hosting    |
+| Corporate proxies / PyPI mirrors | work as for any wheel                               | the kernel host must be reachable or mirrored separately                                   |
+| Release work                     | build one wheel per platform                        | publish binaries + manifest, keep URLs alive                                               |
+| macOS signing                    | ad-hoc enough                                       | ad-hoc enough for installer downloads; Developer ID for manual downloads                   |
+
+## Decision
+
+**Option A: bundle a Node SEA kernel in per-platform wheels.** `pip install taskwright` just works, including behind mirrors and offline, with one artifact to secure, and every wheel is comfortably under PyPI's limit. Keep `TASKWRIGHT_KERNEL` (tested here) as the override for custom kernels. Prefer Node SEA over Bun: same runtime as the TypeScript kernel and its tests, smaller compressed on Linux and Windows; Bun's faster start-up (10–16 ms vs 21–24 ms warm) does not matter next to UI latency.
+
+Consequences for PH1-T01: build wheels per platform in the release pipeline; ad-hoc sign macOS executables during the build; track wheel size in CI with an alert well below 100 MB; Developer ID signing and notarization only if we ship standalone kernel downloads.
