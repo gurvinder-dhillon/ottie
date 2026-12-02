@@ -2,11 +2,25 @@
 // Flow-facing locators. They wrap @taskwright/locators (auto-wait, strictness, stale-ref retry) and THROW when an
 // action fails, like Playwright: a flow must never carry on after a click that did not happen.
 
+import { performance } from "node:perf_hooks";
 import { createLocator } from "@taskwright/locators";
 import type { Locator as EngineLocator, LocatorOptions } from "@taskwright/locators";
 import type { ActionError, ActionRequest, ActionResult, DriverProvider, TextOrSecret } from "@taskwright/protocol";
 
 export type { LocatorOptions };
+
+/** @internal */
+export interface LocatorActionRecord {
+  readonly action: ActionRequest["kind"];
+  readonly selector: string;
+  readonly ok: boolean;
+  readonly durationMs: number;
+  readonly error?: string;
+  readonly errorCode?: string;
+}
+
+/** @internal */
+export type LocatorActionObserver = (record: LocatorActionRecord) => void | Promise<void>;
 
 /** An action on an element failed (not found in time, not actionable, unsupported, …). */
 export class ActionFailedError extends Error {
@@ -33,6 +47,7 @@ export class Locator {
   constructor(
     private readonly engine: EngineLocator,
     private readonly mask: (text: string) => string,
+    private readonly onAction?: LocatorActionObserver,
   ) {}
 
   /** The selector this locator resolves, e.g. `role=button[name='Save']`. */
@@ -42,15 +57,15 @@ export class Locator {
 
   /** A locator for elements matching `selector` inside this one. */
   locator(selector: string): Locator {
-    return new Locator(this.engine.locator(selector), this.mask);
+    return new Locator(this.engine.locator(selector), this.mask, this.onAction);
   }
 
   nth(index: number): Locator {
-    return new Locator(this.engine.nth(index), this.mask);
+    return new Locator(this.engine.nth(index), this.mask, this.onAction);
   }
 
   first(): Locator {
-    return new Locator(this.engine.first(), this.mask);
+    return new Locator(this.engine.first(), this.mask, this.onAction);
   }
 
   /** How many elements match now (no waiting). */
@@ -102,13 +117,43 @@ export class Locator {
   }
 
   private async act(action: ActionRequest["kind"], pending: Promise<ActionResult>): Promise<unknown> {
+    const started = performance.now();
+    const safeSelector = this.mask(this.selector);
     let result: ActionResult;
     try {
       result = await pending;
     } catch (error) {
-      throw maskError(error, this.mask); // e.g. LocatorTimeoutError, whose message carries the selector
+      const masked = maskError(error, this.mask);
+      const durationMs = Number((performance.now() - started).toFixed(2));
+      await this.onAction?.({
+        action,
+        selector: safeSelector,
+        ok: false,
+        durationMs,
+        error: masked instanceof Error ? masked.message : String(masked),
+      });
+      throw masked; // e.g. LocatorTimeoutError, whose message carries the selector
     }
-    if (!result.ok) throw new ActionFailedError(this.selector, action, result.error, this.mask);
+    const durationMs =
+      result.durationMs !== undefined ? result.durationMs : Number((performance.now() - started).toFixed(2));
+    if (!result.ok) {
+      const failed = new ActionFailedError(this.selector, action, result.error, this.mask);
+      await this.onAction?.({
+        action,
+        selector: safeSelector,
+        ok: false,
+        durationMs,
+        error: failed.message,
+        errorCode: result.error.code,
+      });
+      throw failed;
+    }
+    await this.onAction?.({
+      action,
+      selector: safeSelector,
+      ok: true,
+      durationMs,
+    });
     return result.value;
   }
 }
@@ -130,6 +175,7 @@ export function locatorOn(
   selector: string,
   mask: (text: string) => string,
   options?: LocatorOptions,
+  onAction?: LocatorActionObserver,
 ): Locator {
-  return new Locator(createLocator(driver, targetId, selector, options), mask);
+  return new Locator(createLocator(driver, targetId, selector, options), mask, onAction);
 }

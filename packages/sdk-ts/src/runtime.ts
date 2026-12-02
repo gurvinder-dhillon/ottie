@@ -2,10 +2,11 @@
 // Runs flows on the kernel: input validation, the executor service (the journal by default), drivers and secrets.
 
 import type { TaskwrightKernel } from "@taskwright/core";
-import type { DriverProvider, TargetDescriptor, z } from "@taskwright/protocol";
+import type { DriverProvider, RunEvent, RunEventSummary, TargetDescriptor, z } from "@taskwright/protocol";
 import { assertJson, getExecutor } from "@taskwright/journal";
 import type { Json, RunOutcome, StepContext, StepOptions, WorkflowContext } from "@taskwright/journal";
 import { locatorOn, maskError } from "./locator.js";
+import type { LocatorActionObserver } from "./locator.js";
 import type { DesktopApp, FlowContext, FlowStepOptions, LaunchOptions, WebPage, Workflow } from "./workflow.js";
 
 /** The flow's input does not match its schema; nothing was journaled. */
@@ -70,6 +71,10 @@ export interface Runtime {
     input: z.input<I>,
     options: RunOptions,
   ): Promise<RunOutcome<O>>;
+  /** Returns all structured run, step and action events recorded for `runId`. */
+  events(runId: string): Promise<RunEvent[]>;
+  /** Returns a compact summary of the events for `runId`, including `model_calls`. */
+  eventSummary(runId: string): Promise<RunEventSummary>;
 }
 
 /** Name of the journaled step that records a run's input. Step names starting with `$` are reserved. */
@@ -130,6 +135,22 @@ export function createRuntime(options: RuntimeOptions): Runtime {
           const recorded = await journal.step(INPUT_STEP, () => data as Json, { readOnly: true });
           if (canonical(recorded) !== canonical(data as Json)) throw new InputMismatchError(runId);
 
+          let activeStep: string | undefined;
+          const observeAction =
+            (targetId: string): LocatorActionObserver =>
+            async (record) => {
+              await executor.recordEvent(runId, {
+                type: record.ok ? "action.completed" : "action.failed",
+                ...(activeStep ? { step: activeStep } : {}),
+                target_id: targetId,
+                selector: record.selector,
+                action: record.action,
+                duration_ms: record.durationMs,
+                ...(record.error ? { error: record.error } : {}),
+                ...(record.errorCode ? { error_code: record.errorCode } : {}),
+              });
+            };
+
           const ctx: FlowContext = {
             runId,
             step: (<T extends Json>(
@@ -141,12 +162,15 @@ export function createRuntime(options: RuntimeOptions): Runtime {
               const { postCondition, ...rest } = stepOptions;
               // Errors are masked before the journal records them (Threat Model T1).
               const guarded = async (step: StepContext) => {
+                activeStep = name;
                 try {
                   const result = await body(step);
                   if (postCondition && !(await postCondition(result))) throw new PostConditionError(name);
                   return result;
                 } catch (error) {
                   throw maskError(error, mask);
+                } finally {
+                  activeStep = undefined;
                 }
               };
               return journal.step(name, guarded, rest as StepOptions<T>);
@@ -165,9 +189,11 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                   await web.closePage(target.id);
                 };
                 scope.defer(close);
+                const onAction = observeAction(target.id);
                 return {
                   target,
-                  locator: (selector, locatorOptions) => locatorOn(web, target.id, selector, mask, locatorOptions),
+                  locator: (selector, locatorOptions) =>
+                    locatorOn(web, target.id, selector, mask, locatorOptions, onAction),
                   goto: (to) => web.navigate(target.id, to),
                   close,
                 };
@@ -187,9 +213,11 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                   await desktop.closeApp(target.id);
                 };
                 scope.defer(close); // AGENTS.md §7: apps the flow launched are always closed
+                const onAction = observeAction(target.id);
                 return {
                   target,
-                  locator: (selector, locatorOptions) => locatorOn(desktop, target.id, selector, mask, locatorOptions),
+                  locator: (selector, locatorOptions) =>
+                    locatorOn(desktop, target.id, selector, mask, locatorOptions, onAction),
                   close,
                 };
               },
@@ -203,6 +231,14 @@ export function createRuntime(options: RuntimeOptions): Runtime {
           }
         }),
       );
+    },
+
+    events(runId: string): Promise<RunEvent[]> {
+      return getExecutor(kernel.services).events(runId);
+    },
+
+    eventSummary(runId: string): Promise<RunEventSummary> {
+      return getExecutor(kernel.services).eventSummary(runId);
     },
   };
 }

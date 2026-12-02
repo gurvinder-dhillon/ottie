@@ -1,6 +1,7 @@
 export * from "./version.js";
 export * from "./ui.js";
 export * from "./actions.js";
+export * from "./events.js";
 export * from "./driver.js";
 export * from "./services.js";
 export * from "./plugin.js";

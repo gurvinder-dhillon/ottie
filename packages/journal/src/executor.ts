@@ -3,7 +3,14 @@
 // DBOS) replaces it with a plugin that declares `replaces: ["executor"]` and passes the ADR-004 contract suite.
 
 import { definePlugin, defineService } from "@taskwright/protocol";
-import type { DefinedPlugin, ServiceImplementation, ServiceLookup } from "@taskwright/protocol";
+import type {
+  DefinedPlugin,
+  RunEvent,
+  RunEventInput,
+  RunEventSummary,
+  ServiceImplementation,
+  ServiceLookup,
+} from "@taskwright/protocol";
 import { Journal } from "./journal.js";
 import type { Json, JournalOptions, PauseResolution, RunInfo, RunOutcome, StepInfo, Workflow } from "./journal.js";
 
@@ -18,6 +25,9 @@ export interface ExecutorService {
   getRun(runId: string): Promise<RunInfo | undefined>;
   listRuns(): Promise<RunInfo[]>;
   steps(runId: string): Promise<StepInfo[]>;
+  recordEvent(runId: string, event: RunEventInput): Promise<RunEvent>;
+  events(runId: string): Promise<RunEvent[]>;
+  eventSummary(runId: string): Promise<RunEventSummary>;
 }
 
 /** Looks up whichever executor is loaded (the journal, or a plugin that replaced it), typed. */
@@ -41,6 +51,9 @@ export function journalExecutorPlugin(options: JournalExecutorOptions): DefinedP
     getRun: async (runId) => open().getRun(runId),
     listRuns: async () => open().listRuns(),
     steps: async (runId) => open().steps(runId),
+    recordEvent: async (runId, event) => open().recordEvent(runId, event),
+    events: async (runId) => open().events(runId),
+    eventSummary: async (runId) => open().eventSummary(runId),
   };
   return definePlugin({
     id: "journal-executor",

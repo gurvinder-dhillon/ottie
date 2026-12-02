@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ActionRequestSchema, ActionResultSchema } from "./actions.js";
+import { RunEventSchema, RunEventSummarySchema } from "./events.js";
 import {
   DriverCapabilitiesSchema,
   DriverProviderDescriptorSchema,
@@ -40,6 +41,14 @@ export const PROTOCOL_SCHEMAS = {
   "action-result": {
     title: "ActionResult",
     schema: ActionResultSchema,
+  },
+  "run-event": {
+    title: "RunEvent",
+    schema: RunEventSchema,
+  },
+  "run-event-summary": {
+    title: "RunEventSummary",
+    schema: RunEventSummarySchema,
   },
   "driver-capabilities": {
     title: "DriverCapabilities",

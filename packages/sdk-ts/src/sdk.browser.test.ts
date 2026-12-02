@@ -94,6 +94,13 @@ describe("@taskwright/sdk in a real browser (Playwright)", () => {
       expect(await driver.listTargets()).toEqual([]);
       expect(journalContains(db, SECRET)).toBe(false);
       expect(JSON.stringify(driver.events)).not.toContain(SECRET);
+
+      // Structured run events (PH0-T11): zero model calls, all 5 actions recorded, zero secret leakage.
+      const events = await runtime.events("browser-1");
+      const summary = await runtime.eventSummary("browser-1");
+      expect(summary.model_calls).toBe(0);
+      expect(summary.actions_completed).toBe(5);
+      expect(JSON.stringify(events)).not.toContain(SECRET);
     } finally {
       await kernel.dispose();
     }
