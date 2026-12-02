@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check:docs": "node scripts/check-docs.mjs"
+    "check:docs": "node scripts/check-docs.mjs",
+    "check:templates": "node scripts/new-from-template.mjs --check"
   },
   "devDependencies": {
     "@eslint/js": "9.28.0",
