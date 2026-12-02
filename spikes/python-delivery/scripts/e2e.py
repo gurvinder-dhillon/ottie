@@ -120,6 +120,7 @@ def option_a(runtime: str) -> None:
     pip_install(python, wheel)
     timings[f"{label} pip install"] = {"ms": round((time.perf_counter() - t) * 1000)}
     kernel = installed_kernel(python)
+    KERNELS[label] = kernel
     check(f"{label}: kernel installed inside the package", kernel.is_file() and "site-packages" in str(kernel), str(kernel.name))
     check(f"{label}: executable bit survives pip", os.access(kernel, os.X_OK))
     if IS_MAC:
@@ -157,6 +158,7 @@ def option_b() -> None:
         timings[f"{label} taskwright install"] = {"ms": round((time.perf_counter() - t) * 1000)}
         check(f"{label}: `taskwright install` downloads and verifies the kernel", installed.returncode == 0, installed.stderr.strip()[:200])
         kernel = installed_kernel(python, env)
+        KERNELS[label] = kernel
         check(f"{label}: kernel cached per version and platform", kernel.is_file() and str(cache) in str(kernel), str(kernel.relative_to(cache)) if kernel.is_file() else "")
         if IS_MAC:
             check(f"{label}: urllib download does not set the quarantine attribute", not quarantined(kernel))
@@ -204,6 +206,41 @@ def option_b() -> None:
     finally:
         if server:
             server.stop()
+
+
+# ----------------------------------------------------------------------------------------------
+# Windows: Mark of the Web (Zone.Identifier) and Defender
+
+KERNELS: dict[str, Path] = {}  # label -> installed kernel path, filled by the option A/B checks
+
+
+def zone_identifier(path: Path) -> str | None:
+    """Contents of the Zone.Identifier alternate data stream (the Mark of the Web), if present."""
+    try:
+        return Path(f"{path}:Zone.Identifier").read_text(errors="replace").strip()
+    except OSError:
+        return None
+
+
+def windows_security() -> dict:
+    findings = {}
+    for label, kernel in KERNELS.items():
+        marked = zone_identifier(kernel)
+        findings[f"{label}: Mark of the Web"] = marked or "absent"
+        check(f"{label}: installed kernel has no Mark of the Web (no SmartScreen prompt path)", marked is None, marked or "")
+    # A kernel that does carry the mark, as if downloaded with a browser: does it still start from code?
+    src = next(iter(KERNELS.values()), None)
+    if src:
+        marked_copy = work / "motw-kernel.exe"
+        shutil.copy2(src, marked_copy)
+        Path(f"{marked_copy}:Zone.Identifier").write_text("[ZoneTransfer]\r\nZoneId=3\r\n")
+        try:
+            res = run_kernel(marked_copy)
+            findings["kernel with Mark of the Web, started from code"] = f"exit {res.returncode}"
+        except (subprocess.TimeoutExpired, OSError) as error:
+            findings["kernel with Mark of the Web, started from code"] = f"blocked: {error}"
+        print(f"INFO  Windows: kernel with Mark of the Web -> {findings['kernel with Mark of the Web, started from code']}")
+    return findings
 
 
 # ----------------------------------------------------------------------------------------------
@@ -270,6 +307,8 @@ def main() -> int:
         option_b()
         if IS_MAC:
             results["gatekeeper"] = macos_gatekeeper()
+        if sys.platform == "win32":
+            results["windows"] = windows_security()
     finally:
         shutil.rmtree(work, ignore_errors=True)
     results["timings"] = timings
