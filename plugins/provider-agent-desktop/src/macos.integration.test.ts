@@ -1,0 +1,244 @@
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { beforeAll, describe, expect, it } from "vitest";
+import { createLocator } from "@taskwright/locators";
+import { formatTckReport, runProviderTck } from "@taskwright/provider-tck";
+import type { TckAdapter, TckReport } from "@taskwright/provider-tck";
+import type { UiNode } from "@taskwright/protocol";
+import { createAgentDesktopProvider } from "./index.js";
+
+interface BuiltFixture {
+  appName: string;
+  bundleId: string;
+  appPath: string;
+  binaryPath: string;
+}
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+const fixtureBuildPath = resolve(here, "../../../fixtures/macos-app/build.mjs");
+
+function findNode(root: UiNode, pred: (n: UiNode) => boolean): UiNode | undefined {
+  const stack: UiNode[] = [root];
+  while (stack.length > 0) {
+    const cur = stack.pop();
+    if (!cur) continue;
+    if (pred(cur)) return cur;
+    if (cur.children) {
+      for (const ch of cur.children) stack.push(ch);
+    }
+  }
+  return undefined;
+}
+
+function getFrontmostAppName(): string {
+  try {
+    const asn = execFileSync("lsappinfo", ["front"], { encoding: "utf8" }).trim();
+    const info = execFileSync("lsappinfo", ["info", "-only", "name", asn], { encoding: "utf8" });
+    return info.split("=").pop()?.replaceAll('"', "").trim() ?? "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+function listFixturePids(appName: string): number[] {
+  try {
+    const out = execFileSync("pgrep", ["-x", appName], { encoding: "utf8" }).trim();
+    if (!out) return [];
+    return out
+      .split(/\s+/)
+      .map((s) => Number.parseInt(s, 10))
+      .filter((n) => Number.isFinite(n));
+  } catch {
+    return [];
+  }
+}
+
+describe.skipIf(process.platform !== "darwin")(
+  "@taskwright/provider-agent-desktop macOS integration & TCK (PH0-T08)",
+  () => {
+    let fixture: BuiltFixture;
+    let tckReport: TckReport | undefined;
+
+    beforeAll(async () => {
+      const mod = (await import(pathToFileURL(fixtureBuildPath).href)) as {
+        buildMacosFixtureApp(): BuiltFixture;
+      };
+      fixture = mod.buildMacosFixtureApp();
+
+      const probe = createAgentDesktopProvider();
+      try {
+        const perms = await probe.getPermissions();
+        if (perms.accessibility !== "granted") {
+          throw new Error(
+            `macOS Accessibility permission is "${perms.accessibility}". ` +
+              `Grant Accessibility to the terminal/app running this test (System Settings > Privacy & Security > Accessibility), then re-run.`,
+          );
+        }
+      } finally {
+        await probe.dispose?.();
+      }
+    }, 60_000);
+
+    it("passes the full Provider TCK v0 against TaskwrightFixture.app", async () => {
+      const adapter: TckAdapter = {
+        name: "provider-agent-desktop (macOS TaskwrightFixture.app)",
+        host: "in-process",
+        async setup() {
+          const provider = createAgentDesktopProvider();
+          const target = await provider.launchApp(fixture.bundleId, {
+            appName: fixture.appName,
+            forceCloseOnDispose: true,
+          });
+
+          return {
+            provider,
+            target,
+            unhandledTarget: {
+              id: "web-1",
+              kind: "web",
+              url: "https://example.com",
+            },
+            fillCase: {
+              findRef: (root) =>
+                findNode(
+                  root,
+                  (n) => n.role === "textbox" && (n.automationId === "invoice-number" || n.name === "Invoice Number"),
+                )?.ref,
+              value: "INV-MACOS-TCK-001",
+            },
+            staleRefCase: {
+              findTargetRef: (root) => findNode(root, (n) => n.role === "button" && n.name === "Submit Invoice")?.ref,
+              async invalidate(drv, targetId, root) {
+                // Click "Switch View" to remove "Submit Invoice" from the native AX tree,
+                // then re-snapshot so the old ref is genuinely stale.
+                const switchRef = findNode(root, (n) => n.role === "button" && n.name === "Switch View")?.ref;
+                if (switchRef) {
+                  await drv.perform(targetId, switchRef, { kind: "click" });
+                  await drv.snapshot(targetId);
+                } else {
+                  provider.invalidateTarget(targetId);
+                }
+              },
+            },
+            trackedPids: () => provider.getTrackedPids(),
+            timeoutBudgetMs: 15_000,
+            async cleanup() {
+              await provider.dispose?.();
+            },
+          };
+        },
+      };
+
+      const report = await runProviderTck(adapter);
+      tckReport = report;
+      expect(report.passed, formatTckReport(report)).toBe(true);
+      expect(report.passedCount).toBe(6);
+
+      const reportPath = process.env["TASKWRIGHT_MACOS_REPORT_PATH"];
+      if (reportPath) {
+        writeFileSync(
+          reportPath,
+          `${JSON.stringify(
+            {
+              platform: process.platform,
+              arch: process.arch,
+              node: process.version,
+              timestamp: new Date().toISOString(),
+              tck: report,
+            },
+            null,
+            2,
+          )}\n`,
+        );
+      }
+    }, 120_000);
+
+    it("fills, clicks, reads, injects secrets blindly, and preserves background focus", async () => {
+      const SECRET_VALUE = "tw-macos-secret-918273";
+      const frontBefore = getFrontmostAppName();
+
+      const provider = createAgentDesktopProvider({
+        secretResolver: {
+          async resolve(name) {
+            if (name === "MACOS_API_SECRET") return SECRET_VALUE;
+            throw new Error(`Unknown secret ${name}`);
+          },
+        },
+      });
+
+      try {
+        const target = await provider.launchApp(fixture.bundleId, {
+          appName: fixture.appName,
+          forceCloseOnDispose: true,
+        });
+
+        await createLocator(provider, target.id, "role=textbox[name='Invoice Number']").fill("INV-2026-MAC");
+        await createLocator(provider, target.id, "role=textbox[name='Amount']").fill("450.00");
+        await createLocator(provider, target.id, "role=textbox[name='API Secret']").fill({
+          $secret: "MACOS_API_SECRET",
+        });
+        await createLocator(provider, target.id, "role=checkbox[name='Auto Approve']").check(true);
+
+        // Verify headless click leaves frontmost app unchanged when fixture is not frontmost.
+        const frontBeforeClick = getFrontmostAppName();
+        await createLocator(provider, target.id, "role=button[name='Submit Invoice']").click();
+        const frontAfterClick = getFrontmostAppName();
+        if (frontBeforeClick !== fixture.appName) {
+          expect(frontAfterClick).toBe(frontBeforeClick);
+        }
+
+        // Read back the filled value via perform(read) + locator.
+        const invoiceRead = await createLocator(provider, target.id, "role=textbox[name='Invoice Number']").read(
+          "value",
+        );
+        expect(invoiceRead.ok).toBe(true);
+        if (invoiceRead.ok) {
+          expect(invoiceRead.value).toBe("INV-2026-MAC");
+        }
+
+        // Independent verification in a fresh snapshot: status label updated and zero secret leakage.
+        const snap = await provider.snapshot(target.id);
+        const statusNode = findNode(
+          snap.root,
+          (n) =>
+            String(n.value ?? "").includes("Submitted: INV-2026-MAC") ||
+            String(n.name ?? "").includes("Submitted: INV-2026-MAC"),
+        );
+        expect(statusNode).toBeDefined();
+        expect(String(statusNode?.value ?? statusNode?.name)).toContain(
+          "Submitted: INV-2026-MAC (450.00, approved, secret-set)",
+        );
+
+        // Threat Model T1: zero secret leakage in snapshots and events.
+        expect(JSON.stringify(snap)).not.toContain(SECRET_VALUE);
+        expect(JSON.stringify(provider.events)).not.toContain(SECRET_VALUE);
+        expect(JSON.stringify(provider.events)).toContain("[REDACTED:$secret:MACOS_API_SECRET]");
+
+        // Record frontmost app info if report path is set.
+        expect(frontBefore).toBeTruthy();
+        expect(tckReport?.passed ?? true).toBe(true);
+      } finally {
+        await provider.dispose?.();
+      }
+    }, 60_000);
+
+    it("leaves zero leaked processes across repeated launch/dispose chaos cycles", async () => {
+      for (let cycle = 0; cycle < 3; cycle++) {
+        const provider = createAgentDesktopProvider();
+        try {
+          const target = await provider.launchApp(fixture.bundleId, {
+            appName: fixture.appName,
+            forceCloseOnDispose: true,
+          });
+          const snap = await provider.snapshot(target.id);
+          expect(snap.root.role).toBe("window");
+        } finally {
+          await provider.dispose?.();
+        }
+        expect(listFixturePids(fixture.appName)).toEqual([]);
+      }
+    }, 90_000);
+  },
+);

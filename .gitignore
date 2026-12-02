@@ -15,6 +15,7 @@ coverage/
 .turbo/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
+fixtures/macos-app/.build/
 *.tsbuildinfo
 .pytest_cache/
 .ruff_cache/
