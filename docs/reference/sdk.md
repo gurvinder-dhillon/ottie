@@ -223,8 +223,10 @@ interface LaunchOptions {
 
 ```ts
 interface RunOptions {
-  /** Identifies the run; run again with the same id to resume it. */
+  /** Identifies the run; run again with the same id to resume it. Use `newRunId()` for a new, unique one. */
   readonly runId: string;
+  /** What started the run (default `{ kind: "sdk" }`); the CLI uses `cli`, schedules `schedule`, and so on. */
+  readonly trigger?: RunTrigger;
 }
 ```
 
@@ -255,6 +257,15 @@ interface RuntimeOptions {
   readonly webDriver?: string;
   /** Driver id for `ctx.desktop` (default `provider-agent-desktop`). */
   readonly desktopDriver?: string;
+  /** The project runs belong to (ADR-007 §2.4), e.g. `acme-finance`. Default `default`. */
+  readonly project?: string;
+  /** The environment runs execute in, e.g. `dev`, `staging` or `prod`. Default `dev`. */
+  readonly environment?: string;
+  /** This worker, recorded on every run it executes. Defaults to this host and process. */
+  readonly worker?: {
+    readonly id: string;
+    readonly host: string;
+  };
 }
 ```
 
@@ -278,6 +289,8 @@ A flow, created by `workflow()`. Run it with `createRuntime(...).run(flow, input
 ```ts
 interface Workflow<I extends z.ZodType = z.ZodType, O extends Json = Json> {
   readonly id: string;
+  /** Recorded on every run (ADR-007 §2.4). Defaults to `0.0.0`. */
+  readonly version: string;
   readonly description?: string;
   readonly input: I;
   readonly run: (ctx: FlowContext, input: z.output<I>) => Promise<O>;
@@ -290,6 +303,8 @@ interface Workflow<I extends z.ZodType = z.ZodType, O extends Json = Json> {
 interface WorkflowDefinition<I extends z.ZodType, O extends Json> {
   /** Stable id, lowercase and dotted, e.g. `finance.reconcile-invoice`. */
   readonly id: string;
+  /** The flow's version, recorded on every run so reports can compare versions (default `0.0.0`). */
+  readonly version?: string;
   readonly description?: string;
   /** Zod schema for the input; it is validated before the run starts. */
   readonly input: I;
@@ -331,9 +346,9 @@ const INPUT_STEP = "$input";
 
 ## Re-exported
 
-| From                   | Names                                                                                                                                         |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@taskwright/journal`  | `Json`, `PauseResolution`, `RunOutcome`, `StepContext`, `journalExecutorPlugin`                                                               |
-| `@taskwright/locators` | `LocatorOptions`                                                                                                                              |
-| `@taskwright/protocol` | `RunEvent`, `RunEventInput`, `RunEventSummary`, `SecretRef`, `TargetDescriptor`, `TextOrSecret`, `formatRunEventsJsonl`, `summarizeRunEvents` |
-| `zod`                  | `z`                                                                                                                                           |
+| From                   | Names                                                                                                                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@taskwright/journal`  | `Json`, `PauseResolution`, `RunFilter`, `RunInfo`, `RunOutcome`, `StepContext`, `journalExecutorPlugin`                                                                                |
+| `@taskwright/locators` | `LocatorOptions`                                                                                                                                                                       |
+| `@taskwright/protocol` | `RunEvent`, `RunEventInput`, `RunEventSummary`, `RunIdentity`, `RunTrigger`, `SecretRef`, `TargetDescriptor`, `TextOrSecret`, `formatRunEventsJsonl`, `newRunId`, `summarizeRunEvents` |
+| `zod`                  | `z`                                                                                                                                                                                    |
