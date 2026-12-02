@@ -299,6 +299,19 @@ importers:
         specifier: workspace:*
         version: link:../protocol
 
+  packages/lockfile:
+    dependencies:
+      '@taskwright/locators':
+        specifier: workspace:*
+        version: link:../locators
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+    devDependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/mcp:
     dependencies:
       '@taskwright/protocol':
