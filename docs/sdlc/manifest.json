@@ -242,7 +242,7 @@
     {
       "id": "ADR-004",
       "title": "Step Execution Contract",
-      "status": "Accepted",
+      "status": "Accepted (§9 amendment pending, G-D02)",
       "path": "architecture/adr/ADR-004-step-execution-contract.html"
     },
     {
@@ -254,7 +254,7 @@
     {
       "id": "ADR-006",
       "title": "Every RPA Component Is a Replaceable Service; Two Kinds of Extension",
-      "status": "Proposed",
+      "status": "Proposed (proof complete, G-D02)",
       "path": "architecture/adr/ADR-006-replaceable-services.html"
     }
   ],

@@ -24,6 +24,10 @@
       <div class="callout-title">Amendment proposed in ADR-006 (2026-12-02)</div>
       <p>ADR-006 (Proposed) keeps this ADR's single contract and its in-process and stdio hosts, but replaces the closed <code>provides</code> list with an open registry of named services that plugins can provide, replace or newly define. See <a href="ADR-006-replaceable-services.html">ADR-006</a>.</p>
     </div>
+    <div class="callout callout-success">
+      <div class="callout-title">Amended by ADR-006: implemented in G-D02 (2026-12-02)</div>
+      <p>The registry is built on this ADR's two hosts: <code>provides</code> now also takes <code>services</code> and <code>activities</code>, the manifest gains <code>replaces</code>, the stdio protocol gains <code>service/call</code>, and the setup context gains <code>services</code>, <code>on</code> and <code>wrap</code>. Drivers, the stdio handshake and the PH0-T04 chaos test are unchanged. The amendment takes effect when a maintainer accepts ADR-006.</p>
+    </div>
 
     <h2>1. Context</h2>
     <p>ADR-001 introduced three ways to extend Taskwright. Each was reasonable on its own, but together they create three concepts for contributors to learn, three code paths to test, and a third-party framework (Cordis) at the centre of the kernel. Cordis is mature and widely used (MIT, since 2022, about 10k GitHub stars, used by Koishi), but its v4 line is still in release candidates and nearly all of its commits come from one maintainer. We still need all three properties they were chosen for:</p>

@@ -31,13 +31,17 @@ If code and docs disagree, stop and raise it; do not silently pick one.
 ## Repository layout
 
 ```
+packages/   TypeScript core: protocol (public contracts), core (kernel, hosts, service registry), locators, mcp
+python/     Python packages, e.g. taskwright-plugin (stdio plugin helper, standard library only)
+templates/  Starting points for community packs and plugins (`pack`, `driver-plugin`); placeholder `__name__`
+examples/   Generated from templates/ and tested in CI; never edit by hand (regenerate instead)
 docs/       HTML documentation portal (hand-written; nav lives in docs/assets/app.js)
-scripts/    Repository tooling (e.g. scripts/check-docs.mjs)
+scripts/    Repository tooling (e.g. scripts/check-docs.mjs, scripts/new-from-template.mjs)
 spikes/     Time-boxed, reproducible experiments for gate spikes; not product code (see below)
 .github/    Issue and PR templates, workflows
 ```
 
-The product monorepo (`packages/`, `plugins/`, `python/`, `fixtures/`, `examples/`) arrives with PH0-T01; its intended layout is in ADR-002.
+The intended layout (including `plugins/` and `fixtures/`) is in ADR-002. Extensions follow ADR-006: services, activities and drivers are all plugins built on the public contracts in `@taskwright/protocol`; the core never needs a change to add one.
 
 ## Spikes (`spikes/`)
 
@@ -52,9 +56,15 @@ A spike answers one question from a `G-Sxx` issue with runnable evidence. Spikes
 ## Commands
 
 ```bash
+pnpm install && pnpm build && pnpm test            # TypeScript packages and examples
+pnpm lint && pnpm typecheck                         # ESLint (no non-null assertions) and tsc
+pnpm check:templates                                # examples/ still match templates/
+node scripts/new-from-template.mjs pack my-pack     # start a new pack (or driver-plugin) from a template
+uv run pytest && uv run ruff check python           # Python helper tests and lint
 node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates
 npx prettier@3.10.1 --check .                       # formatting
-cd spikes/journal && npm run test:inhouse           # G-S02 crash test (no dependencies)
+cd spikes/journal && npm run test:inhouse           # ADR-004 crash test, strict (no dependencies)
+node shared/crash-test.mjs <run.mjs> <label> --allow-conservative-pause  # for executor plugins (ADR-004 §9)
 cd spikes/agent-desktop && npm ci && npm run spike  # G-S01, macOS, needs Accessibility permission
 ```
 
