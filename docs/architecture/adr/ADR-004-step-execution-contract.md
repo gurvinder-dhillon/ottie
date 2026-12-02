@@ -1,0 +1,85 @@
+---
+title: "ADR-004: Step Execution Contract"
+---
+
+<Badge type="info" text="ADR-004" /> <Badge type="tip" text="Status: Accepted (2026-12-01)" /> <Badge type="info" text="Tier 2 · Append-Only Decision Record" /> <Badge type="info" text="Linked: CAP-16, CAP-17" />
+
+# ADR-004: Step Execution Contract — Journaled, At-Least-Once, Verified Before Retry
+
+Defines what `ctx.step()` guarantees, so workflow code is safe to resume after a crash and safe to run on any executor (built-in journal now, Temporal later). This is decided before Phase 0 code because it shapes the public SDK and is very hard to change later.
+
+## 1. Context
+
+Durable execution engines replay a workflow after a crash and skip steps whose results are already recorded. That works for pure computation and idempotent API calls. It does not work for UI actions: if a worker crashes just after clicking **Pay** but before the result is recorded, a naive replay clicks **Pay** again. Exactly-once execution of a UI action is impossible to guarantee; the contract has to say what happens instead.
+
+## 2. Decision
+
+1. **The step is the unit of durability.** Workflow code between steps must be deterministic (no clock, random or I/O outside a step). Each step has a stable name unique within the run.
+2. **Results are journaled.** When a step finishes, its serializable result is written to the run's journal before the next step starts. On resume, completed steps return their journaled result without running again.
+3. **Execution is at-least-once.** A step that started but has no journaled result may run again on resume. The SDK documents this plainly.
+4. **Side-effecting steps declare how to stay safe**, using one or more of:
+  - `idempotencyKey`: passed to APIs and queues that support it.
+  - `check`: a read-only probe run *before* a retry ("is invoice 123 already posted?"). If it reports done, the step is marked complete without acting again.
+  - `postCondition`: what must be true after the step (also used to verify heals, see ADR-005).
+  - `retry: "never"`: the run pauses and asks a person instead of retrying.
+5. **Default for UI steps that change state:** without `check` or `idempotencyKey`, an interrupted state-changing UI step is *not* retried automatically; the run pauses for a person. Read-only steps retry freely. Safe beats fast.
+6. **Python steps run in Python.** The journal lives in the kernel; a Python step body executes in the Python process and its result is sent to the kernel over RPC to be journaled.
+7. **Phase 0 scope:** `step`, journaling and resume on SQLite. `sleep`, `waitForSignal`, Postgres and the Temporal executor come later behind the same contract.
+
+## 3. Sketch
+
+```
+await ctx.step("post-invoice", async () => {
+  await erp.locator("role=button[name='Post']").click();
+}, {
+  check: async () => erp.locator(`role=row[name*='${invoice.no}'] >> text=Posted`).isVisible(),
+  postCondition: async () => erp.locator("text=Document posted").isVisible(),
+});
+```
+
+## 4. Alternatives Considered
+
+- **Claim exactly-once:** rejected; it is not true for UI actions and would mislead users in finance workflows.
+- **Always retry:** rejected; duplicate payments and records are worse than a paused run.
+- **No durability in Phase 0:** rejected; retrofitting step semantics breaks every workflow already written.
+
+## 5. Consequences
+
+- Authors think about side effects explicitly; the coding agent prompts and MCP `try_step` tool should suggest `check` probes for state-changing steps.
+- Every executor plugin must pass the same contract test suite (below), which is how "runs identically on the built-in journal and Temporal" is proven rather than claimed.
+
+## 6. Proof Required to Accept
+
+- Contract test: kill the process (SIGKILL) at every step boundary and mid-step of a fixture workflow; assert completed steps never re-run, read-only steps retry, and a state-changing step without `check` pauses instead of repeating.
+- Contract test: a step with `check` that reports done is not re-executed after a crash (the fixture counts side effects).
+
+## 7. Spike Evidence (G-S02, 2026-12-01)
+
+::: tip Both proofs above exist and pass
+Spike `spikes/journal/` implements the Phase 0 subset on Node's built-in `node:sqlite` (no dependencies) and passes a shared crash test: SIGKILL at 4 points in each of 5 steps, plus a baseline, **21 / 21**. The test was mutation-tested: removing the pause, re-running completed steps, or ignoring `check` each make it fail.
+
+Pi Durable 1.7.0 was run through the same test. Idiomatic Pi (one phase per step) failed 3 cases: a crash after the effect repeated the invoice and the payment, because a phase re-runs from its top. With the same started-marker / check / pause layer on top it passed 21 / 21, but brings 132 MB of dependencies, an experimental API and no Postgres storage.
+
+**Decision:** PH0-T05 builds the in-house journal; the crash test becomes this ADR's contract suite. Pi Durable remains the design reference for sleeps, signals and child tasks in Phase 3. Details: `spikes/journal/README.md`.
+:::
+
+## 8. Amendment Proposed by G-S06 (2026-12-02)
+
+::: warning Allow a conservative pause for external executors
+External executors (the Workflow SDK, Temporal) record an attempt before user code runs. If the process dies in that instant, they cannot tell a step that never began from one that was interrupted, so they pause an unprotected state-changing step that may not have started. That is safe (nothing is repeated) but stricter than the in-house journal. Proposal: the contract suite accepts a *conservative pause* in that window for executor plugins, and still fails any executor that repeats a side effect. The in-house journal stays strict. To be decided with G-D02.
+:::
+
+## 9. Amendment Decision (G-D02, accepted 2026-12-02)
+
+::: tip Adopted: a conservative pause is allowed for executor plugins, never a repeat
+**Rule.** An executor that records an attempt before user code runs may pause a run that the strict rules expect to complete, but only if the unprotected state-changing step and every later step have **no** side effects, the earlier steps still meet sections 2 to 6, and running the run again stays paused. Any executor that repeats a side effect fails, in either mode. The in-house journal (the default executor) is always tested strict.
+
+**Contract suite.** The crash test gained `--allow-conservative-pause` (strict stays the default); it moves into the journal package with PH0-T05. Results:
+
+- In-house journal, strict: **21 / 21**.
+- Workflow SDK local World: **19 / 21** strict, **21 / 21** with the flag (the two cases are reported as *paused (conservative)*).
+- Pi naive with the flag: still fails the same 3 cases, so the flag hides no repeat. Pi with the ADR-004 rules: 21 / 21.
+- Mutant executor that ran the payment and then reported "paused": every crash case failed under the flag.
+
+Evidence: `spikes/journal/results/`, `spikes/workflow-sdk/results/workflow-sdk-conservative.json`, and the G-D02 pull request.
+:::

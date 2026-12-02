@@ -1,0 +1,192 @@
+---
+title: "Phased Roadmap & Tasks"
+---
+
+<Badge type="info" text="Tier 3 · SDLC Delivery Plan" /> <Badge type="warning" text="No Time Estimates · Dependency & Exit-Test Driven" /> <Badge type="info" text="Tracked in GitHub Issues · one milestone per phase" />
+
+# Phased Roadmap & High-Level Tasks
+
+Taskwright is built as a series of thin, working slices. Each phase ends with an **automated exit test** in CI (see [Testing & Proof](testing-and-proof.md)). Every task ID maps one-to-one to a GitHub issue, which holds the acceptance checks, the proof plan and the evidence.
+
+```mermaid
+flowchart LR
+  G["Gate\nSpikes & Decisions"] --> P0["Phase 0\nWalking Skeleton"]
+  P0 --> P1["Phase 1\nDeveloper Alpha"]
+  P1 --> P2["Phase 2\nHealing PRs & Legacy Reach"]
+  P2 --> P3["Phase 3\nControl Plane & Unattended Ops"]
+  P3 --> P4["Phase 4\nEcosystem & Scale"]
+```
+
+*Each phase ships something usable and proves it with a CI exit test before the next begins.*
+
+::: warning CI budget: macOS first, Windows rarely
+The project runs on the lowest GitHub plan. Pull requests use only the cheap `ubuntu-latest` runner. Hosted macOS runners (10× minutes) are not used: macOS desktop tests run locally on the maintainer's Mac, with the test report and a screen recording attached (no self-hosted runners). Hosted Windows runners (2× minutes) run only when triggered by hand: **one** batched run in the Gate, and later only at budgeted checkpoints. That is why Phase 0's desktop target is macOS and Windows desktop arrives in Phase 1. See [Testing & Proof](testing-and-proof.md).
+:::
+
+## Gate — Spikes &amp; Decisions (before Phase 0 code)
+
+**Goal:** Remove the risks that would force a rewrite: unverified dependencies, packaging, CI limits, and the contracts that are expensive to change later. The CI budget is tight (lowest GitHub plan): exactly **one** hosted Windows run is allowed in the Gate, and no hosted macOS runs (they cost 10× minutes); macOS work runs on the maintainer's Mac.
+
+| ID | Task | Linked | Issue | Status |
+| --- | --- | --- | --- | --- |
+| `G-S01` | **Spike: agent-desktop on macOS (local) and Windows (one batched CI run).** Confirm `vercel-labs/agent-desktop` can be the default desktop driver. macOS is the Phase 0 desktop target and is explored locally on the maintainer's Mac. Windows gets exactly **one** hosted CI run (budget), batched with the Windows part of G-S03, so it must be fully prepared before it is triggered. | CAP-07, ADR-001 | [#60](https://github.com/gurvinder-dhillon/taskwright/issues/60) | <Badge type="tip" text="Done" /> |
+| `G-S02` | **Spike: step journal — Pi Durable vs in-house SQLite journal.** Choose how to implement the Phase 0 subset of ADR-004 (journaled steps, resume, `check` probes). | CAP-16, ADR-004 | [#4](https://github.com/gurvinder-dhillon/taskwright/issues/4) | <Badge type="tip" text="Done" /> |
+| `G-S03` | **Spike: Python SDK delivery — bundled kernel vs download-on-install.** Choose how `pip install taskwright` gets the TypeScript kernel with no separate Node install. Compare two options: **(A)** a single-executable kernel bundled inside per-platform wheels, and **(B)** a small wheel that downloads a pinned, checksum-verified kernel binary on first `taskwright install`. Note: Playwright for Python actually does both: it bundles its Node driver in platform wheels (A) and downloads browsers on `playwright install` (B). PyPI's default per-file limit is 100 MB, and a Node or Bun single executable is tens of MB per OS, so size matters. | CAP-01, ADR-001 | [#61](https://github.com/gurvinder-dhillon/taskwright/issues/61) | <Badge type="tip" text="Done" /> |
+| `G-S04` | **Spike: macOS accessibility setup and test path (decided: local runs).** Decide how macOS desktop tests run. Hosted macOS runners cost 10× minutes and are not used. Decision by the maintainer (2026-12-01): no self-hosted runner either; macOS desktop tests run **locally** on a developer Mac, with the test report and a screen recording attached as evidence. | CAP-07 | [#62](https://github.com/gurvinder-dhillon/taskwright/issues/62) | <Badge type="tip" text="Done" /> |
+| `G-D01` | **Accept ADR-003, ADR-004, ADR-005 and Threat Model v0.** Turn the drafted contracts into accepted decisions, backed by spike evidence. | ADR-003, ADR-004, ADR-005 | [#63](https://github.com/gurvinder-dhillon/taskwright/issues/63) | <Badge type="tip" text="Done" /> |
+| `G-S05` | **Service registry: decided — own minimal registry (Pi path), no Cordis.** Decide how ADR-006's open service registry is implemented. Decided by the maintainer without prototypes (2026-12-02): take the Pi path, a minimal core with low maintenance and maximum flexibility. Neither Cordis as a dependency nor a vendored copy: DeepSeek Harness vendors 12 Cordis-related packages with a log of over 25 local changes re-applied on every sync, and Cordis v4 has shipped only as release candidates. | ADR-006, ADR-003 | [#88](https://github.com/gurvinder-dhillon/taskwright/issues/88) | <Badge type="tip" text="Done" /> |
+| `G-S06` | **Spike: Vercel Workflow SDK as the default executor.** Decide whether a Workflow SDK World (Apache-2.0) becomes the default `executor` instead of our own journal. G-S02 compared only Pi Durable with an in-house journal. | ADR-006, ADR-004, CAP-16 | [#89](https://github.com/gurvinder-dhillon/taskwright/issues/89) | <Badge type="tip" text="Done" /> |
+| `G-D02` | **Accept ADR-006 (every RPA component is a replaceable service).** Turn ADR-006 from Proposed into an accepted decision. G-S05 (Pi path, no Cordis) and G-S06 (in-house journal as default executor) are done; what remains is proof that the minimal registry works and one contract decision. | ADR-006 | [#90](https://github.com/gurvinder-dhillon/taskwright/issues/90) | <Badge type="tip" text="Done" /> |
+
+::: info Gate exit
+All spikes have findings and runnable evidence linked in their issues; ADR-003, ADR-004 and ADR-005 are Accepted (done), and ADR-006 is Accepted after G-S05 and G-S06.
+:::
+
+## Phase 0 — Walking Skeleton (web + macOS desktop, durable, agent-authored)
+
+**Goal:** The thinnest version of the whole product that works end to end: a coding agent authors a flow across a browser and a macOS app, it runs deterministically, survives a crash, and a third-party Python plugin plugs in.
+
+| ID | Task | Linked | Issue | Status |
+| --- | --- | --- | --- | --- |
+| `PH0-T01` | **Monorepo, CI and repository basics.** Set up the repository so every later task starts from a tested, CI-checked base. | ADR-002 | [#3](https://github.com/gurvinder-dhillon/taskwright/issues/3) | <Badge type="tip" text="Done" /> |
+| `PH0-T02` | **Protocol package (@taskwright/protocol).** Define the versioned contracts every plugin, SDK and host depends on. | CAP-09, ADR-003 | [#17](https://github.com/gurvinder-dhillon/taskwright/issues/17) | <Badge type="tip" text="Done" /> |
+| `PH0-T03` | **Provider TCK v0.** A conformance suite that any driver plugin, first-party or community, must pass. | CAP-09 | [#64](https://github.com/gurvinder-dhillon/taskwright/issues/64) | <Badge type="tip" text="Done" /> |
+| `PH0-T04` | **Kernel and plugin host (in-process + stdio).** The small kernel that loads plugins, routes targets and guarantees cleanup. | CAP-02, ADR-003 | [#65](https://github.com/gurvinder-dhillon/taskwright/issues/65) | <Badge type="tip" text="Done" /> |
+| `PH0-T05` | **Step journal (SQLite).** Implement the Phase 0 subset of the step execution contract.<br />*Reuse:* `spikes/journal` (G-S02 (Apache-2.0, adapt), earendil-works/pi (MIT, study) | CAP-16, ADR-004 | [#6](https://github.com/gurvinder-dhillon/taskwright/issues/6) | <Badge type="info" text="Planned" /> |
+| `PH0-T06` | **Locator engine v0 (chained locators, auto-wait).** Playwright-style locators over any driver's `UiNode` tree.<br />*Reuse:* mediar-ai/terminator (MIT, adapt), imbus/robotframework-PlatynUI (Apache-2.0, study), microsoft/playwright (Apache-2.0, study) | CAP-03 | [#66](https://github.com/gurvinder-dhillon/taskwright/issues/66) | <Badge type="tip" text="Done" /> |
+| `PH0-T07` | **Playwright provider.** The default web and Electron driver plugin.<br />*Reuse:* microsoft/playwright (Apache-2.0, depend) | CAP-06 | [#9](https://github.com/gurvinder-dhillon/taskwright/issues/9) | <Badge type="tip" text="Done" /> |
+| `PH0-T08` | **agent-desktop provider (macOS).** The default desktop driver plugin, macOS first, wrapping `vercel-labs/agent-desktop`.<br />*Reuse:* vercel-labs/agent-desktop (Apache-2.0, depend), trycua/cua (MIT, study) | CAP-07, ADR-001 | [#18](https://github.com/gurvinder-dhillon/taskwright/issues/18) | <Badge type="info" text="Planned" /> |
+| `PH0-T09` | **Selector lockfile v0.** Record fingerprints on the first run and resolve targets from them; no healing yet.<br />*Reuse:* browserbase/stagehand (MIT, study), web-infra-dev/midscene (MIT, study) | CAP-11, ADR-005 | [#26](https://github.com/gurvinder-dhillon/taskwright/issues/26) | <Badge type="info" text="Planned" /> |
+| `PH0-T10` | **Secret references and masking.** Secrets never reach a model, log, trace or lockfile. | CAP-20 | [#10](https://github.com/gurvinder-dhillon/taskwright/issues/10) | <Badge type="tip" text="Done" /> |
+| `PH0-T11` | **Structured run events.** Agent-legible run, step and action events, the basis for traces and for proving "zero model calls". | CAP-21 | [#11](https://github.com/gurvinder-dhillon/taskwright/issues/11) | <Badge type="info" text="Planned" /> |
+| `PH0-T12` | **CLI: init, run, runs, dev.** The command line for local development. | CAP-01 | [#12](https://github.com/gurvinder-dhillon/taskwright/issues/12) | <Badge type="info" text="Planned" /> |
+| `PH0-T13` | **Compact UI snapshot format with short refs.** A compact, model-friendly view of web and desktop trees.<br />*Reuse:* microsoft/playwright-mcp (Apache-2.0, adapt), vercel-labs/agent-desktop (Apache-2.0, study), trycua/cua (MIT, study), nottelabs/notte (SSPL-1.0, study) | CAP-05 | [#8](https://github.com/gurvinder-dhillon/taskwright/issues/8) | <Badge type="tip" text="Done" /> |
+| `PH0-T14` | **Authoring MCP server: snapshot, try_step, run.** Let coding agents explore apps and author flows.<br />*Reuse:* microsoft/playwright-mcp (Apache-2.0, adapt) | CAP-05 | [#14](https://github.com/gurvinder-dhillon/taskwright/issues/14) | <Badge type="info" text="Planned" /> |
+| `PH0-T15` | **Desktop targets in the authoring MCP server.** The same MCP tools work on macOS desktop apps.<br />*Reuse:* vercel-labs/agent-desktop (Apache-2.0, depend) | CAP-05, CAP-07 | [#19](https://github.com/gurvinder-dhillon/taskwright/issues/19) | <Badge type="info" text="Planned" /> |
+| `PH0-T16` | **TypeScript SDK surface: workflow() and ctx.step().** The public TypeScript API for writing flows. | CAP-01, ADR-004 | [#5](https://github.com/gurvinder-dhillon/taskwright/issues/5) | <Badge type="info" text="Planned" /> |
+| `PH0-T17` | **Reference Python stdio plugin.** Prove Python plugins work from day one. | CAP-09, ADR-003 | [#67](https://github.com/gurvinder-dhillon/taskwright/issues/67) | <Badge type="tip" text="Done" /> |
+| `PH0-T19` | **Repository hygiene and package metadata.** Make the repository look and work like a mature open-source project before more code lands: every package is ready to publish, starting a pack takes one command, and nothing in the root is stale. | ADR-002, ADR-006 | [#95](https://github.com/gurvinder-dhillon/taskwright/issues/95) | <Badge type="tip" text="Done" /> |
+| `PH0-T20` | **Docs portal on VitePress.** Move the hand-written HTML portal to VitePress (MIT): Markdown pages, generated navigation and built-in search, so contributors edit docs like code. The content and the ADR history stay the same. | — | [#96](https://github.com/gurvinder-dhillon/taskwright/issues/96) | <Badge type="info" text="Planned" /> |
+| `PH0-T21` | **Choose and apply the project name.** The names `taskwright` (npm and PyPI) and the `@taskwright` npm scope belong to other projects, one of them an AI-agent orchestration product, so we cannot publish under them. Choose a name we can own, then rename everything in one pass before the public alpha. | — | [#97](https://github.com/gurvinder-dhillon/taskwright/issues/97) | <Badge type="info" text="Planned" /> |
+| `PH0-T18` | **Phase 0 exit test suite.** The automated test whose green run proves Phase 0 is done. Committed early; it fails until the phase is complete. | — | [#15](https://github.com/gurvinder-dhillon/taskwright/issues/15) | <Badge type="info" text="Planned" /> |
+
+::: tip Phase 0 exit test (automated)
+1. A hybrid flow (web fixture → macOS fixture app) runs green on macOS in a local run on the maintainer's Mac, with the test report and a screen recording attached. Everything that does not need a desktop runs green in Linux CI.
+1. The second run records **zero model calls** in its event log.
+1. Killing the process mid-run and restarting resumes from the last completed step; the fixture's side-effect counter proves no step ran twice.
+1. The reference Python plugin and the in-process mock pass the same TCK.
+1. No artifact contains an injected secret value.
+Plus an agent eval: Claude Code authors the hybrid flow through MCP from a one-paragraph prompt; transcript, generated code and trace attached to the milestone.
+:::
+
+## Phase 1 — Developer Alpha (public on npm and PyPI)
+
+**Goal:** Something developers can adopt: both SDKs, Windows and Linux desktop added to macOS, first healing, traces, API steps and tests for flows.
+
+| ID | Task | Linked | Issue | Status |
+| --- | --- | --- | --- | --- |
+| `PH1-T01` | **Python SDK (generated client, kernel bundled in wheel).** First-class Python SDK built the Playwright way.<br />*Reuse:* microsoft/playwright-python (Apache-2.0, study), `spikes/python-delivery` (G-S03 (Apache-2.0, adapt) | CAP-01 | [#49](https://github.com/gurvinder-dhillon/taskwright/issues/49) | <Badge type="info" text="Planned" /> |
+| `PH1-T02` | **Post-conditions on steps.** Steps declare what must be true afterwards. | CAP-12, ADR-004 | [#27](https://github.com/gurvinder-dhillon/taskwright/issues/27) | <Badge type="info" text="Planned" /> |
+| `PH1-T03` | **Healing rung 1: alternate fingerprint strategies.** Recover moved or renamed elements without any model call.<br />*Reuse:* browserbase/stagehand (MIT, study), web-infra-dev/midscene (MIT, study), browser-use/browser-use (MIT, study), browser-use/workflow-use (AGPL-3.0, study) | CAP-12, ADR-005 | [#28](https://github.com/gurvinder-dhillon/taskwright/issues/28) | <Badge type="info" text="Planned" /> |
+| `PH1-T04` | **Healing rung 2: structural diff against the last good snapshot.** Recover from layout changes by diffing trees.<br />*Reuse:* browserbase/stagehand (MIT, study), web-infra-dev/midscene (MIT, study), browser-use/browser-use (MIT, study), browser-use/workflow-use (AGPL-3.0, study) | CAP-12, ADR-005 | [#29](https://github.com/gurvinder-dhillon/taskwright/issues/29) | <Badge type="info" text="Planned" /> |
+| `PH1-T05` | **Desktop on Windows (agent-desktop, UIA).** Windows desktop automation, the main target of enterprise RPA.<br />*Reuse:* vercel-labs/agent-desktop (Apache-2.0, depend), mediar-ai/terminator (MIT, adapt) | CAP-07 | [#50](https://github.com/gurvinder-dhillon/taskwright/issues/50) | <Badge type="info" text="Planned" /> |
+| `PH1-T06` | **Desktop on Linux (agent-desktop, AT-SPI).** Linux desktop automation. | CAP-07 | [#52](https://github.com/gurvinder-dhillon/taskwright/issues/52) | <Badge type="info" text="Planned" /> |
+| `PH1-T07` | **Screenshot provider with coordinate fallback.** Capture and coordinate actions for UIs with no accessibility tree.<br />*Reuse:* trycua/cua (MIT, study) | CAP-08 | [#68](https://github.com/gurvinder-dhillon/taskwright/issues/68) | <Badge type="info" text="Planned" /> |
+| `PH1-T08` | **Local encrypted vault and OS keychain.** A built-in secret store plugin. | CAP-20 | [#33](https://github.com/gurvinder-dhillon/taskwright/issues/33) | <Badge type="info" text="Planned" /> |
+| `PH1-T09` | **Trace bundle and OpenTelemetry export.** A portable record of every run.<br />*Reuse:* microsoft/playwright (Apache-2.0, study) | CAP-21 | [#31](https://github.com/gurvinder-dhillon/taskwright/issues/31) | <Badge type="info" text="Planned" /> |
+| `PH1-T10` | **Trace viewer v1.** Inspect failed and healed runs.<br />*Reuse:* microsoft/playwright (Apache-2.0, study) | CAP-21 | [#32](https://github.com/gurvinder-dhillon/taskwright/issues/32) | <Badge type="info" text="Planned" /> |
+| `PH1-T11` | **`taskwright fix &lt;run-id&gt;` v1.** Let a coding agent repair a failed run. | CAP-21 | [#35](https://github.com/gurvinder-dhillon/taskwright/issues/35) | <Badge type="info" text="Planned" /> |
+| `PH1-T12` | **API steps from OpenAPI specs.** APIs before UIs: typed API steps. | CAP-25 | [#21](https://github.com/gurvinder-dhillon/taskwright/issues/21) | <Badge type="info" text="Planned" /> |
+| `PH1-T13` | **Excel helpers.** Read and write spreadsheets in flows. | CAP-26 | [#22](https://github.com/gurvinder-dhillon/taskwright/issues/22) | <Badge type="info" text="Planned" /> |
+| `PH1-T14` | **Documents service, LiteParse adapter and document activity pack.** A `documents` service (ADR-006) with LiteParse as the first provider, so flows and our own activities (`ai.extract`, PDF and Office helpers) never depend on one parser.<br />*Reuse:* run-llama/liteparse (Apache-2.0, depend), docling-project/docling (MIT, depend), Unstructured-IO/unstructured (Apache-2.0, depend) | CAP-26, ADR-006 | [#23](https://github.com/gurvinder-dhillon/taskwright/issues/23) | <Badge type="info" text="Planned" /> |
+| `PH1-T15` | **Email helpers: IMAP/SMTP and Microsoft Graph.** Send and read email in flows. | CAP-26 | [#24](https://github.com/gurvinder-dhillon/taskwright/issues/24) | <Badge type="info" text="Planned" /> |
+| `PH1-T16` | **`taskwright test`: run flows against recorded snapshots.** Flows are tested like code. | CAP-27 | [#34](https://github.com/gurvinder-dhillon/taskwright/issues/34) | <Badge type="info" text="Planned" /> |
+| `PH1-T17` | **AI step primitives and model provider layer.** Explicit, typed AI steps. | CAP-28 | [#25](https://github.com/gurvinder-dhillon/taskwright/issues/25) | <Badge type="info" text="Planned" /> |
+| `PH1-T18` | **Plugin hooks and single-file plugins.** Guards and extensions in one file.<br />*Reuse:* earendil-works/pi (MIT, adapt) | CAP-10, ADR-003 | [#69](https://github.com/gurvinder-dhillon/taskwright/issues/69) | <Badge type="info" text="Planned" /> |
+| `PH1-T19` | **Ten reference automations with tests.** Realistic examples that prove the product. | — | [#36](https://github.com/gurvinder-dhillon/taskwright/issues/36) | <Badge type="info" text="Planned" /> |
+| `PH1-T20` | **Quickstart and concepts docs.** Users can start without help. | — | [#16](https://github.com/gurvinder-dhillon/taskwright/issues/16) | <Badge type="info" text="Planned" /> |
+| `PH1-T21` | **Public alpha release (npm and PyPI).** Ship the alpha. | — | [#37](https://github.com/gurvinder-dhillon/taskwright/issues/37) | <Badge type="info" text="Planned" /> |
+| `PH1-T22` | **Phase 1 exit test suite.** The automated test whose green run proves Phase 1 is done. | — | [#70](https://github.com/gurvinder-dhillon/taskwright/issues/70) | <Badge type="info" text="Planned" /> |
+| `PH1-T23` | **Release supply chain: embedded Node patching, SBOM, signing, scanner readiness.** We bundle a Node runtime in every wheel (G-S03), so we own its security updates, and enterprise scanners will inspect it. | CAP-01, Threat Model T4 | [#77](https://github.com/gurvinder-dhillon/taskwright/issues/77) | <Badge type="info" text="Planned" /> |
+
+::: tip Phase 1 exit test (automated)
+All ten reference automations pass on their target OS in both TypeScript and Python (Linux in CI, macOS locally with attached evidence, Windows in one budgeted batched run); mutated fixture UIs are recovered by rungs 1–2 with post-conditions passing; packages install cleanly from npm and PyPI on all three OSes.
+:::
+
+## Phase 2 — Healing Pull Requests &amp; Legacy Reach
+
+**Goal:** The full self-healing loop and the hard enterprise surfaces.
+
+*Epics: split into task issues when this phase starts.*
+
+| ID | Task | Linked | Issue | Status |
+| --- | --- | --- | --- | --- |
+| `PH2-T01` | **Healing rung 3: small-model element match.** Recover elements a deterministic rung cannot, using a small model on the accessibility tree.<br />*Reuse:* browserbase/stagehand (MIT, study), web-infra-dev/midscene (MIT, study), browser-use/browser-use (MIT, study), browser-use/workflow-use (AGPL-3.0, study) | CAP-12 | [#30](https://github.com/gurvinder-dhillon/taskwright/issues/30) | <Badge type="info" text="Planned" /> |
+| `PH2-T02` | **Healing rungs 4–6 and healing pull requests.** Local vision grounding, budgeted frontier model on redacted screenshots, then a person; accepted heals open reviewed pull requests.<br />*Reuse:* browserbase/stagehand (MIT, study), web-infra-dev/midscene (MIT, study), browser-use/browser-use (MIT, study), browser-use/workflow-use (AGPL-3.0, study) | CAP-08, CAP-12 | [#47](https://github.com/gurvinder-dhillon/taskwright/issues/47) | <Badge type="info" text="Planned" /> |
+| `PH2-T03` | **PII redaction, per-flow model policy and Threat Model v1.** Nothing sensitive leaves the machine without policy; threat model covers prompt injection and heal permissions. | CAP-24 | [#44](https://github.com/gurvinder-dhillon/taskwright/issues/44) | <Badge type="info" text="Planned" /> |
+| `PH2-T04` | **Recorder to code.** Record human web and desktop actions into idiomatic TypeScript or Python plus lockfile.<br />*Reuse:* mediar-ai/terminator (MIT, adapt) | CAP-13 | [#46](https://github.com/gurvinder-dhillon/taskwright/issues/46) | <Badge type="info" text="Planned" /> |
+| `PH2-T05` | **Java Swing/AWT provider (Java Access Bridge sidecar).** Automate legacy Java apps with a 32/64-bit Access Bridge sidecar.<br />*Reuse:* gaozhao1989/pyjab (MIT from v1.6.0, adapt) | CAP-14 | [#71](https://github.com/gurvinder-dhillon/taskwright/issues/71) | <Badge type="info" text="Planned" /> |
+| `PH2-T06` | **Network-to-API promotion.** Turn UI steps into direct typed HTTP calls using captured traffic. | CAP-15 | [#54](https://github.com/gurvinder-dhillon/taskwright/issues/54) | <Badge type="info" text="Planned" /> |
+| `PH2-T07` | **XPath structural queries.** Expressive structural queries for complex grids.<br />*Reuse:* imbus/robotframework-PlatynUI (Apache-2.0, adapt) | CAP-04 | [#72](https://github.com/gurvinder-dhillon/taskwright/issues/72) | <Badge type="info" text="Planned" /> |
+| `PH2-T08` | **Healing benchmark, canary runs and AI step evaluation.** Published heal success rate and continuous evaluation of AI steps. | CAP-12, CAP-28 | [#48](https://github.com/gurvinder-dhillon/taskwright/issues/48) | <Badge type="info" text="Planned" /> |
+| `PH2-T09` | **Phase 2 exit test suite.** The automated test whose green run proves Phase 2 is done. | — | [#73](https://github.com/gurvinder-dhillon/taskwright/issues/73) | <Badge type="info" text="Planned" /> |
+
+::: tip Phase 2 exit test (automated)
+A mutated fixture UI is healed with the post-condition passing and a pull request is opened containing the lockfile diff and evidence; the Java Swing fixture passes the TCK in a budgeted Windows run; the healing benchmark result is published.
+:::
+
+## Phase 3 — Control Plane &amp; Unattended Operations
+
+**Goal:** Teams run production automations unattended, with queues, people in the loop and audit.
+
+*Epics: split into task issues when this phase starts.*
+
+| ID | Task | Linked | Issue | Status |
+| --- | --- | --- | --- | --- |
+| `PH3-T01` | **Full journal: sleeps, signals, Postgres, remote dispatch.** Long-running flows across workers on Postgres.<br />*Reuse:* earendil-works/pi (MIT, study) | CAP-16, ADR-004 | [#7](https://github.com/gurvinder-dhillon/taskwright/issues/7) | <Badge type="info" text="Planned" /> |
+| `PH3-T02` | **Control plane service with scheduler and triggers.** A self-hostable service for schedules, webhooks and event triggers. | CAP-18 | [#38](https://github.com/gurvinder-dhillon/taskwright/issues/38) | <Badge type="info" text="Planned" /> |
+| `PH3-T03` | **Work queues with idempotency keys.** Transactional queues with priorities, retries and dead-letter replay. | CAP-17 | [#39](https://github.com/gurvinder-dhillon/taskwright/issues/39) | <Badge type="info" text="Planned" /> |
+| `PH3-T04` | **Human task inbox and live takeover.** People approve, correct and take over runs, then hand back. | CAP-19 | [#41](https://github.com/gurvinder-dhillon/taskwright/issues/41) | <Badge type="info" text="Planned" /> |
+| `PH3-T05` | **Session and identity vault, external vault plugins.** Managed sessions and CyberArk / HashiCorp / AWS plugins. | CAP-20 | [#43](https://github.com/gurvinder-dhillon/taskwright/issues/43) | <Badge type="info" text="Planned" /> |
+| `PH3-T06` | **RBAC, audit log and release approvals.** Who can run, change and approve what — recorded. | CAP-24 | [#42](https://github.com/gurvinder-dhillon/taskwright/issues/42) | <Badge type="info" text="Planned" /> |
+| `PH3-T07` | **Machine pool and unattended Windows workers.** Workers that run unattended: locked screens, RDP, auto-logon, hardening guide. | CAP-07 | [#40](https://github.com/gurvinder-dhillon/taskwright/issues/40) | <Badge type="info" text="Planned" /> |
+| `PH3-T08` | **Run-time MCP server exposing flows as tools.** Other agents can call published flows as tools. | CAP-05 | [#45](https://github.com/gurvinder-dhillon/taskwright/issues/45) | <Badge type="info" text="Planned" /> |
+| `PH3-T09` | **Phase 3 exit test suite.** The automated test whose green run proves Phase 3 is done. | — | [#74](https://github.com/gurvinder-dhillon/taskwright/issues/74) | <Badge type="info" text="Planned" /> |
+
+::: tip Phase 3 exit test (automated)
+With the Docker Compose control plane: a worker killed mid-run is resumed on another worker without repeating side effects; a 2FA screen pauses for live takeover and resumes; every action appears in the audit log.
+:::
+
+## Phase 4 — Ecosystem &amp; Scale
+
+**Goal:** Taskwright as an ecosystem: other orchestrators, document intelligence, more drivers, shared plugins and a hosted offering.
+
+*Epics: split into task issues when this phase starts.*
+
+| ID | Task | Linked | Issue | Status |
+| --- | --- | --- | --- | --- |
+| `PH4-T01` | **Temporal executor, Airflow operator and ADK guide.** Adopt Taskwright inside existing orchestrators.<br />*Reuse:* temporalio/sdk-typescript (MIT, depend) | CAP-22 | [#51](https://github.com/gurvinder-dhillon/taskwright/issues/51) | <Badge type="info" text="Planned" /> |
+| `PH4-T02` | **Document AI and agent nodes on the durable log.** Schema-validated document extraction and agent steps in the same journal.<br />*Reuse:* docling-project/docling (MIT, depend), google/adk-python (Apache-2.0, study) | CAP-23 | [#75](https://github.com/gurvinder-dhillon/taskwright/issues/75) | <Badge type="info" text="Planned" /> |
+| `PH4-T03` | **SAP GUI, Citrix and terminal drivers.** First-party or community drivers for the hardest enterprise surfaces. | CAP-09 | [#53](https://github.com/gurvinder-dhillon/taskwright/issues/53) | <Badge type="info" text="Planned" /> |
+| `PH4-T04` | **Sandbox fleets: log in once, fork many workers.** Snapshot-forkable browser and desktop sandboxes.<br />*Reuse:* steel-dev/steel-browser (Apache-2.0, depend), trycua/cua (MIT, study) | CAP-24 | [#55](https://github.com/gurvinder-dhillon/taskwright/issues/55) | <Badge type="info" text="Planned" /> |
+| `PH4-T05` | **Plugin and domain pack registry.** A curated catalog with TCK badges. | CAP-24 | [#56](https://github.com/gurvinder-dhillon/taskwright/issues/56) | <Badge type="info" text="Planned" /> |
+| `PH4-T06` | **Generated low-code view of flows.** A visual view generated from code, never the source of truth. | — | [#57](https://github.com/gurvinder-dhillon/taskwright/issues/57) | <Badge type="info" text="Planned" /> |
+| `PH4-T07` | **Process mining and SOP or video to automation.** Draft flows from recorded work and documents. | — | [#58](https://github.com/gurvinder-dhillon/taskwright/issues/58) | <Badge type="info" text="Planned" /> |
+| `PH4-T08` | **Hosted cloud offering.** Managed control plane and sandboxes as the sustainability model. | — | [#59](https://github.com/gurvinder-dhillon/taskwright/issues/59) | <Badge type="info" text="Planned" /> |
+| `PH4-T09` | **Phase 4 exit test suite.** The automated test whose green run proves Phase 4 is done. | — | [#76](https://github.com/gurvinder-dhillon/taskwright/issues/76) | <Badge type="info" text="Planned" /> |
+
+::: tip Phase 4 exit test (automated)
+The same workflow passes the identical ADR-004 contract suite on the built-in journal and on Temporal; a community plugin installed from the registry passes the TCK in CI.
+:::
+
+## Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| agent-desktop is young (first release 2026) and concentrated on one main maintainer | Spike G-S01 first; every driver sits behind the `DriverProvider` contract and the TCK, so it can be swapped (cua-driver, Terminator). |
+| Tight CI budget and no Windows machine; Windows is the main RPA market | macOS first (free, local); Windows proven in rare, fully prepared, batched runs with uploaded artifacts. Options if budget changes: make the repo public (standard runners are free for public repos), or a cloud Windows VM. |
+| Desktop reliability varies widely across legacy apps | Fixture apps in CI; screenshot fallback; "supported" only means covered by a test. |
+| Healing becomes untrustworthy | Post-conditions required for any heal; production never rewrites lockfiles; heals go through reviewed pull requests; published benchmark. |
+| Scope too broad for a small team | Strict phase exit tests; later-phase items stay as epics until their phase starts. |
+| Licence contamination | Only permissive dependencies in core; copyleft tools only as optional out-of-process plugins. |
+| Two-runtime friction for Python users | Kernel bundled in the wheel (spike G-S03); Python SDK ships in the first public release. |

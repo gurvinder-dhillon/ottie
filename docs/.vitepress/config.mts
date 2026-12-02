@@ -1,0 +1,98 @@
+import { withMermaid } from "vitepress-plugin-mermaid";
+
+export default withMermaid({
+  title: "Taskwright Docs",
+  description:
+    "Open-source, code-first, AI-native RPA — architecture, ADRs, roadmap and delivery docs.",
+  ignoreDeadLinks: false,
+  lastUpdated: false,
+  themeConfig: {
+    siteTitle: "Taskwright Docs",
+    search: {
+      provider: "local",
+    },
+    nav: [
+      { text: "Strategy", link: "/strategy/product-vision" },
+      { text: "Architecture", link: "/architecture/system-architecture" },
+      { text: "ADRs", link: "/architecture/adr/ADR-001-core-runtime-and-plugins" },
+      { text: "Roadmap", link: "/sdlc/roadmap" },
+    ],
+    socialLinks: [
+      { icon: "github", link: "https://github.com/gurvinder-dhillon/taskwright" },
+    ],
+    sidebar: [
+      {
+        text: "Overview",
+        items: [{ text: "Documentation Hub", link: "/" }],
+      },
+      {
+        text: "Strategy & Market",
+        items: [
+          { text: "Product Vision", link: "/strategy/product-vision" },
+          { text: "MOAT & Positioning", link: "/strategy/moat-and-positioning" },
+          { text: "Usage & Extensibility", link: "/strategy/usage-and-extensibility" },
+          { text: "GTM & Community", link: "/strategy/gtm-and-community" },
+        ],
+      },
+      {
+        text: "Product",
+        items: [
+          { text: "Features & Capabilities", link: "/product/features-and-capabilities" },
+        ],
+      },
+      {
+        text: "Architecture",
+        items: [
+          { text: "System Architecture", link: "/architecture/system-architecture" },
+          { text: "Plugin & SDK Design", link: "/architecture/plugin-and-sdk-design" },
+          { text: "Reference Libraries", link: "/architecture/reference-libraries" },
+          { text: "Threat Model", link: "/architecture/threat-model" },
+          {
+            text: "ADR-001: Core Runtime",
+            link: "/architecture/adr/ADR-001-core-runtime-and-plugins",
+          },
+          {
+            text: "ADR-002: Repo Structure",
+            link: "/architecture/adr/ADR-002-initial-repo-structure",
+          },
+          {
+            text: "ADR-003: Plugin Model",
+            link: "/architecture/adr/ADR-003-single-plugin-model",
+          },
+          {
+            text: "ADR-004: Step Contract",
+            link: "/architecture/adr/ADR-004-step-execution-contract",
+          },
+          {
+            text: "ADR-005: Lockfile Format",
+            link: "/architecture/adr/ADR-005-lockfile-format",
+          },
+          {
+            text: "ADR-006: Replaceable Services",
+            link: "/architecture/adr/ADR-006-replaceable-services",
+          },
+        ],
+      },
+      {
+        text: "SDLC & Delivery",
+        items: [
+          { text: "SDLC Hub & Governance", link: "/sdlc/" },
+          { text: "Testing & Proof", link: "/sdlc/testing-and-proof" },
+          { text: "Phased Roadmap & Tasks", link: "/sdlc/roadmap" },
+          { text: "PRD Template", link: "/sdlc/requirements/_template-prd" },
+        ],
+      },
+      {
+        text: "Research",
+        items: [
+          {
+            text: "Code-First RPA Blueprint",
+            link: "/research/code-first-rpa-blueprint",
+          },
+        ],
+      },
+    ],
+    outline: [2, 3],
+  },
+  mermaid: {},
+});

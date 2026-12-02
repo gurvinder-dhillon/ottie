@@ -17,37 +17,37 @@
   },
   "tiers": {
     "hub": [
-      "index.html"
+      "index.md"
     ],
     "strategy": [
-      "strategy/product-vision.html",
-      "strategy/moat-and-positioning.html",
-      "strategy/usage-and-extensibility.html",
-      "strategy/gtm-and-community.html"
+      "strategy/product-vision.md",
+      "strategy/moat-and-positioning.md",
+      "strategy/usage-and-extensibility.md",
+      "strategy/gtm-and-community.md"
     ],
     "product": [
-      "product/features-and-capabilities.html"
+      "product/features-and-capabilities.md"
     ],
     "architecture": [
-      "architecture/system-architecture.html",
-      "architecture/plugin-and-sdk-design.html",
-      "architecture/reference-libraries.html",
-      "architecture/threat-model.html",
-      "architecture/adr/ADR-001-core-runtime-and-plugins.html",
-      "architecture/adr/ADR-002-initial-repo-structure.html",
-      "architecture/adr/ADR-003-single-plugin-model.html",
-      "architecture/adr/ADR-004-step-execution-contract.html",
-      "architecture/adr/ADR-005-lockfile-format.html",
-      "architecture/adr/ADR-006-replaceable-services.html"
+      "architecture/system-architecture.md",
+      "architecture/plugin-and-sdk-design.md",
+      "architecture/reference-libraries.md",
+      "architecture/threat-model.md",
+      "architecture/adr/ADR-001-core-runtime-and-plugins.md",
+      "architecture/adr/ADR-002-initial-repo-structure.md",
+      "architecture/adr/ADR-003-single-plugin-model.md",
+      "architecture/adr/ADR-004-step-execution-contract.md",
+      "architecture/adr/ADR-005-lockfile-format.md",
+      "architecture/adr/ADR-006-replaceable-services.md"
     ],
     "sdlc": [
-      "sdlc/index.html",
-      "sdlc/testing-and-proof.html",
-      "sdlc/roadmap.html",
-      "sdlc/requirements/_template-prd.html"
+      "sdlc/index.md",
+      "sdlc/testing-and-proof.md",
+      "sdlc/roadmap.md",
+      "sdlc/requirements/_template-prd.md"
     ],
     "research": [
-      "research/code-first-rpa-blueprint.html"
+      "research/code-first-rpa-blueprint.md"
     ]
   },
   "capabilities": [
@@ -225,37 +225,37 @@
       "id": "ADR-001",
       "title": "TypeScript Core, Playwright Model & Driver Boundary",
       "status": "Accepted (amended by ADR-003)",
-      "path": "architecture/adr/ADR-001-core-runtime-and-plugins.html"
+      "path": "architecture/adr/ADR-001-core-runtime-and-plugins.md"
     },
     {
       "id": "ADR-002",
       "title": "Initial Proposed Monorepo & Package Boundaries",
       "status": "Accepted",
-      "path": "architecture/adr/ADR-002-initial-repo-structure.html"
+      "path": "architecture/adr/ADR-002-initial-repo-structure.md"
     },
     {
       "id": "ADR-003",
       "title": "One Plugin Model, Two Hosts (In-Process and stdio)",
       "status": "Accepted (amended by ADR-006)",
-      "path": "architecture/adr/ADR-003-single-plugin-model.html"
+      "path": "architecture/adr/ADR-003-single-plugin-model.md"
     },
     {
       "id": "ADR-004",
       "title": "Step Execution Contract",
       "status": "Accepted (amended by G-D02, §9)",
-      "path": "architecture/adr/ADR-004-step-execution-contract.html"
+      "path": "architecture/adr/ADR-004-step-execution-contract.md"
     },
     {
       "id": "ADR-005",
       "title": "Selector Lockfile Format, Keys and Healing Rules",
       "status": "Accepted",
-      "path": "architecture/adr/ADR-005-lockfile-format.html"
+      "path": "architecture/adr/ADR-005-lockfile-format.md"
     },
     {
       "id": "ADR-006",
       "title": "Every RPA Component Is a Replaceable Service; Two Kinds of Extension",
       "status": "Accepted",
-      "path": "architecture/adr/ADR-006-replaceable-services.html"
+      "path": "architecture/adr/ADR-006-replaceable-services.md"
     }
   ],
   "requirements": []
