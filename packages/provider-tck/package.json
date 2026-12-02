@@ -1,0 +1,47 @@
+{
+  "name": "@taskwright/provider-tck",
+  "version": "0.0.0",
+  "description": "Technology Compatibility Kit (conformance suite) for Taskwright driver plugins across in-process and stdio hosts",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "packages/provider-tck"
+  },
+  "keywords": [
+    "taskwright",
+    "rpa",
+    "automation",
+    "tck",
+    "testing"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@taskwright/core": "workspace:*",
+    "@taskwright/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "notes-driver": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}
