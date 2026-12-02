@@ -2,7 +2,7 @@ import io
 import json
 
 import pytest
-from taskwright_plugin import PROTOCOL_VERSION, PluginError, define_plugin, service
+from taskwright_plugin import PROTOCOL_VERSION, Driver, PluginError, define_plugin, service
 
 
 class Documents:
@@ -90,3 +90,70 @@ def test_invalid_definitions_are_rejected():
         define_plugin("Acme", "1.0.0")
     with pytest.raises(ValueError):
         define_plugin("acme", "1.0.0", services=[service("documents", "1.0.0", Documents())] * 2)
+
+
+class DemoDriver(Driver):
+    id = "demo-py-driver"
+    capabilities = {
+        "backgroundActions": True,
+        "skeletonDrill": False,
+        "nativeQueryPushdown": False,
+        "screenshots": True,
+    }
+
+    def __init__(self) -> None:
+        self.disposed = False
+
+    def can_handle(self, target):
+        return 100 if target.get("appName") == "Demo" else 0
+
+    def list_targets(self):
+        return [{"id": "t1", "kind": "custom", "appName": "Demo"}]
+
+    def snapshot(self, target_id, opts=None):
+        return {
+            "snapshotId": "s1",
+            "root": {
+                "ref": "@py:0",
+                "role": "window",
+                "name": "Demo",
+                "states": {"enabled": True, "visible": True, "focused": True},
+                "hasChildren": False,
+            },
+        }
+
+    def perform(self, target_id, ref, action):
+        return {"ok": True, "value": f"{ref}:{action.get('kind')}"}
+
+    def capture_screenshot(self, target_id, region=None):
+        return b"\x89PNG"
+
+    def dispose(self):
+        self.disposed = True
+
+
+def test_driver_plugin_handshake_rpc_and_dispose():
+    drv = DemoDriver()
+    drv_plugin = define_plugin("demo-py-driver", "0.1.0", driver=drv)
+
+    responses = run(
+        drv_plugin,
+        request(0, "plugin/handshake", {"hostProtocolVersion": PROTOCOL_VERSION}),
+        request(1, "driver/canHandle", {"target": {"id": "t1", "kind": "custom", "appName": "Demo"}}),
+        request(2, "driver/listTargets", {}),
+        request(3, "driver/snapshot", {"targetId": "t1"}),
+        request(4, "driver/perform", {"targetId": "t1", "ref": "@py:0", "action": {"kind": "click"}}),
+        request(5, "driver/captureScreenshot", {"targetId": "t1"}),
+        request(6, "plugin/shutdown"),
+    )
+
+    manifest = responses[0]["result"]["manifest"]
+    assert manifest["provides"]["driver"]["id"] == "demo-py-driver"
+    assert manifest["provides"]["driver"]["capabilities"]["screenshots"] is True
+    assert responses[1]["result"] == {"score": 100}
+    assert responses[2]["result"]["targets"][0]["id"] == "t1"
+    assert responses[3]["result"]["snapshotId"] == "s1"
+    assert responses[4]["result"] == {"ok": True, "value": "@py:0:click"}
+    assert responses[5]["result"]["mimeType"] == "image/png"
+    assert responses[6]["result"] == {"ok": True}
+    assert drv.disposed is True
