@@ -2,7 +2,7 @@
 title: "ADR-007: Scale-Out and Operations Contracts"
 ---
 
-<Badge type="info" text="ADR-007" /> <Badge type="warning" text="Status: Proposed" /> <Badge type="info" text="Tier 2 · Append-Only Decision Record" /> <Badge type="info" text="Extends ADR-006 · Linked: CAP-07, CAP-16, CAP-17, CAP-18, CAP-20, CAP-21" />
+<Badge type="info" text="ADR-007" /> <Badge type="tip" text="Status: Accepted (2026-12-02)" /> <Badge type="info" text="Tier 2 · Append-Only Decision Record" /> <Badge type="info" text="Extends ADR-006 · Linked: CAP-07, CAP-16, CAP-17, CAP-18, CAP-20, CAP-21" />
 
 # ADR-007: Scale-Out and Operations Contracts
 
@@ -65,16 +65,17 @@ They are also the least differentiating and most expensive part to build and mai
    - A desktop session can be driven by one run at a time. Web runs can share a machine through browser contexts.
    - Each worker declares its capacity: for example web slots, desktop sessions, operating system, installed apps and labels. Dispatch matches a run's requirements to it.
    - This keeps "parallel desktop automation" honest: more desktops means more sessions or machines, never two runs on one screen.
-3. **Four contracts join the ADR-006 catalogue.** Each comes with a default for one machine, and its contract is defined before the code that needs it:
+3. **One new contract, and two existing ones extended.** No operations feature gets its own engine in the core. Each is added where it belongs:
 
-   | Service | What the contract covers | Default (one machine) | Bring your own |
+   | Service | What changes | Default (one machine) | Bring your own |
    | --- | --- | --- | --- |
-   | `workers` | provide a place to run: capacity, labels, start, health, stop | the local process (and its child processes) | Docker, VMs, Windows VDI, cloud sandboxes (Steel, Browserbase, E2B), Kubernetes |
-   | `runs` | query runs, steps and events by project, environment, flow, status and time; export as JSON, CSV or OpenTelemetry | the journal (SQLite) | Postgres (PH3-T01), a warehouse via export |
-   | `triggers` | what starts a run: schedule, webhook, file, email, queue item, another flow | the CLI, called by cron, CI or Airflow (pattern B in the SDK design) | the control plane (PH3-T02), Temporal schedules, cloud event services |
-   | `telemetry` | metrics next to traces: runs, durations, failure and pause rates, `model_calls`, cost | OpenTelemetry exporters | Grafana, Datadog, New Relic, Prometheus |
+   | `workers` (**new**) | provide a place to run: capacity, labels, start, health, stop | the local process (and its child processes) | Docker, VMs, Windows VDI, cloud sandboxes (Steel, Browserbase, E2B), Kubernetes |
+   | `executor` (extended) | querying runs, steps and events by project, environment, flow, status and time, which its `getRun`, `listRuns` and `steps` already begin | the journal (SQLite) | Postgres (PH3-T01), Temporal, DBOS |
+   | `trace` (extended) | metrics next to traces: runs, durations, failure and pause rates, `model_calls`, cost; exports as JSON, CSV or OpenTelemetry | OpenTelemetry exporters | Grafana, Datadog, New Relic, Prometheus, a warehouse |
 
-   `queues` (PH3-T03) and `secrets` stay as ADR-006 defines them.
+   `triggers` and `queues` stay in the ADR-006 catalogue, with the CLI called by cron, CI or Airflow as the default trigger (pattern B in the SDK design) until the control plane (PH3-T02, PH3-T03). `secrets` is unchanged.
+
+   We considered separate `runs` and `telemetry` services and rejected them: they would duplicate the executor's queries and the `trace` service, and add two contracts to version and maintain.
 4. **Every run and event carries identity from now on:**
    - `project`;
    - `environment` (for example dev, staging or prod);
@@ -93,14 +94,14 @@ They are also the least differentiating and most expensive part to build and mai
 
    We do **not** build an analytics engine, a scheduler engine, a message queue or a secret manager. Dashboards in the open-source product are a run list and the trace viewer; full analytics belong to the hosted offering (PH4-T08) or the user's own OpenTelemetry backend.
 
-## 3. Roadmap Changes (Proposed, Created on Acceptance)
+## 3. Roadmap Changes (Created on Acceptance)
 
 | ID | Item | Phase |
 | --- | --- | --- |
-| PH0-T23 | Run identity on runs and events (project, environment, flow version, trigger, worker, globally unique run id) in the protocol, journal, SDK and CLI | 0, before PH0-T18 |
-| PH1-T24 | `runs` contract: query and export runs and events (`taskwright runs --json`, CSV, OpenTelemetry), plus `telemetry` metrics | 1, extends PH1-T09 |
-| PH1-T25 | Environment profiles: per-environment providers, secrets and settings in project configuration | 1 |
-| PH3-T10 | `workers` contract with capacity-aware dispatch, and three providers (local, Docker, one cloud sandbox) | 3, before PH3-T07 |
+| PH0-T23 ([#114](https://github.com/gurvinder-dhillon/taskwright/issues/114)) | Run identity on runs and events (project, environment, flow version, trigger, worker, globally unique run id) in the protocol, journal, SDK and CLI | 0, before PH0-T18 |
+| PH1-T24 ([#115](https://github.com/gurvinder-dhillon/taskwright/issues/115)) | Run queries and reports: filters on the executor contract, `taskwright runs --json` and CSV export, metrics through the `trace` service | 1, extends PH1-T09 |
+| PH1-T25 ([#116](https://github.com/gurvinder-dhillon/taskwright/issues/116)) | Environment profiles: per-environment providers, secrets and settings in project configuration | 1 |
+| PH3-T10 ([#117](https://github.com/gurvinder-dhillon/taskwright/issues/117)) | `workers` contract with capacity-aware dispatch, and three providers (local, Docker, one cloud sandbox) | 3, before PH3-T07 |
 
 PH3-T02 (triggers) and PH3-T03 (queues) are amended to implement the contracts in section 2.3. PH4-T08 (hosted offering) is amended to include analytics dashboards.
 
@@ -112,12 +113,12 @@ PH3-T02 (triggers) and PH3-T03 (queues) are amended to implement the contracts i
 
 ## 5. Consequences
 
-- Four more contracts to version, each needing a conformance test and at least two implementations before it is called stable.
+- One new contract to version (`workers`), plus extensions to `executor` and `trace`. Each needs a conformance test and at least two implementations before it is called stable.
 - The protocol's event schema and the journal schema change once more (PH0-T23), now, while there is no production data.
 - Users can scale out by bringing their own executor, workers, secrets, triggers and telemetry backend. Our maintenance stays the contracts and the defaults for one machine.
 - The commercial line is clear: the open-source kernel and the self-hostable control plane cover operations; hosted fleets and analytics are the paid offering.
 
 ## 6. Proof Required to Accept
 
-- PH0-T22 is merged: several processes per journal and a lease per run, with multi-process tests in CI.
-- A maintainer reviews this ADR and the roadmap changes in section 3, and the issues are created from it.
+- PH0-T22 is merged: several processes per journal and a lease per run, with multi-process tests in CI. Done in #112.
+- A maintainer reviews this ADR and the roadmap changes in section 3, and the issues are created from it. Accepted by the maintainer on 2026-12-02, after the proposal was slimmed to one new contract.

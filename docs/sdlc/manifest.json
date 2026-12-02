@@ -264,7 +264,7 @@
     {
       "id": "ADR-007",
       "title": "Scale-Out and Operations Contracts",
-      "status": "Proposed",
+      "status": "Accepted",
       "path": "architecture/adr/ADR-007-scale-out-and-operations.md"
     }
   ],
