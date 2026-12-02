@@ -102,6 +102,7 @@ A lazy handle to elements on a target; nothing is resolved until an action or qu
 class Locator {
   private readonly engine;
   private readonly mask;
+  private readonly onAction?;
   /** The selector this locator resolves, e.g. `role=button[name='Save']`. */
   get selector(): string;
   /** A locator for elements matching `selector` inside this one. */
@@ -237,6 +238,10 @@ interface Runtime {
     input: z.input<I>,
     options: RunOptions,
   ): Promise<RunOutcome<O>>;
+  /** Returns all structured run, step and action events recorded for `runId`. */
+  events(runId: string): Promise<RunEvent[]>;
+  /** Returns a compact summary of the events for `runId`, including `model_calls`. */
+  eventSummary(runId: string): Promise<RunEventSummary>;
 }
 ```
 
@@ -326,9 +331,9 @@ const INPUT_STEP = "$input";
 
 ## Re-exported
 
-| From                   | Names                                                                           |
-| ---------------------- | ------------------------------------------------------------------------------- |
-| `@taskwright/journal`  | `Json`, `PauseResolution`, `RunOutcome`, `StepContext`, `journalExecutorPlugin` |
-| `@taskwright/locators` | `LocatorOptions`                                                                |
-| `@taskwright/protocol` | `SecretRef`, `TargetDescriptor`, `TextOrSecret`                                 |
-| `zod`                  | `z`                                                                             |
+| From                   | Names                                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@taskwright/journal`  | `Json`, `PauseResolution`, `RunOutcome`, `StepContext`, `journalExecutorPlugin`                                                               |
+| `@taskwright/locators` | `LocatorOptions`                                                                                                                              |
+| `@taskwright/protocol` | `RunEvent`, `RunEventInput`, `RunEventSummary`, `SecretRef`, `TargetDescriptor`, `TextOrSecret`, `formatRunEventsJsonl`, `summarizeRunEvents` |
+| `zod`                  | `z`                                                                                                                                           |

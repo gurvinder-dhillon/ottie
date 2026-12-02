@@ -13,6 +13,8 @@
 //     the journaled nth step, or the run fails with NonDeterminismError instead of guessing.
 
 import { DatabaseSync } from "node:sqlite";
+import { RunEventInputSchema, summarizeRunEvents } from "@taskwright/protocol";
+import type { RunEvent, RunEventInput, RunEventSummary } from "@taskwright/protocol";
 
 /** A value that can be journaled: what JSON can represent exactly. */
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -127,7 +129,7 @@ export class JournalValueError extends Error {
   }
 }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 /** Throws unless `value` survives JSON exactly (no undefined, functions, Dates, Maps, NaN, cycles…). */
 export function assertJson(
@@ -221,6 +223,15 @@ export class Journal implements Disposable {
         last_error TEXT,
         PRIMARY KEY (run_id, name),
         UNIQUE (run_id, seq)
+      );
+      CREATE TABLE IF NOT EXISTS events (
+        run_id TEXT NOT NULL REFERENCES runs (id),
+        seq INTEGER NOT NULL,
+        ts TEXT NOT NULL,
+        type TEXT NOT NULL,
+        model_calls INTEGER NOT NULL DEFAULT 0,
+        payload TEXT NOT NULL,
+        PRIMARY KEY (run_id, seq)
       );
       PRAGMA user_version = ${SCHEMA_VERSION};
     `);
@@ -340,6 +351,7 @@ export class Journal implements Disposable {
       this.db
         .prepare("INSERT INTO runs (id, status, created_at, updated_at) VALUES (?, 'running', ?, ?)")
         .run(runId, now, now);
+      this.recordEvent(runId, { type: "run.started", resumed: false });
       return { status: "running", resumed: false };
     }
     if (row.status === "completed") return { status: "completed", resumed: true, result: parse(row.result) };
@@ -354,6 +366,7 @@ export class Journal implements Disposable {
     this.db
       .prepare("UPDATE runs SET status = 'running', reason = NULL, paused_step = NULL, updated_at = ? WHERE id = ?")
       .run(now, runId);
+    this.recordEvent(runId, { type: "run.started", resumed: true });
     return { status: "running", resumed: true };
   }
 
@@ -367,7 +380,10 @@ export class Journal implements Disposable {
     const row = this.stepRow(runId, name);
     if (row && row.seq !== seq)
       throw new NonDeterminismError(runId, seq, `(step "${name}" was step ${row.seq + 1})`, name);
-    if (row?.status === "done") return { decision: "replay", result: parse(row.result) };
+    if (row?.status === "done") {
+      this.recordEvent(runId, { type: "step.replayed", step: name });
+      return { decision: "replay", result: parse(row.result) };
+    }
     if (row?.status === "started") {
       // Interrupted: the body may or may not have taken effect.
       if (policy.retry === "never") return this.pause(runId, name, "interrupted, and the step has retry: 'never'");
@@ -395,31 +411,102 @@ export class Journal implements Disposable {
   /** Journals a step's result; must happen before the next step starts. */
   completeStep(runId: string, name: string, result: Json): void {
     assertJson(result, `the result of step "${name}"`);
+    const existing = this.stepRow(runId, name);
+    const now = this.now();
     const changed = this.db
       .prepare(
         "UPDATE steps SET status = 'done', result = ?, finished_at = ?, last_error = NULL WHERE run_id = ? AND name = ? AND status = 'started'",
       )
-      .run(JSON.stringify(result), this.timestamp(), runId, name);
+      .run(JSON.stringify(result), now.toISOString(), runId, name);
     if (changed.changes !== 1) throw new Error(`step "${name}" of run "${runId}" was not started, or is already done`);
+    const durationMs = existing ? elapsedMs(existing.started_at, now) : undefined;
+    this.recordEvent(runId, {
+      type: "step.completed",
+      step: name,
+      ...(existing ? { attempt: existing.attempts } : {}),
+      ...(durationMs !== undefined ? { duration_ms: durationMs } : {}),
+    });
   }
 
   completeRun(runId: string, result: Json): void {
     assertJson(result, `the result of run "${runId}"`);
+    const runRow = this.db.prepare("SELECT created_at FROM runs WHERE id = ?").get(runId) as
+      { created_at: string } | undefined;
+    const now = this.now();
     this.db
       .prepare("UPDATE runs SET status = 'completed', result = ?, reason = NULL, updated_at = ? WHERE id = ?")
-      .run(JSON.stringify(result), this.timestamp(), runId);
+      .run(JSON.stringify(result), now.toISOString(), runId);
+    const durationMs = runRow ? elapsedMs(runRow.created_at, now) : undefined;
+    this.recordEvent(runId, {
+      type: "run.completed",
+      ...(durationMs !== undefined ? { duration_ms: durationMs } : {}),
+    });
   }
 
   failRun(runId: string, error: string, step?: string): void {
-    this.db
+    const runRow = this.db.prepare("SELECT created_at FROM runs WHERE id = ?").get(runId) as
+      { created_at: string } | undefined;
+    const now = this.now();
+    const changed = this.db
       .prepare(
         "UPDATE runs SET status = 'failed', reason = ?, paused_step = ?, updated_at = ? WHERE id = ? AND status = 'running'",
       )
-      .run(error, step ?? null, this.timestamp(), runId);
+      .run(error, step ?? null, now.toISOString(), runId);
+    if (changed.changes === 1) {
+      const durationMs = runRow ? elapsedMs(runRow.created_at, now) : undefined;
+      this.recordEvent(runId, {
+        type: "run.failed",
+        ...(step ? { step } : {}),
+        ...(error ? { error } : {}),
+        ...(durationMs !== undefined ? { duration_ms: durationMs } : {}),
+      });
+    }
   }
 
   recordStepError(runId: string, name: string, error: string): void {
+    const existing = this.stepRow(runId, name);
+    const now = this.now();
     this.db.prepare("UPDATE steps SET last_error = ? WHERE run_id = ? AND name = ?").run(error, runId, name);
+    const durationMs = existing ? elapsedMs(existing.started_at, now) : undefined;
+    this.recordEvent(runId, {
+      type: "step.failed",
+      step: name,
+      ...(existing ? { attempt: existing.attempts } : {}),
+      ...(error ? { error } : {}),
+      ...(durationMs !== undefined ? { duration_ms: durationMs } : {}),
+    });
+  }
+
+  /** Records a structured run event (compact JSON) and increments `model_calls` on `model.called`. */
+  recordEvent(runId: string, input: RunEventInput): RunEvent {
+    const parsed = RunEventInputSchema.parse(input);
+    const stats = this.db
+      .prepare(
+        "SELECT COALESCE(MAX(seq), 0) AS max_seq, COALESCE(MAX(model_calls), 0) AS max_model_calls FROM events WHERE run_id = ?",
+      )
+      .get(runId) as { max_seq: number; max_model_calls: number };
+
+    const seq = stats.max_seq + 1;
+    const modelCalls = stats.max_model_calls + (parsed.type === "model.called" ? 1 : 0);
+    const ts = this.timestamp();
+
+    // Strip any undefined optional keys so persisted JSON stays compact.
+    const compact: Record<string, unknown> = {
+      seq,
+      run_id: runId,
+      ts,
+    };
+    for (const [key, value] of Object.entries(parsed)) {
+      if (value !== undefined) compact[key] = value;
+    }
+    compact["model_calls"] = modelCalls;
+    const event = compact as unknown as RunEvent;
+
+    this.db
+      .prepare("INSERT INTO events (run_id, seq, ts, type, model_calls, payload) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(runId, seq, ts, event.type, modelCalls, JSON.stringify(event));
+
+    return event;
   }
 
   /** A person resolves a paused run; the next `run` continues from there. */
@@ -474,6 +561,19 @@ export class Journal implements Disposable {
     }));
   }
 
+  /** Returns all structured run events for `runId` in sequence order. */
+  events(runId: string): RunEvent[] {
+    const rows = this.db
+      .prepare("SELECT payload FROM events WHERE run_id = ? ORDER BY seq")
+      .all(runId) as unknown as Array<{ payload: string }>;
+    return rows.map((r) => JSON.parse(r.payload) as RunEvent);
+  }
+
+  /** Aggregates the stored events for `runId` into a compact summary (including `model_calls`). */
+  eventSummary(runId: string): RunEventSummary {
+    return summarizeRunEvents(this.events(runId), runId);
+  }
+
   close(): void {
     if (this.closed) return;
     this.closed = true;
@@ -494,13 +594,26 @@ export class Journal implements Disposable {
          ON CONFLICT (run_id, name) DO UPDATE SET status = 'started', attempts = attempts + 1, started_at = excluded.started_at`,
       )
       .run(runId, seq, name, this.timestamp());
-    return { decision: "run", attempt: (this.stepRow(runId, name) as StepRow).attempts };
+    const attempt = (this.stepRow(runId, name) as StepRow).attempts;
+    this.recordEvent(runId, { type: "step.started", step: name, attempt });
+    return { decision: "run", attempt };
   }
 
   private pause(runId: string, step: string, reason: string): StepDecision {
+    const runRow = this.db.prepare("SELECT created_at FROM runs WHERE id = ?").get(runId) as
+      { created_at: string } | undefined;
+    const now = this.now();
     this.db
       .prepare("UPDATE runs SET status = 'paused', reason = ?, paused_step = ?, updated_at = ? WHERE id = ?")
-      .run(reason, step, this.timestamp(), runId);
+      .run(reason, step, now.toISOString(), runId);
+    const durationMs = runRow ? elapsedMs(runRow.created_at, now) : undefined;
+    this.recordEvent(runId, { type: "step.paused", step, error: reason });
+    this.recordEvent(runId, {
+      type: "run.paused",
+      step,
+      error: reason,
+      ...(durationMs !== undefined ? { duration_ms: durationMs } : {}),
+    });
     return { decision: "pause", reason };
   }
 
@@ -521,6 +634,12 @@ export class Journal implements Disposable {
 
 function parse(text: string | null): Json {
   return text === null ? null : (JSON.parse(text) as Json);
+}
+
+function elapsedMs(startedIso: string, finished: Date): number {
+  const start = Date.parse(startedIso);
+  if (!Number.isFinite(start)) return 0;
+  return Math.max(0, finished.getTime() - start);
 }
 
 function toRunInfo(runId: string, row: RunRow): RunInfo {

@@ -63,6 +63,18 @@
       "title": "ProtocolRpcRequest"
     },
     {
+      "name": "run-event",
+      "file": "run-event.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/run-event.schema.json",
+      "title": "RunEvent"
+    },
+    {
+      "name": "run-event-summary",
+      "file": "run-event-summary.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/run-event-summary.schema.json",
+      "title": "RunEventSummary"
+    },
+    {
       "name": "service-descriptor",
       "file": "service-descriptor.schema.json",
       "id": "https://taskwright.dev/schemas/v0.1.0/service-descriptor.schema.json",
