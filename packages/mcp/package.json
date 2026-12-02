@@ -1,7 +1,7 @@
 {
   "name": "@taskwright/mcp",
   "version": "0.0.0",
-  "description": "Taskwright helpers for the authoring MCP server, such as compact snapshots with short refs for coding agents",
+  "description": "Taskwright authoring MCP server (stdio) with compact snapshots, try_step, run, and session target allow-lists",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -10,13 +10,17 @@
   },
   "keywords": [
     "taskwright",
+    "mcp",
     "rpa",
     "automation"
   ],
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.13.0"
   },
   "type": "module",
+  "bin": {
+    "taskwright-mcp": "./dist/bin.js"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -31,12 +35,21 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/protocol": "workspace:*"
+    "@taskwright/cli": "workspace:*",
+    "@taskwright/core": "workspace:*",
+    "@taskwright/journal": "workspace:*",
+    "@taskwright/locators": "workspace:*",
+    "@taskwright/protocol": "workspace:*",
+    "@taskwright/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@taskwright/provider-playwright": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --exclude 'src/**/*.browser.test.ts'",
+    "test:browser": "vitest run src/mcp.browser.test.ts",
     "sample:snapshots": "tsc -p tsconfig.json && node scripts/sample-snapshots.mjs"
   }
 }
