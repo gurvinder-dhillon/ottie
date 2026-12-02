@@ -4,7 +4,9 @@ packages:
   - "examples/*"
 
 allowBuilds:
+  agent-desktop: false
   esbuild: true
 
 minimumReleaseAgeExclude:
   - playwright-core@1.65.2
+  - agent-desktop@1.4.0

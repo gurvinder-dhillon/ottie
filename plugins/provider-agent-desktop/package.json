@@ -1,0 +1,52 @@
+{
+  "name": "@taskwright/provider-agent-desktop",
+  "version": "0.0.0",
+  "description": "Default desktop driver plugin for Taskwright built on agent-desktop (macOS first)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "plugins/provider-agent-desktop"
+  },
+  "keywords": [
+    "taskwright",
+    "taskwright-plugin",
+    "taskwright-driver",
+    "agent-desktop",
+    "desktop",
+    "macos",
+    "rpa",
+    "automation"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@taskwright/protocol": "workspace:*",
+    "agent-desktop": "1.4.0"
+  },
+  "devDependencies": {
+    "@taskwright/locators": "workspace:*",
+    "@taskwright/provider-tck": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run src/provider.test.ts",
+    "test:macos": "vitest run src/macos.integration.test.ts"
+  }
+}
