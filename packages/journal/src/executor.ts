@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+// The journal as the default `executor` service (ADR-006 §2.9, G-S06). Another executor (Workflow SDK, Temporal,
+// DBOS) replaces it with a plugin that declares `replaces: ["executor"]` and passes the ADR-004 contract suite.
+
+import { definePlugin, defineService } from "@taskwright/protocol";
+import type { DefinedPlugin, ServiceImplementation, ServiceLookup } from "@taskwright/protocol";
+import { Journal } from "./journal.js";
+import type { Json, JournalOptions, PauseResolution, RunInfo, RunOutcome, StepInfo, Workflow } from "./journal.js";
+
+/** The `executor` service contract. 0.x: it may still change before the public alpha. */
+export const EXECUTOR_SERVICE = "executor";
+export const EXECUTOR_CONTRACT_VERSION = "0.1.0";
+
+/** What every executor provides. Workflows are functions, so this service is in-process only. */
+export interface ExecutorService {
+  run<T extends Json>(runId: string, workflow: Workflow<T>): Promise<RunOutcome<T>>;
+  resolvePause(runId: string, resolution: PauseResolution): Promise<void>;
+  getRun(runId: string): Promise<RunInfo | undefined>;
+  listRuns(): Promise<RunInfo[]>;
+  steps(runId: string): Promise<StepInfo[]>;
+}
+
+/** Looks up whichever executor is loaded (the journal, or a plugin that replaced it), typed. */
+export function getExecutor(services: ServiceLookup): ExecutorService {
+  return services.get(EXECUTOR_SERVICE, { contract: `^${EXECUTOR_CONTRACT_VERSION}` }) as unknown as ExecutorService;
+}
+
+export interface JournalExecutorOptions extends JournalOptions {
+  /** SQLite file for the journal, for example `.taskwright/journal.db`. */
+  readonly path: string;
+}
+
+/** Creates the in-house journal executor as a plugin. The journal closes when the plugin unloads. */
+export function journalExecutorPlugin(options: JournalExecutorOptions): DefinedPlugin {
+  const { path, ...journalOptions } = options;
+  let journal: Journal | undefined;
+  const open = (): Journal => (journal ??= new Journal(path, journalOptions));
+  const executor: ExecutorService = {
+    run: (runId, workflow) => open().run(runId, workflow),
+    resolvePause: async (runId, resolution) => open().resolvePause(runId, resolution),
+    getRun: async (runId) => open().getRun(runId),
+    listRuns: async () => open().listRuns(),
+    steps: async (runId) => open().steps(runId),
+  };
+  return definePlugin({
+    id: "journal-executor",
+    version: "0.0.0",
+    provides: {
+      services: [
+        defineService(EXECUTOR_SERVICE, EXECUTOR_CONTRACT_VERSION, executor as unknown as ServiceImplementation),
+      ],
+    },
+    setup(ctx) {
+      ctx.defer(() => {
+        journal?.close();
+        journal = undefined;
+      });
+    },
+  });
+}

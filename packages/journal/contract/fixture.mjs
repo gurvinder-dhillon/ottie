@@ -1,4 +1,5 @@
-// Shared fixture for the G-S02 journal spike. Engine-independent.
+// SPDX-License-Identifier: Apache-2.0
+// The ADR-004 contract suite fixture (moved from the G-S02 spike in PH0-T05). Engine-independent.
 //
 // The "external system" is an append-only log file: every side effect a step performs is one
 // fsync'd JSON line. The crash test reads it afterwards to count how often each step really ran.

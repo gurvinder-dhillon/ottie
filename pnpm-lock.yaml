@@ -265,6 +265,16 @@ importers:
 
   packages/create-taskwright: {}
 
+  packages/journal:
+    dependencies:
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+    devDependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/locators:
     dependencies:
       '@taskwright/protocol':
