@@ -52,7 +52,7 @@ A spike answers one question from a `G-Sxx` issue with runnable evidence. Spikes
 - A `README.md` with: the question, how to run it, the results, and the decision.
 - Small, reviewable evidence in `results/` (JSON). No raw snapshots, screenshots of other apps, personal paths or secrets.
 - Code is formatted with Prettier and cleans up after itself (temp files, launched apps, child processes).
-- **Lifecycle:** a spike is deleted in the PR that lands the production code replacing it (for example, the G-S02 journal spike goes when PH0-T05 merges, and its crash test moves into the journal package). Its findings live on in the ADR and the issue.
+- **Lifecycle:** a spike is deleted in the PR that lands the production code replacing it (for example, the G-S02 journal spike was deleted when PH0-T05 landed, and its crash test became the journal package's contract suite). Its findings live on in the ADR and the issue.
 
 ## Commands
 
@@ -68,8 +68,8 @@ uv run ruff check python scripts                    # Python lint
 python3 scripts/roadmap/gen_roadmap.py              # regenerate the roadmap from the issue spec
 node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates
 npx prettier@3.10.1 --check .                       # formatting
-cd spikes/journal && npm run test:inhouse           # ADR-004 crash test, strict (no dependencies)
-node shared/crash-test.mjs <run.mjs> <label> --allow-conservative-pause  # for executor plugins (ADR-004 §9)
+pnpm --filter @taskwright/journal test:contract   # ADR-004 contract suite, strict (also part of pnpm test)
+node packages/journal/contract/crash-test.mjs <run.mjs> <label> --allow-conservative-pause  # executor plugins (ADR-004 §9)
 cd spikes/agent-desktop && npm ci && npm run spike  # G-S01, macOS, needs Accessibility permission
 ```
 
