@@ -42,7 +42,8 @@ try {
       // esbuild (used by Vitest) is allowed its install script, as in the repository's own pnpm-workspace.yaml.
       `overrides:\n  "@taskwright/protocol": "${tarball["@taskwright/protocol"]}"\nallowBuilds:\n  esbuild: true\n`,
     );
-    run("pnpm", ["install", "--offline"], out);
+    // Use --prefer-offline: on a fresh CI runner, `pnpm install --frozen-lockfile` does not populate registry metadata cache.
+    run("pnpm", ["install", "--prefer-offline"], out);
     const test = run("pnpm", ["test"], out);
     run("pnpm", ["build"], out);
     const tests = /Tests\s+(\d+) passed/.exec(test)?.[1];
