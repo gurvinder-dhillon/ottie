@@ -8,9 +8,12 @@ export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.strict,
   {
-    files: ["**/scripts/**/*.mjs", "**/bench/**/*.mjs", "packages/create-taskwright/**/*.mjs"],
+    files: ["**/scripts/**/*.mjs", "**/bench/**/*.mjs", "packages/create-taskwright/**/*.mjs", "fixtures/**/*.mjs"],
     languageOptions: {
       globals: {
+        Buffer: "readonly",
+        URL: "readonly",
+        URLSearchParams: "readonly",
         console: "readonly",
         process: "readonly",
       },

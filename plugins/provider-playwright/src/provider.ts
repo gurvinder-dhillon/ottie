@@ -1,0 +1,776 @@
+import { performance } from "node:perf_hooks";
+import { chromium } from "playwright";
+import type { Browser, BrowserContext, Download, Page } from "playwright";
+import type {
+  ActionErrorCode,
+  ActionRequest,
+  ActionResult,
+  DriverProvider,
+  Rect,
+  SecretStoreProvider,
+  SnapshotOptions,
+  SnapshotResult,
+  TargetDescriptor,
+  UiNode,
+} from "@taskwright/protocol";
+import { isSecretRef, redactActionForEvent, scoreWebTarget } from "./normalise.js";
+
+export interface PlaywrightDriverEvent {
+  readonly timestamp: string;
+  readonly targetId: string;
+  readonly ref: string;
+  readonly action: Record<string, unknown>;
+  readonly ok: boolean;
+  readonly durationMs: number;
+  readonly errorCode?: ActionErrorCode;
+}
+
+export interface PlaywrightProviderOptions {
+  /** Use an existing Playwright Browser instead of launching one lazily. */
+  browser?: Browser;
+  /** Launch Chromium headless (default: true). */
+  headless?: boolean;
+  /** Secret store for blind injection of `SecretRef` values (Threat Model T1). */
+  secretResolver?: SecretStoreProvider;
+  /** Optional observer receiving redacted action events. */
+  onEvent?: (event: PlaywrightDriverEvent) => void;
+}
+
+interface PageEntry {
+  readonly id: string;
+  readonly page: Page;
+  generation: number;
+  readonly sensitiveRefs: Set<string>;
+}
+
+export interface PlaywrightDriverProvider extends DriverProvider {
+  openPage(url?: string): Promise<TargetDescriptor>;
+  attachPage(page: Page, id?: string): TargetDescriptor;
+  closePage(targetId: string): Promise<void>;
+  getPage(targetId: string): Page | undefined;
+  navigate(targetId: string, url: string): Promise<void>;
+  waitForDownload(targetId: string, trigger: () => Promise<unknown>): Promise<Download>;
+  readonly events: readonly PlaywrightDriverEvent[];
+}
+
+function fail(
+  code: ActionErrorCode,
+  message: string,
+  durationMs: number,
+  retryable = code === "STALE_REF",
+): ActionResult {
+  return {
+    ok: false,
+    error: { code, message, retryable },
+    durationMs,
+  };
+}
+
+/**
+ * Creates the default Playwright web & Electron DriverProvider.
+ */
+export function createPlaywrightProvider(opts: PlaywrightProviderOptions = {}): PlaywrightDriverProvider {
+  let ownedBrowser: Browser | undefined;
+  let sharedContext: BrowserContext | undefined;
+  let pageCounter = 0;
+  let disposed = false;
+
+  const pages = new Map<string, PageEntry>();
+  const events: PlaywrightDriverEvent[] = [];
+
+  async function ensureContext(): Promise<BrowserContext> {
+    if (sharedContext) {
+      return sharedContext;
+    }
+    const browser =
+      opts.browser ??
+      (ownedBrowser ??= await chromium.launch({
+        headless: opts.headless ?? true,
+      }));
+    sharedContext = await browser.newContext({ acceptDownloads: true });
+    return sharedContext;
+  }
+
+  function registerPage(page: Page, customId?: string): PageEntry {
+    const id = customId ?? `web-${++pageCounter}`;
+    const entry: PageEntry = {
+      id,
+      page,
+      generation: 0,
+      sensitiveRefs: new Set<string>(),
+    };
+
+    // Main-frame navigation invalidates all previously snapshotted refs.
+    page.on("framenavigated", (frame) => {
+      if (frame === page.mainFrame()) {
+        entry.generation += 1;
+        entry.sensitiveRefs.clear();
+      }
+    });
+
+    page.on("close", () => {
+      pages.delete(id);
+    });
+
+    pages.set(id, entry);
+    return entry;
+  }
+
+  function emitEvent(ev: PlaywrightDriverEvent): void {
+    events.push(ev);
+    opts.onEvent?.(ev);
+  }
+
+  const provider: PlaywrightDriverProvider = {
+    id: "playwright",
+    capabilities: {
+      backgroundActions: true,
+      skeletonDrill: false,
+      nativeQueryPushdown: false,
+      screenshots: true,
+    },
+
+    get events(): readonly PlaywrightDriverEvent[] {
+      return events;
+    },
+
+    canHandle(target: TargetDescriptor): number {
+      return scoreWebTarget(target);
+    },
+
+    async openPage(url?: string): Promise<TargetDescriptor> {
+      const ctx = await ensureContext();
+      const page = await ctx.newPage();
+      const entry = registerPage(page);
+      if (url) {
+        await page.goto(url, { waitUntil: "domcontentloaded" });
+      }
+      const title = await page.title();
+      return {
+        id: entry.id,
+        kind: "web",
+        title,
+        url: page.url(),
+      };
+    },
+
+    attachPage(page: Page, id?: string): TargetDescriptor {
+      const entry = registerPage(page, id);
+      return {
+        id: entry.id,
+        kind: "web",
+        url: page.url(),
+      };
+    },
+
+    async closePage(targetId: string): Promise<void> {
+      const entry = pages.get(targetId);
+      if (!entry) return;
+      pages.delete(targetId);
+      if (!entry.page.isClosed()) {
+        await entry.page.close();
+      }
+    },
+
+    getPage(targetId: string): Page | undefined {
+      return pages.get(targetId)?.page;
+    },
+
+    async navigate(targetId: string, url: string): Promise<void> {
+      const entry = pages.get(targetId);
+      if (!entry) {
+        throw new Error(`Unknown Playwright target "${targetId}"`);
+      }
+      await entry.page.goto(url, { waitUntil: "domcontentloaded" });
+      entry.generation += 1;
+      entry.sensitiveRefs.clear();
+    },
+
+    async waitForDownload(targetId: string, trigger: () => Promise<unknown>): Promise<Download> {
+      const entry = pages.get(targetId);
+      if (!entry) {
+        throw new Error(`Unknown Playwright target "${targetId}"`);
+      }
+      const [download] = await Promise.all([entry.page.waitForEvent("download"), trigger()]);
+      return download;
+    },
+
+    async listTargets(): Promise<TargetDescriptor[]> {
+      const out: TargetDescriptor[] = [];
+      for (const entry of pages.values()) {
+        if (entry.page.isClosed()) continue;
+        const title = await entry.page.title();
+        out.push({
+          id: entry.id,
+          kind: "web",
+          title,
+          url: entry.page.url(),
+        });
+      }
+      return out;
+    },
+
+    async snapshot(targetId: string, snapshotOpts?: SnapshotOptions): Promise<SnapshotResult> {
+      const entry = pages.get(targetId);
+      if (!entry || entry.page.isClosed()) {
+        throw new Error(`Unknown Playwright target "${targetId}"`);
+      }
+
+      const gen = entry.generation;
+      const maxDepth = snapshotOpts?.maxDepth ?? 32;
+      const rootRef = snapshotOpts?.rootRef;
+
+      const root = await entry.page.evaluate(
+        ({ generation, maxDepthLimit, startRef }) => {
+          const roleMap: Record<string, string> = {
+            window: "window",
+            dialog: "dialog",
+            alertdialog: "dialog",
+            button: "button",
+            textbox: "textbox",
+            searchbox: "textbox",
+            spinbutton: "textbox",
+            checkbox: "checkbox",
+            switch: "checkbox",
+            radio: "radio",
+            combobox: "combobox",
+            listbox: "combobox",
+            menu: "menu",
+            menubar: "menu",
+            menuitem: "menuitem",
+            menuitemcheckbox: "menuitem",
+            menuitemradio: "menuitem",
+            tab: "tab",
+            table: "table",
+            grid: "table",
+            row: "row",
+            cell: "cell",
+            gridcell: "cell",
+            columnheader: "cell",
+            rowheader: "cell",
+            link: "link",
+            img: "image",
+            tree: "tree",
+            treeitem: "treeitem",
+            toolbar: "toolbar",
+            heading: "text",
+            status: "text",
+            alert: "text",
+          };
+
+          const resolveRole = (el: Element): string => {
+            const aria = el.getAttribute("role");
+            if (aria) {
+              const mapped = roleMap[aria.trim().toLowerCase()];
+              if (mapped) return mapped;
+            }
+            const tag = el.tagName.toLowerCase();
+            if (tag === "a") return "link";
+            if (tag === "button") return "button";
+            if (tag === "textarea") return "textbox";
+            if (tag === "select") return "combobox";
+            if (tag === "dialog") return "dialog";
+            if (tag === "table") return "table";
+            if (tag === "tr") return "row";
+            if (tag === "td" || tag === "th") return "cell";
+            if (tag === "img") return "image";
+            if (tag === "menu") return "menu";
+            if (/^h[1-6]$/.test(tag) || tag === "p" || tag === "label") {
+              return "text";
+            }
+            if (tag === "input") {
+              const type = (el.getAttribute("type") ?? "text").toLowerCase();
+              if (type === "checkbox") return "checkbox";
+              if (type === "radio") return "radio";
+              if (type === "button" || type === "submit" || type === "reset") {
+                return "button";
+              }
+              return "textbox";
+            }
+            return "custom";
+          };
+
+          const getAccessibleName = (el: Element): string | undefined => {
+            const ariaLabel = el.getAttribute("aria-label");
+            if (ariaLabel && ariaLabel.trim()) return ariaLabel.trim();
+
+            const id = el.getAttribute("id");
+            if (id) {
+              const label = document.querySelector(`label[for="${CSS.escape(id)}"]`);
+              if (label && label.textContent && label.textContent.trim()) {
+                return label.textContent.trim();
+              }
+            }
+
+            const parentLabel = el.closest("label");
+            if (
+              parentLabel &&
+              (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA") &&
+              parentLabel.textContent &&
+              parentLabel.textContent.trim()
+            ) {
+              return parentLabel.textContent.trim();
+            }
+
+            if (el.tagName === "IMG") {
+              const alt = el.getAttribute("alt");
+              if (alt && alt.trim()) return alt.trim();
+            }
+
+            const tag = el.tagName.toLowerCase();
+            if (
+              tag === "button" ||
+              tag === "a" ||
+              /^h[1-6]$/.test(tag) ||
+              tag === "p" ||
+              tag === "td" ||
+              tag === "th"
+            ) {
+              const txt = el.textContent?.trim();
+              if (txt) return txt;
+            }
+
+            const placeholder = el.getAttribute("placeholder");
+            if (placeholder && placeholder.trim()) return placeholder.trim();
+            return undefined;
+          };
+
+          const isVisible = (el: Element): boolean => {
+            const style = window.getComputedStyle(el);
+            if (style.display === "none" || style.visibility === "hidden") {
+              return false;
+            }
+            const rect = el.getBoundingClientRect();
+            return rect.width > 0 || rect.height > 0 || el === document.body;
+          };
+
+          let seq = 1;
+          const buildNode = (el: Element, depth: number): UiNode => {
+            const ref = `@pw-${generation}:e${seq++}`;
+            el.setAttribute("data-tw-ref", ref);
+
+            const role = resolveRole(el) as UiNode["role"];
+            const name = getAccessibleName(el);
+            const automationId = el.getAttribute("data-testid") ?? el.getAttribute("id") ?? undefined;
+            const rect = el.getBoundingClientRect();
+
+            const isDisabled =
+              "disabled" in el && Boolean((el as HTMLButtonElement).disabled)
+                ? true
+                : el.getAttribute("aria-disabled") === "true";
+
+            const isSensitive =
+              el.getAttribute("data-tw-sensitive") === "true" ||
+              (el.tagName === "INPUT" && (el.getAttribute("type") ?? "").toLowerCase() === "password");
+
+            let value: string | undefined;
+            let checked: boolean | undefined;
+
+            if (el.tagName === "INPUT") {
+              const input = el as HTMLInputElement;
+              const type = (input.type ?? "text").toLowerCase();
+              if (type === "checkbox" || type === "radio") {
+                checked = input.checked;
+              } else if (!isSensitive && input.value.length > 0) {
+                // Threat Model T1: password and secret-filled inputs never expose values.
+                value = input.value;
+              }
+            } else if (el.tagName === "TEXTAREA") {
+              const ta = el as HTMLTextAreaElement;
+              if (!isSensitive && ta.value.length > 0) {
+                value = ta.value;
+              }
+            } else if (el.tagName === "SELECT") {
+              const sel = el as HTMLSelectElement;
+              if (sel.value.length > 0) {
+                value = sel.value;
+              }
+            }
+
+            const childElements = Array.from(el.children).filter(
+              (c) => c.tagName !== "SCRIPT" && c.tagName !== "STYLE" && c.tagName !== "NOSCRIPT",
+            );
+
+            const children: UiNode[] =
+              depth < maxDepthLimit ? childElements.map((child) => buildNode(child, depth + 1)) : [];
+
+            return {
+              ref,
+              role,
+              ...(name !== undefined ? { name } : {}),
+              ...(value !== undefined ? { value } : {}),
+              ...(automationId !== undefined ? { automationId } : {}),
+              bounds: {
+                x: Math.round(rect.x),
+                y: Math.round(rect.y),
+                w: Math.max(0, Math.round(rect.width)),
+                h: Math.max(0, Math.round(rect.height)),
+              },
+              states: {
+                enabled: !isDisabled,
+                visible: isVisible(el),
+                focused: document.activeElement === el,
+                ...(checked !== undefined ? { checked } : {}),
+              },
+              hasChildren: childElements.length > 0,
+              ...(children.length > 0 ? { children } : {}),
+            };
+          };
+
+          if (startRef) {
+            const sub = document.querySelector(`[data-tw-ref="${CSS.escape(startRef)}"]`);
+            if (!sub) {
+              throw new Error(`rootRef "${startRef}" not found`);
+            }
+            return buildNode(sub, 0);
+          }
+
+          const body = document.body;
+          const bodyChildren = Array.from(body.children)
+            .filter((c) => c.tagName !== "SCRIPT" && c.tagName !== "STYLE")
+            .map((child) => buildNode(child, 1));
+
+          const rootRefStr = `@pw-${generation}:e0`;
+          body.setAttribute("data-tw-ref", rootRefStr);
+          return {
+            ref: rootRefStr,
+            role: "window" as const,
+            name: document.title || window.location.href,
+            bounds: {
+              x: 0,
+              y: 0,
+              w: Math.max(0, window.innerWidth),
+              h: Math.max(0, window.innerHeight),
+            },
+            states: {
+              enabled: true,
+              visible: true,
+              focused: document.hasFocus(),
+            },
+            hasChildren: bodyChildren.length > 0,
+            ...(bodyChildren.length > 0 ? { children: bodyChildren } : {}),
+          } satisfies UiNode;
+        },
+        { generation: gen, maxDepthLimit: maxDepth, startRef: rootRef },
+      );
+
+      return {
+        snapshotId: `pw-${targetId}-g${gen}`,
+        root,
+      };
+    },
+
+    async perform(targetId: string, ref: string, action: ActionRequest): Promise<ActionResult> {
+      const started = performance.now();
+      const recordAndReturn = (result: ActionResult): ActionResult => {
+        emitEvent({
+          timestamp: new Date().toISOString(),
+          targetId,
+          ref,
+          action: redactActionForEvent(action),
+          ok: result.ok,
+          durationMs: result.durationMs ?? Number((performance.now() - started).toFixed(2)),
+          ...(result.ok ? {} : { errorCode: result.error.code }),
+        });
+        return result;
+      };
+
+      const entry = pages.get(targetId);
+      if (!entry || entry.page.isClosed()) {
+        return recordAndReturn(
+          fail(
+            "TARGET_NOT_FOUND",
+            `Unknown Playwright target "${targetId}"`,
+            Number((performance.now() - started).toFixed(2)),
+          ),
+        );
+      }
+
+      const expectedPrefix = `@pw-${entry.generation}:`;
+      if (!ref.startsWith(expectedPrefix)) {
+        return recordAndReturn(
+          fail(
+            "STALE_REF",
+            `Ref "${ref}" is from an old snapshot (current generation: ${entry.generation})`,
+            Number((performance.now() - started).toFixed(2)),
+            true,
+          ),
+        );
+      }
+
+      const locator = entry.page.locator(`[data-tw-ref="${ref.replace(/"/g, '\\"')}"]`);
+      const count = await locator.count();
+      if (count === 0) {
+        return recordAndReturn(
+          fail(
+            "STALE_REF",
+            `Element for ref "${ref}" is no longer attached to the DOM`,
+            Number((performance.now() - started).toFixed(2)),
+            true,
+          ),
+        );
+      }
+
+      try {
+        switch (action.kind) {
+          case "click": {
+            await locator.click({
+              ...(action.button !== undefined ? { button: action.button } : {}),
+              ...(action.clickCount !== undefined ? { clickCount: action.clickCount } : {}),
+            });
+            return recordAndReturn({
+              ok: true,
+              durationMs: Number((performance.now() - started).toFixed(2)),
+            });
+          }
+
+          case "fill": {
+            let textToFill: string;
+            if (isSecretRef(action.value)) {
+              if (!opts.secretResolver) {
+                return recordAndReturn(
+                  fail(
+                    "SECRET_RESOLUTION_FAILED",
+                    `No secret resolver configured to resolve secret "${action.value.$secret}"`,
+                    Number((performance.now() - started).toFixed(2)),
+                    false,
+                  ),
+                );
+              }
+              try {
+                textToFill = await opts.secretResolver.resolve(action.value.$secret);
+              } catch {
+                return recordAndReturn(
+                  fail(
+                    "SECRET_RESOLUTION_FAILED",
+                    `Failed to resolve secret "${action.value.$secret}"`,
+                    Number((performance.now() - started).toFixed(2)),
+                    false,
+                  ),
+                );
+              }
+              entry.sensitiveRefs.add(ref);
+              await locator.evaluate((el) => {
+                el.setAttribute("data-tw-sensitive", "true");
+              });
+            } else {
+              textToFill = action.value;
+            }
+
+            if (action.clear === false) {
+              await locator.pressSequentially(textToFill);
+            } else {
+              await locator.fill(textToFill);
+            }
+            return recordAndReturn({
+              ok: true,
+              durationMs: Number((performance.now() - started).toFixed(2)),
+            });
+          }
+
+          case "type": {
+            let textToType: string;
+            if (isSecretRef(action.text)) {
+              if (!opts.secretResolver) {
+                return recordAndReturn(
+                  fail(
+                    "SECRET_RESOLUTION_FAILED",
+                    `No secret resolver configured to resolve secret "${action.text.$secret}"`,
+                    Number((performance.now() - started).toFixed(2)),
+                    false,
+                  ),
+                );
+              }
+              try {
+                textToType = await opts.secretResolver.resolve(action.text.$secret);
+              } catch {
+                return recordAndReturn(
+                  fail(
+                    "SECRET_RESOLUTION_FAILED",
+                    `Failed to resolve secret "${action.text.$secret}"`,
+                    Number((performance.now() - started).toFixed(2)),
+                    false,
+                  ),
+                );
+              }
+              entry.sensitiveRefs.add(ref);
+              await locator.evaluate((el) => {
+                el.setAttribute("data-tw-sensitive", "true");
+              });
+            } else {
+              textToType = action.text;
+            }
+
+            await locator.pressSequentially(textToType, {
+              ...(action.delayMs !== undefined ? { delay: action.delayMs } : {}),
+            });
+            return recordAndReturn({
+              ok: true,
+              durationMs: Number((performance.now() - started).toFixed(2)),
+            });
+          }
+
+          case "press": {
+            await locator.press(action.key);
+            return recordAndReturn({
+              ok: true,
+              durationMs: Number((performance.now() - started).toFixed(2)),
+            });
+          }
+
+          case "select": {
+            await locator.selectOption(action.value);
+            return recordAndReturn({
+              ok: true,
+              durationMs: Number((performance.now() - started).toFixed(2)),
+            });
+          }
+
+          case "check": {
+            if (action.checked) {
+              await locator.check();
+            } else {
+              await locator.uncheck();
+            }
+            return recordAndReturn({
+              ok: true,
+              durationMs: Number((performance.now() - started).toFixed(2)),
+            });
+          }
+
+          case "hover": {
+            await locator.hover();
+            return recordAndReturn({
+              ok: true,
+              durationMs: Number((performance.now() - started).toFixed(2)),
+            });
+          }
+
+          case "focus": {
+            await locator.focus();
+            return recordAndReturn({
+              ok: true,
+              durationMs: Number((performance.now() - started).toFixed(2)),
+            });
+          }
+
+          case "scroll": {
+            await locator.evaluate(
+              (el, { dx, dy }) => {
+                el.scrollBy(dx, dy);
+              },
+              { dx: action.deltaX ?? 0, dy: action.deltaY ?? 0 },
+            );
+            return recordAndReturn({
+              ok: true,
+              durationMs: Number((performance.now() - started).toFixed(2)),
+            });
+          }
+
+          case "read": {
+            const prop = action.property ?? "text";
+            const isSensitive =
+              entry.sensitiveRefs.has(ref) ||
+              (await locator.evaluate(
+                (el) =>
+                  el.getAttribute("data-tw-sensitive") === "true" ||
+                  (el.tagName === "INPUT" && (el.getAttribute("type") ?? "").toLowerCase() === "password"),
+              ));
+
+            if (isSensitive && prop === "value") {
+              return recordAndReturn({
+                ok: true,
+                value: "[REDACTED]",
+                durationMs: Number((performance.now() - started).toFixed(2)),
+              });
+            }
+
+            let val: unknown;
+            if (prop === "value") {
+              val = await locator.inputValue();
+            } else if (prop === "checked") {
+              val = await locator.isChecked();
+            } else if (prop === "name") {
+              val = await locator.getAttribute("aria-label");
+            } else {
+              val = (await locator.textContent())?.trim() ?? "";
+            }
+            return recordAndReturn({
+              ok: true,
+              value: val,
+              durationMs: Number((performance.now() - started).toFixed(2)),
+            });
+          }
+
+          default:
+            return recordAndReturn(
+              fail(
+                "UNSUPPORTED_ACTION",
+                `Unsupported Playwright action kind "${action.kind}"`,
+                Number((performance.now() - started).toFixed(2)),
+                false,
+              ),
+            );
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        const isTimeout = message.toLowerCase().includes("timeout");
+        return recordAndReturn(
+          fail(
+            isTimeout ? "TIMEOUT" : "INTERNAL_ERROR",
+            message,
+            Number((performance.now() - started).toFixed(2)),
+            isTimeout,
+          ),
+        );
+      }
+    },
+
+    async captureScreenshot(targetId: string, region?: Rect): Promise<Uint8Array> {
+      const entry = pages.get(targetId);
+      if (!entry || entry.page.isClosed()) {
+        throw new Error(`Unknown Playwright target "${targetId}"`);
+      }
+      const buffer = await entry.page.screenshot({
+        type: "png",
+        ...(region
+          ? {
+              clip: {
+                x: region.x,
+                y: region.y,
+                width: region.w,
+                height: region.h,
+              },
+            }
+          : {}),
+      });
+      return new Uint8Array(buffer);
+    },
+
+    async dispose(): Promise<void> {
+      if (disposed) {
+        return;
+      }
+      disposed = true;
+
+      for (const entry of pages.values()) {
+        if (!entry.page.isClosed()) {
+          await entry.page.close().catch(() => {});
+        }
+      }
+      pages.clear();
+
+      if (sharedContext) {
+        await sharedContext.close().catch(() => {});
+        sharedContext = undefined;
+      }
+
+      if (ownedBrowser) {
+        await ownedBrowser.close().catch(() => {});
+        ownedBrowser = undefined;
+      }
+    },
+  };
+
+  return provider;
+}
