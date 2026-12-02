@@ -1,0 +1,97 @@
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import type { Json, Workflow } from "@taskwright/sdk";
+import type { z } from "@taskwright/protocol";
+
+export interface TaskwrightConfig {
+  readonly name?: string;
+  readonly journal?: string;
+}
+
+export const DEFAULT_JOURNAL_PATH = ".taskwright/journal.db";
+
+/**
+ * Reads `taskwright.config.json` from `cwd` when present.
+ */
+export function loadProjectConfig(cwd: string): TaskwrightConfig {
+  const configPath = resolve(cwd, "taskwright.config.json");
+  if (!existsSync(configPath)) {
+    return {};
+  }
+  const raw = JSON.parse(readFileSync(configPath, "utf8")) as unknown;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error(`Invalid taskwright.config.json at ${configPath}: expected a JSON object`);
+  }
+  const obj = raw as Record<string, unknown>;
+  return {
+    ...(typeof obj["name"] === "string" ? { name: obj["name"] } : {}),
+    ...(typeof obj["journal"] === "string" ? { journal: obj["journal"] } : {}),
+  };
+}
+
+/**
+ * Resolves the SQLite journal path from `--db`, `taskwright.config.json`, or the default.
+ */
+export function resolveJournalPath(cwd: string, explicitDb?: string): string {
+  const config = loadProjectConfig(cwd);
+  const raw = explicitDb ?? config.journal ?? DEFAULT_JOURNAL_PATH;
+  const full = resolve(cwd, raw);
+  mkdirSync(dirname(full), { recursive: true });
+  return full;
+}
+
+function isWorkflowLike(value: unknown): value is Workflow<z.ZodType, Json> {
+  if (!value || typeof value !== "object") return false;
+  const obj = value as Record<string, unknown>;
+  const input = obj["input"] as Record<string, unknown> | undefined;
+  return (
+    typeof obj["id"] === "string" &&
+    obj["id"].length > 0 &&
+    typeof obj["run"] === "function" &&
+    input !== undefined &&
+    typeof input === "object" &&
+    typeof input["safeParse"] === "function"
+  );
+}
+
+/**
+ * Dynamically imports a workflow module and resolves its workflow export
+ * (`--export <name>`, `default`, `flow`, or `workflow`).
+ */
+export async function loadWorkflowModule(
+  cwd: string,
+  filePath: string,
+  exportName?: string,
+): Promise<Workflow<z.ZodType, Json>> {
+  const absPath = resolve(cwd, filePath);
+  if (!existsSync(absPath)) {
+    throw new Error(`Flow file not found: ${absPath}`);
+  }
+  // Cache-busting query is omitted so normal ESM resolution works; callers needing reload can pass a fresh path.
+  const mod = (await import(pathToFileURL(absPath).href)) as Record<string, unknown>;
+
+  if (exportName) {
+    const candidate = mod[exportName];
+    if (!isWorkflowLike(candidate)) {
+      throw new Error(`Export "${exportName}" in ${filePath} is not a valid Taskwright workflow`);
+    }
+    return candidate;
+  }
+
+  for (const key of ["default", "flow", "workflow"]) {
+    if (isWorkflowLike(mod[key])) {
+      return mod[key];
+    }
+  }
+
+  // Fallback: single exported workflow in the module.
+  const found = Object.values(mod).filter(isWorkflowLike);
+  if (found.length === 1 && found[0]) {
+    return found[0];
+  }
+
+  throw new Error(
+    `No Taskwright workflow export found in ${filePath}. Export a workflow as default, "flow", or pass --export <name>.`,
+  );
+}

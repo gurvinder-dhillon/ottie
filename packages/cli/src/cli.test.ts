@@ -1,0 +1,229 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import { RunEventSchema } from "@taskwright/protocol";
+import { runCli, startDevServer } from "./index.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const cliBin = resolve(here, "../dist/bin.js");
+const dirs: string[] = [];
+
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "tw-cli-test-"));
+  dirs.push(dir);
+  return dir;
+}
+
+function captureCli(argv: readonly string[], cwd: string) {
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  return runCli(argv, {
+    cwd,
+    stdout: (line) => stdout.push(line),
+    stderr: (line) => stderr.push(line),
+  }).then((code) => ({
+    code,
+    stdout: stdout.join("\n"),
+    stderr: stderr.join("\n"),
+  }));
+}
+
+afterEach(() => {
+  while (dirs.length > 0) {
+    const dir = dirs.pop();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe("@taskwright/cli (PH0-T12)", () => {
+  it("init scaffolds a project whose example test passes, and refuses overwrite without --force", async () => {
+    const root = tempDir();
+    const projectDir = join(root, "my-demo");
+
+    const init = await captureCli(["init", "my-demo"], root);
+    expect(init.code, init.stderr).toBe(0);
+    expect(init.stdout).toContain("Initialized Taskwright project");
+    expect(existsSync(join(projectDir, "flows/hello.mjs"))).toBe(true);
+    expect(existsSync(join(projectDir, "test/hello.test.mjs"))).toBe(true);
+    expect(existsSync(join(projectDir, "taskwright.config.json"))).toBe(true);
+
+    // The scaffolded project's own example test passes out of the box.
+    const testOut = execFileSync(process.execPath, ["--test", "test/hello.test.mjs"], {
+      cwd: projectDir,
+      encoding: "utf8",
+    });
+    expect(testOut).toContain("hello workflow");
+
+    // Refuses to overwrite without --force.
+    const again = await captureCli(["init", "my-demo"], root);
+    expect(again.code).toBe(1);
+    expect(again.stderr).toContain("Refusing to overwrite");
+
+    // Overwrites when --force is passed.
+    const forced = await captureCli(["init", "my-demo", "--force"], root);
+    expect(forced.code, forced.stderr).toBe(0);
+  });
+
+  it("run executes a flow, prints run id and model_calls == 0, and runs lists & inspects it", async () => {
+    const dir = tempDir();
+    expect((await captureCli(["init"], dir)).code).toBe(0);
+
+    // Run the scaffolded flow in human-readable mode.
+    const run1 = await captureCli(["run", "flows/hello.mjs", "--input", '{"name":"Taskwright"}'], dir);
+    expect(run1.code, run1.stderr).toBe(0);
+    expect(run1.stdout).toContain("run_id: run-");
+    expect(run1.stdout).toContain("status: completed");
+    expect(run1.stdout).toContain("model_calls: 0");
+    expect(run1.stdout).toContain('"greeting":"Hello, Taskwright!"');
+
+    // Run with an explicit --run-id, --json, and --events.
+    const run2 = await captureCli(
+      ["run", "flows/hello.mjs", "--input", '{"name":"CLI"}', "--run-id", "cli-run-42", "--json", "--events"],
+      dir,
+    );
+    expect(run2.code, run2.stderr).toBe(0);
+    const payload = JSON.parse(run2.stdout) as {
+      runId: string;
+      status: string;
+      result: { greeting: string };
+      model_calls: number;
+      events: unknown[];
+    };
+    expect(payload.runId).toBe("cli-run-42");
+    expect(payload.status).toBe("completed");
+    expect(payload.result).toEqual({ greeting: "Hello, CLI!" });
+    expect(payload.model_calls).toBe(0);
+    expect(payload.events.length).toBeGreaterThanOrEqual(4);
+    for (const ev of payload.events) {
+      expect(RunEventSchema.parse(ev)).toEqual(ev);
+    }
+
+    // Resuming the completed run replays cleanly.
+    const resumed = await captureCli(
+      ["run", "flows/hello.mjs", "--input", '{"name":"CLI"}', "--run-id", "cli-run-42", "--json"],
+      dir,
+    );
+    expect(resumed.code).toBe(0);
+    expect((JSON.parse(resumed.stdout) as { resumed: boolean }).resumed).toBe(true);
+
+    // `runs` lists both runs with status and model_calls.
+    const listed = await captureCli(["runs"], dir);
+    expect(listed.code).toBe(0);
+    expect(listed.stdout).toContain("cli-run-42");
+    expect(listed.stdout).toContain("completed");
+    expect(listed.stdout).toContain("model_calls=0");
+
+    // `runs <id> --events` prints valid compact JSONL.
+    const inspected = await captureCli(["runs", "cli-run-42", "--events"], dir);
+    expect(inspected.code).toBe(0);
+    const lines = inspected.stdout.trim().split("\n");
+    expect(lines.length).toBeGreaterThanOrEqual(4);
+    for (const line of lines) {
+      const ev = RunEventSchema.parse(JSON.parse(line));
+      expect(ev.run_id).toBe("cli-run-42");
+      expect(ev.model_calls).toBe(0);
+    }
+  });
+
+  it("run returns exit code 1 and records failed status when a flow throws", async () => {
+    const dir = tempDir();
+    writeFileSync(
+      join(dir, "fail-flow.mjs"),
+      `export default {
+        id: "example.fail",
+        input: { safeParse: (v) => ({ success: true, data: v ?? {} }) },
+        async run(ctx) {
+          return ctx.step("explode", () => {
+            throw new Error("boom from step");
+          });
+        },
+      };\n`,
+      "utf8",
+    );
+
+    const res = await captureCli(["run", "fail-flow.mjs", "--run-id", "fail-1", "--json"], dir);
+    expect(res.code).toBe(1);
+    const data = JSON.parse(res.stdout) as { status: string; error: string; model_calls: number };
+    expect(data.status).toBe("failed");
+    expect(data.error).toContain("boom from step");
+    expect(data.model_calls).toBe(0);
+
+    const listed = await captureCli(["runs", "--json"], dir);
+    expect(listed.code).toBe(0);
+    const runs = JSON.parse(listed.stdout) as Array<{ runId: string; status: string }>;
+    expect(runs).toEqual([expect.objectContaining({ runId: "fail-1", status: "failed" })]);
+  });
+
+  it("dev starts everything in one process with no external services and serves /health, POST /runs, GET /runs", async () => {
+    const dir = tempDir();
+    expect((await captureCli(["init"], dir)).code).toBe(0);
+
+    const server = await startDevServer({ cwd: dir, port: 0 });
+    try {
+      const healthRes = await fetch(`${server.url}/health`);
+      expect(healthRes.status).toBe(200);
+      const health = (await healthRes.json()) as { ok: boolean; mode: string; runs: number };
+      expect(health).toMatchObject({ ok: true, mode: "dev", runs: 0 });
+
+      const runRes = await fetch(`${server.url}/runs`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          flow: "flows/hello.mjs",
+          input: { name: "DevServer" },
+          runId: "dev-run-1",
+        }),
+      });
+      expect(runRes.status).toBe(200);
+      const runBody = (await runRes.json()) as {
+        runId: string;
+        outcome: { status: string; result: { greeting: string } };
+        summary: { model_calls: number };
+      };
+      expect(runBody.runId).toBe("dev-run-1");
+      expect(runBody.outcome).toMatchObject({ status: "completed", result: { greeting: "Hello, DevServer!" } });
+      expect(runBody.summary.model_calls).toBe(0);
+
+      const listRes = await fetch(`${server.url}/runs`);
+      expect(listRes.status).toBe(200);
+      const listBody = (await listRes.json()) as { runs: Array<{ runId: string; status: string }> };
+      expect(listBody.runs).toHaveLength(1);
+      expect(listBody.runs[0]).toMatchObject({ runId: "dev-run-1", status: "completed" });
+
+      const detailRes = await fetch(`${server.url}/runs/dev-run-1`);
+      expect(detailRes.status).toBe(200);
+      const detailBody = (await detailRes.json()) as {
+        summary: { model_calls: number };
+        events: unknown[];
+      };
+      expect(detailBody.summary.model_calls).toBe(0);
+      expect(detailBody.events.length).toBeGreaterThanOrEqual(4);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("compiled CLI binary works end to end as a subprocess (init -> test -> run -> runs)", () => {
+    const dir = tempDir();
+    const out1 = execFileSync(process.execPath, [cliBin, "init"], { cwd: dir, encoding: "utf8" });
+    expect(out1).toContain("Initialized Taskwright project");
+
+    execFileSync(process.execPath, ["--test", "test/hello.test.mjs"], { cwd: dir, encoding: "utf8" });
+
+    const out2 = execFileSync(
+      process.execPath,
+      [cliBin, "run", "flows/hello.mjs", "--run-id", "subproc-1", "--input", '{"name":"Subprocess"}'],
+      { cwd: dir, encoding: "utf8" },
+    );
+    expect(out2).toContain("run_id: subproc-1");
+    expect(out2).toContain("status: completed");
+    expect(out2).toContain("model_calls: 0");
+
+    const out3 = execFileSync(process.execPath, [cliBin, "runs"], { cwd: dir, encoding: "utf8" });
+    expect(out3).toContain("subproc-1");
+    expect(out3).toContain("completed");
+  });
+});

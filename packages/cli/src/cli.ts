@@ -1,0 +1,257 @@
+import { parseArgs } from "node:util";
+import { formatRunEventsJsonl } from "@taskwright/protocol";
+import { startDevServer } from "./commands/dev.js";
+import { initProject } from "./commands/init.js";
+import { executeFlow } from "./commands/run.js";
+import { inspectRun, listRuns } from "./commands/runs.js";
+
+export interface CliIo {
+  readonly cwd?: string;
+  readonly stdout?: (text: string) => void;
+  readonly stderr?: (text: string) => void;
+  /** Optional signal to stop `dev` in tests. */
+  readonly signal?: AbortSignal;
+}
+
+const HELP_TEXT = `taskwright — local CLI for Taskwright automations
+
+Usage:
+  taskwright init [dir] [--force]
+  taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--export <name>] [--db <path>] [--json] [--events]
+  taskwright runs [run-id] [--db <path>] [--json] [--events]
+  taskwright dev [--port <port>] [--host <host>] [--db <path>]
+`;
+
+export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<number> {
+  const cwd = io.cwd ?? process.cwd();
+  const out = io.stdout ?? ((line: string) => process.stdout.write(`${line}\n`));
+  const err = io.stderr ?? ((line: string) => process.stderr.write(`${line}\n`));
+
+  const [command, ...rest] = argv;
+  if (!command || command === "-h" || command === "--help" || command === "help") {
+    out(HELP_TEXT.trimEnd());
+    return 0;
+  }
+
+  if (command === "-v" || command === "--version") {
+    out("0.0.0");
+    return 0;
+  }
+
+  try {
+    switch (command) {
+      case "init": {
+        const parsed = parseArgs({
+          args: rest,
+          allowPositionals: true,
+          options: {
+            force: { type: "boolean", default: false },
+          },
+        });
+        const targetDir = parsed.positionals[0];
+        const result = initProject({
+          cwd,
+          ...(targetDir !== undefined ? { targetDir } : {}),
+          force: Boolean(parsed.values.force),
+        });
+        out(`Initialized Taskwright project in ${result.dir}`);
+        for (const file of result.created) {
+          out(`  create ${file}`);
+        }
+        return 0;
+      }
+
+      case "run": {
+        const parsed = parseArgs({
+          args: rest,
+          allowPositionals: true,
+          options: {
+            input: { type: "string", short: "i" },
+            "input-file": { type: "string" },
+            "run-id": { type: "string" },
+            export: { type: "string" },
+            db: { type: "string" },
+            json: { type: "boolean", default: false },
+            events: { type: "boolean", default: false },
+          },
+        });
+
+        const flowFile = parsed.positionals[0];
+        if (!flowFile) {
+          err("Usage: taskwright run <flow-file> [--input <json>] [--run-id <id>] [--db <path>] [--json] [--events]");
+          return 1;
+        }
+
+        let input: unknown = {};
+        if (parsed.values.input !== undefined) {
+          input = JSON.parse(parsed.values.input) as unknown;
+        }
+
+        const res = await executeFlow({
+          cwd,
+          flowFile,
+          input,
+          ...(parsed.values["input-file"] !== undefined ? { inputFile: parsed.values["input-file"] } : {}),
+          ...(parsed.values["run-id"] !== undefined ? { runId: parsed.values["run-id"] } : {}),
+          ...(parsed.values.export !== undefined ? { exportName: parsed.values.export } : {}),
+          ...(parsed.values.db !== undefined ? { dbPath: parsed.values.db } : {}),
+        });
+
+        if (parsed.values.json) {
+          out(
+            JSON.stringify({
+              runId: res.runId,
+              flowId: res.flowId,
+              status: res.outcome.status,
+              ...(res.outcome.status === "completed"
+                ? { result: res.outcome.result, resumed: res.outcome.resumed }
+                : {}),
+              ...(res.outcome.status === "paused"
+                ? { step: res.outcome.step, reason: res.outcome.reason, resumed: res.outcome.resumed }
+                : {}),
+              ...(res.outcome.status === "failed"
+                ? { error: res.outcome.error, ...(res.outcome.step ? { step: res.outcome.step } : {}) }
+                : {}),
+              model_calls: res.summary.model_calls,
+              ...(res.summary.duration_ms !== undefined ? { duration_ms: res.summary.duration_ms } : {}),
+              ...(parsed.values.events ? { events: res.events } : {}),
+            }),
+          );
+        } else {
+          out(`run_id: ${res.runId}`);
+          out(`flow: ${res.flowId}`);
+          out(`status: ${res.outcome.status}`);
+          out(`model_calls: ${res.summary.model_calls}`);
+          if (res.outcome.status === "completed") {
+            out(`result: ${JSON.stringify(res.outcome.result)}`);
+          } else if (res.outcome.status === "paused") {
+            out(`paused_step: ${res.outcome.step}`);
+            out(`reason: ${res.outcome.reason}`);
+          } else {
+            out(`error: ${res.outcome.error}`);
+          }
+          if (parsed.values.events) {
+            out(formatRunEventsJsonl(res.events));
+          }
+        }
+
+        if (res.outcome.status === "completed") return 0;
+        if (res.outcome.status === "paused") return 2;
+        return 1;
+      }
+
+      case "runs": {
+        const parsed = parseArgs({
+          args: rest,
+          allowPositionals: true,
+          options: {
+            db: { type: "string" },
+            json: { type: "boolean", default: false },
+            events: { type: "boolean", default: false },
+          },
+        });
+
+        const runId = parsed.positionals[0];
+        if (runId) {
+          const detail = inspectRun(cwd, runId, parsed.values.db);
+          if (!detail) {
+            err(`Run "${runId}" not found`);
+            return 1;
+          }
+          if (parsed.values.json) {
+            out(JSON.stringify(detail));
+          } else if (parsed.values.events) {
+            out(formatRunEventsJsonl(detail.events));
+          } else {
+            out(`run_id: ${detail.run.runId}`);
+            out(`status: ${detail.run.status}`);
+            out(`model_calls: ${detail.summary.model_calls}`);
+            out(`steps: ${detail.steps.length}`);
+            for (const step of detail.steps) {
+              out(`  [${step.status}] ${step.name} (attempts=${step.attempts})`);
+            }
+          }
+          return 0;
+        }
+
+        const entries = listRuns(cwd, parsed.values.db);
+        if (parsed.values.json) {
+          out(
+            JSON.stringify(
+              entries.map((e) => ({
+                runId: e.run.runId,
+                status: e.run.status,
+                model_calls: e.summary.model_calls,
+                updatedAt: e.run.updatedAt,
+              })),
+            ),
+          );
+          return 0;
+        }
+
+        if (entries.length === 0) {
+          out("No runs found.");
+          return 0;
+        }
+
+        for (const e of entries) {
+          out(`${e.run.runId}\t${e.run.status}\tmodel_calls=${e.summary.model_calls}\t${e.run.updatedAt}`);
+        }
+        return 0;
+      }
+
+      case "dev": {
+        const parsed = parseArgs({
+          args: rest,
+          allowPositionals: false,
+          options: {
+            port: { type: "string", short: "p" },
+            host: { type: "string" },
+            db: { type: "string" },
+          },
+        });
+        const port = parsed.values.port !== undefined ? Number.parseInt(parsed.values.port, 10) : 4170;
+        if (!Number.isFinite(port) || port < 0 || port > 65535) {
+          err(`Invalid port: ${parsed.values.port}`);
+          return 1;
+        }
+
+        const handle = await startDevServer({
+          cwd,
+          port,
+          ...(parsed.values.host !== undefined ? { host: parsed.values.host } : {}),
+          ...(parsed.values.db !== undefined ? { dbPath: parsed.values.db } : {}),
+        });
+        out(`Taskwright dev server listening at ${handle.url}`);
+        out(`Journal: ${handle.dbPath}`);
+
+        await new Promise<void>((resolveStop) => {
+          const stop = () => {
+            process.off("SIGINT", stop);
+            process.off("SIGTERM", stop);
+            resolveStop();
+          };
+          process.on("SIGINT", stop);
+          process.on("SIGTERM", stop);
+          if (io.signal) {
+            if (io.signal.aborted) {
+              stop();
+            } else {
+              io.signal.addEventListener("abort", stop, { once: true });
+            }
+          }
+        });
+
+        await handle.close();
+        return 0;
+      }
+
+      default:
+        err(`Unknown command: ${command}\n\n${HELP_TEXT.trimEnd()}`);
+        return 1;
+    }
+  } catch (error) {
+    err(error instanceof Error ? error.message : String(error));
+    return 1;
+  }
+}

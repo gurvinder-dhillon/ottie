@@ -257,6 +257,24 @@ importers:
         specifier: 3.2.2
         version: 3.2.2(@types/node@22.20.7)(supports-color@7.2.0)
 
+  packages/cli:
+    dependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../core
+      '@taskwright/journal':
+        specifier: workspace:*
+        version: link:../journal
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@taskwright/sdk':
+        specifier: workspace:*
+        version: link:../sdk-ts
+      '@taskwright/secrets-env':
+        specifier: workspace:*
+        version: link:../../plugins/secrets-env
+
   packages/core:
     dependencies:
       '@taskwright/protocol':
