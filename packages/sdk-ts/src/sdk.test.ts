@@ -412,6 +412,22 @@ describe("@taskwright/sdk", () => {
     expect(await getExecutor(kernel.services).getRun("bad")).toBeUndefined();
   });
 
+  it("textContent() returns an element's text from the snapshot, with no driver action", async () => {
+    const { runtime, web } = await setup();
+    const flow = workflow({
+      id: "t.text-content",
+      input: z.object({}),
+      async run(ctx) {
+        const page = await ctx.web.open("https://portal.test/");
+        return ctx.step("read-status", () => page.locator("role=text[name='Status']").textContent(), {
+          readOnly: true,
+        });
+      },
+    });
+    expect(await runtime.run(flow, {}, { runId: "tc" })).toMatchObject({ status: "completed", result: "0 submitted" });
+    expect(web.submissions).toHaveLength(0);
+  });
+
   it("explains a missing driver, a missing executor, reserved step names and bad workflow ids", async () => {
     const kernel = new TaskwrightKernel();
     kernels.push(kernel);

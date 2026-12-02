@@ -1,0 +1,25 @@
+{
+  "name": "hybrid-web-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Phase 0 exit flow and exit test suite (PH0-T18): web fixture, then the macOS fixture app, durable and agent-authorable",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@taskwright/core": "workspace:*",
+    "@taskwright/journal": "workspace:*",
+    "@taskwright/provider-agent-desktop": "workspace:*",
+    "@taskwright/provider-playwright": "workspace:*",
+    "@taskwright/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@taskwright/protocol": "workspace:*",
+    "@taskwright/provider-tck": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run src/tck.exit.test.ts src/pending.exit.test.ts",
+    "test:exit": "vitest run"
+  }
+}

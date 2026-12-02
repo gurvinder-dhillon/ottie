@@ -111,6 +111,19 @@ export class Locator {
     await this.act("focus", this.engine.focus(options));
   }
 
+  /**
+   * The element's text as the driver's snapshot shows it (its value, else its name). It waits for the element like
+   * an action does, but performs no driver action, so it works for labels that have no interactive handle.
+   */
+  async textContent(options?: LocatorOptions): Promise<string> {
+    try {
+      const node = await this.engine.resolve(options);
+      return String(node.value ?? node.name ?? "");
+    } catch (error) {
+      throw maskError(error, this.mask);
+    }
+  }
+
   /** Reads the element's text (default), value, name or checked state. */
   async read(property: "text" | "value" | "name" | "checked" = "text", options?: LocatorOptions): Promise<unknown> {
     return this.act("read", this.engine.read(property, options));
