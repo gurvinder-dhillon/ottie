@@ -236,13 +236,13 @@
     {
       "id": "ADR-003",
       "title": "One Plugin Model, Two Hosts (In-Process and stdio)",
-      "status": "Accepted",
+      "status": "Accepted (amended by ADR-006)",
       "path": "architecture/adr/ADR-003-single-plugin-model.html"
     },
     {
       "id": "ADR-004",
       "title": "Step Execution Contract",
-      "status": "Accepted (§9 amendment pending, G-D02)",
+      "status": "Accepted (amended by G-D02, §9)",
       "path": "architecture/adr/ADR-004-step-execution-contract.html"
     },
     {
@@ -254,7 +254,7 @@
     {
       "id": "ADR-006",
       "title": "Every RPA Component Is a Replaceable Service; Two Kinds of Extension",
-      "status": "Proposed (proof complete, G-D02)",
+      "status": "Accepted",
       "path": "architecture/adr/ADR-006-replaceable-services.html"
     }
   ],
