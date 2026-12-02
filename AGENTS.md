@@ -70,7 +70,6 @@ node scripts/check-docs.mjs                         # docs: links, nav, manifest
 npx prettier@3.10.1 --check .                       # formatting
 pnpm --filter @taskwright/journal test:contract   # ADR-004 contract suite, strict (also part of pnpm test)
 node packages/journal/contract/crash-test.mjs <run.mjs> <label> --allow-conservative-pause  # executor plugins (ADR-004 §9)
-cd spikes/agent-desktop && npm ci && npm run spike  # G-S01, macOS, needs Accessibility permission
 ```
 
 ## Docs

@@ -22,6 +22,10 @@ Defines the core implementation language, internal plugin container, user extens
 **Python wheel delivery confirmed (G-S03, #61):** Option A (Node SEA kernel bundled inside per-platform wheels: 39–55 MB, well under PyPI's 100 MB limit; warm `hello()` start-up 21–52 ms; macOS signing and Windows Mark-of-the-Web checks passed) is selected, keeping `TASKWRIGHT_KERNEL` for air-gapped or managed-Node overrides. Signing, notarization, SBOM and Node patching are tracked in PH1-T23 (#77).
 :::
 
+::: info Spike removed (2026-12-02)
+The G-S01 spike (`spikes/agent-desktop`) was deleted under the spike lifecycle rule. Its production replacement is `plugins/provider-agent-desktop` (PH0-T08, #18). The spike's code and results remain in git history, at commit `0c9fad9` on `main`.
+:::
+
 ## 1. Context
 
 Taskwright must deliver:
