@@ -58,7 +58,7 @@ export const reconcileVendorInvoice = workflow({
       if (!decision.approved) return { status: "rejected" };
     }
 
-    // 4. Windows desktop ERP (agent-desktop plugin) — Phase 0
+    // 4. Desktop ERP (agent-desktop plugin) — macOS in Phase 0, Windows in Phase 1
     const erp = await ctx.desktop.attach({ app: "AcmeERP" });
     await ctx.step("enter-invoice", async () =&gt; {
       await erp.locator("role=textbox[name='Vendor']").fill(invoice.vendor);

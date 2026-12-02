@@ -58,7 +58,7 @@
 │
 ├── plugins/                            # FIRST-PARTY PLUGINS (depend on @taskwright/protocol only)
 │   ├── provider-playwright/            # [P0] web and Electron
-│   ├── provider-agent-desktop/         # [P0] Windows; macOS and Linux in P1
+│   ├── provider-agent-desktop/         # [P0] macOS; Windows and Linux in P1
 │   ├── provider-screenshot/            # P1 — capture + coordinate fallback; model grounding in P2
 │   ├── secrets-env/                    # [P0] environment-backed secret refs
 │   ├── vault-local/                    # P1 — encrypted local vault / OS keychain
@@ -67,7 +67,8 @@
 │
 ├── fixtures/                           # [P0] apps we control, used by tests
 │   ├── web/                            # [P0] local fixture site
-│   ├── windows-winforms/               # [P0] Windows desktop fixture
+│   ├── macos-app/                      # [P0] macOS desktop fixture
+│   ├── windows-winforms/               # P1 — Windows desktop fixture
 │   └── java-swing/                     # P2
 │
 ├── apps/                               # P3 — control plane service and web UI
@@ -90,7 +91,7 @@
     <ul>
       <li><strong>TypeScript Workspace:</strong> <code>pnpm</code> + <code>Turborepo</code>, strict TypeScript, <code>Vitest</code> for unit &amp; TCK tests.</li>
       <li><strong>Python Workspace:</strong> <code>uv</code> + <code>Pytest</code> + <code>Pydantic v2</code>, keeping Python packages light and cleanly publishable to PyPI.</li>
-      <li><strong>Cross-OS CI Matrix:</strong> GitHub Actions on <code>ubuntu-latest</code> and <code>windows-latest</code> from Phase 0, running unit tests, the Provider TCK and fixture-app tests on every PR; macOS per spike G-S04. See <a href="../../sdlc/testing-and-proof.html">Testing &amp; Proof</a>.</li>
+      <li><strong>Cross-OS CI Matrix:</strong> GitHub Actions on <code>ubuntu-latest</code> for every PR (unit tests, Provider TCK, web fixtures, docs check); macOS desktop tests on a self-hosted runner on the maintainer's Mac or locally (spike G-S04); hosted Windows only via manual <code>workflow_dispatch</code> under the CI budget. See <a href="../../sdlc/testing-and-proof.html">Testing &amp; Proof</a>.</li>
       <li><strong>Tests live next to code:</strong> every package has its own tests; fixture apps live in <code>fixtures/</code> and are built in CI.</li>
     </ul>
 

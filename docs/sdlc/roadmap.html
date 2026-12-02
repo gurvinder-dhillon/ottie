@@ -32,20 +32,20 @@ flowchart LR
     </div>
 
     <div class="callout callout-warn">
-      <div class="callout-title">No local Windows machine</div>
-      Windows work is developed and proven on GitHub Actions <code>windows-latest</code> runners, which support desktop UI automation, with a cloud Windows VM as the fallback for interactive debugging. Spike G-S01 confirms this loop is workable; if it is not, Phase 0's desktop target switches to macOS (developed locally) and Windows moves to Phase 1. Windows runner minutes count double against the private repository's Actions quota.
+      <div class="callout-title">CI budget: macOS first, Windows rarely</div>
+      The project runs on the lowest GitHub plan. Pull requests use only the cheap <code>ubuntu-latest</code> runner. Hosted macOS runners (10× minutes) are not used: macOS desktop work runs on the maintainer's Mac, locally or as a self-hosted runner (no minutes). Hosted Windows runners (2× minutes) run only when triggered by hand: <strong>one</strong> batched run in the Gate, and later only at budgeted checkpoints. That is why Phase 0's desktop target is macOS and Windows desktop arrives in Phase 1. See <a href="testing-and-proof.html">Testing &amp; Proof</a>.
     </div>
 
     <h2>Gate — Spikes &amp; Decisions (before Phase 0 code)</h2>
-    <p><strong>Goal:</strong> Remove the risks that would force a rewrite: unverified dependencies, packaging, CI limits, and the contracts that are expensive to change later. There is no local Windows machine, so all Windows work runs on GitHub Actions <code>windows-latest</code> runners (optionally a cloud Windows VM for interactive debugging).</p>
+    <p><strong>Goal:</strong> Remove the risks that would force a rewrite: unverified dependencies, packaging, CI limits, and the contracts that are expensive to change later. The CI budget is tight (lowest GitHub plan): exactly <strong>one</strong> hosted Windows run is allowed in the Gate, and no hosted macOS runs (they cost 10× minutes); macOS work runs on the maintainer's Mac.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>ID</th><th>Task</th><th>Linked</th><th>Issue</th><th>Status</th></tr></thead>
         <tbody>
-          <tr><td><span class="id-tag">G-S01</span></td><td><strong>Spike: agent-desktop from Node on Windows (GitHub Actions).</strong> Confirm <code>vercel-labs/agent-desktop</code> can be the default desktop driver, and decide the Phase 0 desktop OS. There is no local Windows machine, so the spike runs on GitHub Actions <code>windows-latest</code> runners; a cloud Windows VM is the fallback for interactive debugging.</td><td>CAP-07, ADR-001</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/60">#60</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">G-S01</span></td><td><strong>Spike: agent-desktop on macOS (local) and Windows (one batched CI run).</strong> Confirm <code>vercel-labs/agent-desktop</code> can be the default desktop driver. macOS is the Phase 0 desktop target and is explored locally on the maintainer's Mac. Windows gets exactly **one** hosted CI run (budget), batched with the Windows part of G-S03, so it must be fully prepared before it is triggered.</td><td>CAP-07, ADR-001</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/60">#60</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">G-S02</span></td><td><strong>Spike: step journal — Pi Durable vs in-house SQLite journal.</strong> Choose how to implement the Phase 0 subset of ADR-004 (journaled steps, resume, <code>check</code> probes).</td><td>CAP-16, ADR-004</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/4">#4</a></td><td><span class="badge">Planned</span></td></tr>
-          <tr><td><span class="id-tag">G-S03</span></td><td><strong>Spike: Python SDK delivery — kernel bundled inside a wheel.</strong> Prove that <code>pip install taskwright</code> can work with no separate Node install, by bundling the TypeScript kernel as a single executable inside platform wheels (the Playwright model).</td><td>CAP-01, ADR-001</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/61">#61</a></td><td><span class="badge">Planned</span></td></tr>
-          <tr><td><span class="id-tag">G-S04</span></td><td><strong>Spike: macOS accessibility automation in CI.</strong> Decide how macOS desktop automation is tested in CI. Local development on a Mac is fine; the question is whether hosted runners can grant accessibility permissions.</td><td>CAP-07</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/62">#62</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">G-S03</span></td><td><strong>Spike: Python SDK delivery — bundled kernel vs download-on-install.</strong> Choose how <code>pip install taskwright</code> gets the TypeScript kernel with no separate Node install. Compare two options: **(A)** a single-executable kernel bundled inside per-platform wheels, and **(B)** a small wheel that downloads a pinned, checksum-verified kernel binary on first <code>taskwright install</code>. Note: Playwright for Python actually does both: it bundles its Node driver in platform wheels (A) and downloads browsers on <code>playwright install</code> (B). PyPI's default per-file limit is 100 MB, and a Node or Bun single executable is tens of MB per OS, so size matters.</td><td>CAP-01, ADR-001</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/61">#61</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">G-S04</span></td><td><strong>Spike: macOS accessibility setup and a free CI path.</strong> Hosted macOS runners cost 10× minutes on private repos, so they are not used. Decide how macOS desktop tests run in CI for free.</td><td>CAP-07</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/62">#62</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">G-D01</span></td><td><strong>Accept ADR-003, ADR-004, ADR-005 and Threat Model v0.</strong> Turn the drafted contracts into accepted decisions, backed by spike evidence.</td><td>ADR-003, ADR-004, ADR-005</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/63">#63</a></td><td><span class="badge badge-amber">Drafted</span></td></tr>
         </tbody>
       </table>
@@ -55,8 +55,8 @@ flowchart LR
       All four spikes have findings and runnable evidence linked in their issues, and ADR-003, ADR-004 and ADR-005 are Accepted.
     </div>
 
-    <h2>Phase 0 — Walking Skeleton (web + Windows desktop, durable, agent-authored)</h2>
-    <p><strong>Goal:</strong> The thinnest version of the whole product that works end to end: a coding agent authors a flow across a browser and a Windows app, it runs deterministically, survives a crash, and a third-party Python plugin plugs in.</p>
+    <h2>Phase 0 — Walking Skeleton (web + macOS desktop, durable, agent-authored)</h2>
+    <p><strong>Goal:</strong> The thinnest version of the whole product that works end to end: a coding agent authors a flow across a browser and a macOS app, it runs deterministically, survives a crash, and a third-party Python plugin plugs in.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>ID</th><th>Task</th><th>Linked</th><th>Issue</th><th>Status</th></tr></thead>
@@ -68,14 +68,14 @@ flowchart LR
           <tr><td><span class="id-tag">PH0-T05</span></td><td><strong>Step journal (SQLite).</strong> Implement the Phase 0 subset of the step execution contract.</td><td>CAP-16, ADR-004</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/6">#6</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH0-T06</span></td><td><strong>Locator engine v0 (chained locators, auto-wait).</strong> Playwright-style locators over any driver's <code>UiNode</code> tree.</td><td>CAP-03</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/66">#66</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH0-T07</span></td><td><strong>Playwright provider.</strong> The default web and Electron driver plugin.</td><td>CAP-06</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/9">#9</a></td><td><span class="badge">Planned</span></td></tr>
-          <tr><td><span class="id-tag">PH0-T08</span></td><td><strong>agent-desktop provider (Windows).</strong> The default desktop driver plugin, Windows first, wrapping <code>vercel-labs/agent-desktop</code>.</td><td>CAP-07, ADR-001</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/18">#18</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T08</span></td><td><strong>agent-desktop provider (macOS).</strong> The default desktop driver plugin, macOS first, wrapping <code>vercel-labs/agent-desktop</code>.</td><td>CAP-07, ADR-001</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/18">#18</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH0-T09</span></td><td><strong>Selector lockfile v0.</strong> Record fingerprints on the first run and resolve targets from them; no healing yet.</td><td>CAP-11, ADR-005</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/26">#26</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH0-T10</span></td><td><strong>Secret references and masking.</strong> Secrets never reach a model, log, trace or lockfile.</td><td>CAP-20</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/10">#10</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH0-T11</span></td><td><strong>Structured run events.</strong> Agent-legible run, step and action events, the basis for traces and for proving "zero model calls".</td><td>CAP-21</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/11">#11</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH0-T12</span></td><td><strong>CLI: init, run, runs, dev.</strong> The command line for local development.</td><td>CAP-01</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/12">#12</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH0-T13</span></td><td><strong>Compact UI snapshot format with short refs.</strong> A compact, model-friendly view of web and desktop trees.</td><td>CAP-05</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/8">#8</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH0-T14</span></td><td><strong>Authoring MCP server: snapshot, try_step, run.</strong> Let coding agents explore apps and author flows.</td><td>CAP-05</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/14">#14</a></td><td><span class="badge">Planned</span></td></tr>
-          <tr><td><span class="id-tag">PH0-T15</span></td><td><strong>Desktop targets in the authoring MCP server.</strong> The same MCP tools work on Windows desktop apps.</td><td>CAP-05, CAP-07</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/19">#19</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH0-T15</span></td><td><strong>Desktop targets in the authoring MCP server.</strong> The same MCP tools work on macOS desktop apps.</td><td>CAP-05, CAP-07</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/19">#19</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH0-T16</span></td><td><strong>TypeScript SDK surface: workflow() and ctx.step().</strong> The public TypeScript API for writing flows.</td><td>CAP-01, ADR-004</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/5">#5</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH0-T17</span></td><td><strong>Reference Python stdio plugin.</strong> Prove Python plugins work from day one.</td><td>CAP-09, ADR-003</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/67">#67</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH0-T18</span></td><td><strong>Phase 0 exit test suite.</strong> The automated test whose green run proves Phase 0 is done. Committed early; it fails until the phase is complete.</td><td>—</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/15">#15</a></td><td><span class="badge">Planned</span></td></tr>
@@ -84,11 +84,11 @@ flowchart LR
     </div>
     <div class="callout callout-success">
       <div class="callout-title">Phase 0 exit test (automated)</div>
-      <ol><li>A hybrid flow (web fixture → Windows fixture app) runs green on the <code>windows-latest</code> CI runner.</li><li>The second run records <strong>zero model calls</strong> in its event log.</li><li>Killing the process mid-run and restarting resumes from the last completed step; the fixture's side-effect counter proves no step ran twice.</li><li>The reference Python plugin and the in-process mock pass the same TCK.</li><li>No artifact contains an injected secret value.</li></ol>Plus an agent eval: Claude Code authors the hybrid flow through MCP from a one-paragraph prompt; transcript, generated code and trace attached to the milestone.
+      <ol><li>A hybrid flow (web fixture → macOS fixture app) runs green on macOS: on the self-hosted runner on the maintainer's Mac if G-S04 sets one up, otherwise as a local run with the test report and a screen recording attached. Everything that does not need a desktop runs green in Linux CI.</li><li>The second run records <strong>zero model calls</strong> in its event log.</li><li>Killing the process mid-run and restarting resumes from the last completed step; the fixture's side-effect counter proves no step ran twice.</li><li>The reference Python plugin and the in-process mock pass the same TCK.</li><li>No artifact contains an injected secret value.</li></ol>Plus an agent eval: Claude Code authors the hybrid flow through MCP from a one-paragraph prompt; transcript, generated code and trace attached to the milestone.
     </div>
 
     <h2>Phase 1 — Developer Alpha (public on npm and PyPI)</h2>
-    <p><strong>Goal:</strong> Something developers can adopt: both SDKs, three desktop OSes, first healing, traces, API steps and tests for flows.</p>
+    <p><strong>Goal:</strong> Something developers can adopt: both SDKs, Windows and Linux desktop added to macOS, first healing, traces, API steps and tests for flows.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>ID</th><th>Task</th><th>Linked</th><th>Issue</th><th>Status</th></tr></thead>
@@ -97,7 +97,7 @@ flowchart LR
           <tr><td><span class="id-tag">PH1-T02</span></td><td><strong>Post-conditions on steps.</strong> Steps declare what must be true afterwards.</td><td>CAP-12, ADR-004</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/27">#27</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH1-T03</span></td><td><strong>Healing rung 1: alternate fingerprint strategies.</strong> Recover moved or renamed elements without any model call.</td><td>CAP-12, ADR-005</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/28">#28</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH1-T04</span></td><td><strong>Healing rung 2: structural diff against the last good snapshot.</strong> Recover from layout changes by diffing trees.</td><td>CAP-12, ADR-005</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/29">#29</a></td><td><span class="badge">Planned</span></td></tr>
-          <tr><td><span class="id-tag">PH1-T05</span></td><td><strong>Desktop on macOS (agent-desktop, AX).</strong> macOS desktop automation.</td><td>CAP-07</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/50">#50</a></td><td><span class="badge">Planned</span></td></tr>
+          <tr><td><span class="id-tag">PH1-T05</span></td><td><strong>Desktop on Windows (agent-desktop, UIA).</strong> Windows desktop automation, the main target of enterprise RPA.</td><td>CAP-07</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/50">#50</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH1-T06</span></td><td><strong>Desktop on Linux (agent-desktop, AT-SPI).</strong> Linux desktop automation.</td><td>CAP-07</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/52">#52</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH1-T07</span></td><td><strong>Screenshot provider with coordinate fallback.</strong> Capture and coordinate actions for UIs with no accessibility tree.</td><td>CAP-08</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/68">#68</a></td><td><span class="badge">Planned</span></td></tr>
           <tr><td><span class="id-tag">PH1-T08</span></td><td><strong>Local encrypted vault and OS keychain.</strong> A built-in secret store plugin.</td><td>CAP-20</td><td><a href="https://github.com/gurvinder-dhillon/taskwright/issues/33">#33</a></td><td><span class="badge">Planned</span></td></tr>
@@ -120,7 +120,7 @@ flowchart LR
     </div>
     <div class="callout callout-success">
       <div class="callout-title">Phase 1 exit test (automated)</div>
-      All ten reference automations pass in CI on their target OS in both TypeScript and Python; mutated fixture UIs are recovered by rungs 1–2 with post-conditions passing; packages install cleanly from npm and PyPI on all three OSes.
+      All ten reference automations pass on their target OS in both TypeScript and Python (Linux in CI, macOS on the self-hosted runner or locally, Windows in one budgeted batched run); mutated fixture UIs are recovered by rungs 1–2 with post-conditions passing; packages install cleanly from npm and PyPI on all three OSes.
     </div>
 
     <h2>Phase 2 — Healing Pull Requests &amp; Legacy Reach</h2>
@@ -144,7 +144,7 @@ flowchart LR
     </div>
     <div class="callout callout-success">
       <div class="callout-title">Phase 2 exit test (automated)</div>
-      A mutated fixture UI is healed with the post-condition passing and a pull request is opened containing the lockfile diff and evidence; the Java Swing fixture passes the TCK on Windows CI; the healing benchmark result is published.
+      A mutated fixture UI is healed with the post-condition passing and a pull request is opened containing the lockfile diff and evidence; the Java Swing fixture passes the TCK in a budgeted Windows run; the healing benchmark result is published.
     </div>
 
     <h2>Phase 3 — Control Plane &amp; Unattended Operations</h2>
@@ -201,7 +201,7 @@ flowchart LR
         <thead><tr><th>Risk</th><th>Mitigation</th></tr></thead>
         <tbody>
           <tr><td>agent-desktop is young (first release 2026) and concentrated on one main maintainer</td><td>Spike G-S01 first; every driver sits behind the <code>DriverProvider</code> contract and the TCK, so it can be swapped (cua-driver, Terminator).</td></tr>
-          <tr><td>No local Windows machine for the Windows-first desktop work</td><td>Develop and prove on GitHub Actions Windows runners with uploaded screenshots and logs; cloud VM for debugging; G-S01 decides whether Phase 0 desktop stays on Windows.</td></tr>
+          <tr><td>Tight CI budget and no Windows machine; Windows is the main RPA market</td><td>macOS first (free, local); Windows proven in rare, fully prepared, batched runs with uploaded artifacts. Options if budget changes: make the repo public (standard runners are free for public repos), a cloud Windows VM, or a self-hosted Windows runner.</td></tr>
           <tr><td>Desktop reliability varies widely across legacy apps</td><td>Fixture apps in CI; screenshot fallback; "supported" only means covered by a test.</td></tr>
           <tr><td>Healing becomes untrustworthy</td><td>Post-conditions required for any heal; production never rewrites lockfiles; heals go through reviewed pull requests; published benchmark.</td></tr>
           <tr><td>Scope too broad for a small team</td><td>Strict phase exit tests; later-phase items stay as epics until their phase starts.</td></tr>

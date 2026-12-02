@@ -81,7 +81,7 @@ define_plugin(id="sap-gui", provides={"driver": SapGui()}).serve()</code></pre>
 
     <h2>6. Proof Required to Accept</h2>
     <ul>
-      <li>The same Provider TCK suite passes for one in-process TypeScript plugin and one Python stdio plugin, in CI on Windows, macOS and Linux.</li>
+      <li>The same Provider TCK suite passes for one in-process TypeScript plugin and one Python stdio plugin, in Linux CI and on macOS (Windows in the Phase 1 budgeted run).</li>
       <li>A disposal test kills a run at random points and asserts no browser, child process or file handle survives (checked from the OS process table).</li>
     </ul>
 

@@ -1,5 +1,8 @@
 name: docs
 
+# CI budget: Linux runner only, short timeout, superseded runs cancelled.
+# See docs/sdlc/testing-and-proof.html (CI Matrix and Budget).
+
 on:
   pull_request:
     paths: ["docs/**", "scripts/check-docs.mjs", ".github/workflows/docs.yml"]
@@ -10,9 +13,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
