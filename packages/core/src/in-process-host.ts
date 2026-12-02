@@ -1,15 +1,25 @@
 import { pathToFileURL } from "node:url";
 import { PluginManifestSchema } from "@taskwright/protocol";
 import type {
+  ActivityDefinition,
   DefinedPlugin,
   DriverProvider,
   PluginConfigEntry,
   PluginHooks,
   PluginManifest,
   SecretStoreProvider,
+  ServiceDefinition,
+  ServiceLookup,
 } from "@taskwright/protocol";
 import { PluginVersionMismatchError } from "./checksum.js";
 import { DisposalStack } from "./disposal.js";
+import type { EventBus } from "./event-bus.js";
+
+/** What the kernel gives a plugin's setup(): service lookup and events (ADR-006). */
+export interface KernelBindings {
+  readonly services: ServiceLookup;
+  readonly events: EventBus;
+}
 
 /**
  * Hosts an in-process TypeScript/ESM plugin with its own LIFO DisposalStack
@@ -20,6 +30,9 @@ export class InProcessPluginHost implements AsyncDisposable {
   readonly driver?: DriverProvider;
   readonly hooks?: PluginHooks;
   readonly secrets?: SecretStoreProvider;
+  readonly services: readonly ServiceDefinition[];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  readonly activities: readonly ActivityDefinition<any, any>[];
   private readonly stack = new DisposalStack();
 
   private constructor(plugin: DefinedPlugin) {
@@ -33,9 +46,11 @@ export class InProcessPluginHost implements AsyncDisposable {
     if (plugin.provides.secrets !== undefined) {
       this.secrets = plugin.provides.secrets;
     }
+    this.services = plugin.provides.services ?? [];
+    this.activities = plugin.provides.activities ?? [];
   }
 
-  static async create(plugin: DefinedPlugin): Promise<InProcessPluginHost> {
+  static async create(plugin: DefinedPlugin, bindings?: KernelBindings): Promise<InProcessPluginHost> {
     const host = new InProcessPluginHost(plugin);
 
     if (plugin.provides.driver?.dispose) {
@@ -45,9 +60,19 @@ export class InProcessPluginHost implements AsyncDisposable {
 
     try {
       if (plugin.setup) {
+        const unbound = (): never => {
+          throw new Error(`Plugin "${plugin.manifest.id}" uses services or events outside a kernel`);
+        };
         await plugin.setup({
           defer: (resource) => {
             host.stack.defer(resource);
+          },
+          services: bindings?.services ?? { get: unbound, has: () => false, list: () => [] },
+          on: (event, handler) => {
+            host.stack.defer(bindings ? bindings.events.observe(event, handler) : unbound());
+          },
+          wrap: (event, handler) => {
+            host.stack.defer(bindings ? bindings.events.wrap(event, handler) : unbound());
           },
         });
       }
@@ -59,7 +84,11 @@ export class InProcessPluginHost implements AsyncDisposable {
     return host;
   }
 
-  static async loadModule(resolvedPath: string, entry: PluginConfigEntry): Promise<InProcessPluginHost> {
+  static async loadModule(
+    resolvedPath: string,
+    entry: PluginConfigEntry,
+    bindings?: KernelBindings,
+  ): Promise<InProcessPluginHost> {
     const mod = (await import(pathToFileURL(resolvedPath).href)) as {
       default?: unknown;
     };
@@ -81,7 +110,7 @@ export class InProcessPluginHost implements AsyncDisposable {
       throw new PluginVersionMismatchError(entry.id, entry.version, manifest.version);
     }
 
-    return InProcessPluginHost.create(plugin);
+    return InProcessPluginHost.create(plugin, bindings);
   }
 
   async dispose(): Promise<void> {

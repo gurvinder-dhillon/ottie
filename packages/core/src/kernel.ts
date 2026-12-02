@@ -12,12 +12,15 @@ import type {
   SecretStoreProvider,
   TargetDescriptor,
 } from "@taskwright/protocol";
+import { ActivityRegistry } from "./activity-registry.js";
 import { verifyPluginChecksum } from "./checksum.js";
 import { DisposalStack } from "./disposal.js";
 import type { DeferrableResource } from "./disposal.js";
+import { EventBus } from "./event-bus.js";
 import { InProcessPluginHost } from "./in-process-host.js";
 import { TargetRouter } from "./router.js";
 import type { RouteMatch } from "./router.js";
+import { ServiceRegistry } from "./service-registry.js";
 import { StdioPluginHost } from "./stdio-host.js";
 import type { StdioHostOptions } from "./stdio-host.js";
 
@@ -52,14 +55,20 @@ export interface StepScope extends ScopedContext {
  * - Routes targets to the highest-scoring DriverProvider.
  * - Invokes plugin hooks in registration order.
  * - Manages LIFO disposal stacks per plugin, run, and step.
+ * - Holds the open service registry, observe-or-wrap events and activities (ADR-006).
  */
 export class TaskwrightKernel implements AsyncDisposable {
   readonly router = new TargetRouter();
+  readonly events = new EventBus();
+  readonly services = new ServiceRegistry(this.events);
+  readonly activities = new ActivityRegistry(this.services);
 
   private readonly kernelStack = new DisposalStack();
   private readonly loadedPlugins = new Map<string, LoadedPlugin>();
   private readonly hooksList: PluginHooks[] = [];
   private readonly secretStores = new Map<string, SecretStoreProvider>();
+  private readonly unloaders = new Map<string, () => Promise<void>>();
+  private readonly bindings = { services: this.services, events: this.events };
 
   get plugins(): ReadonlyMap<string, LoadedPlugin> {
     return this.loadedPlugins;
@@ -76,7 +85,7 @@ export class TaskwrightKernel implements AsyncDisposable {
 
     const host =
       entry.host === "in-process"
-        ? await InProcessPluginHost.loadModule(verifiedPath, entry)
+        ? await InProcessPluginHost.loadModule(verifiedPath, entry, this.bindings)
         : await StdioPluginHost.spawn(entry, {
             ...opts,
             cwd: opts.cwd ?? baseDir,
@@ -89,13 +98,42 @@ export class TaskwrightKernel implements AsyncDisposable {
     if (this.loadedPlugins.has(plugin.manifest.id)) {
       throw new Error(`Plugin "${plugin.manifest.id}" is already loaded`);
     }
-    const host = await InProcessPluginHost.create(plugin);
+    const host = await InProcessPluginHost.create(plugin, this.bindings);
     return this.attachHost(host);
   }
 
-  private attachHost(host: InProcessPluginHost | StdioPluginHost): LoadedPlugin {
+  /** Unloads one plugin: its services, activities, events and resources go, last in first out. */
+  async unloadPlugin(pluginId: string): Promise<void> {
+    const unload = this.unloaders.get(pluginId);
+    if (!unload) throw new Error(`Plugin "${pluginId}" is not loaded`);
+    await unload();
+  }
+
+  private async attachHost(host: InProcessPluginHost | StdioPluginHost): Promise<LoadedPlugin> {
+    const pluginId = host.manifest.id;
+    const registrations: Array<() => void> = [];
+    try {
+      if (host instanceof StdioPluginHost && (host.manifest.provides.activities?.length ?? 0) > 0) {
+        throw new Error(`Plugin "${pluginId}": activities from stdio plugins are not supported yet; provide a service`);
+      }
+      for (const service of host.services) {
+        registrations.push(
+          this.services.provide(pluginId, service.descriptor, service.implementation, {
+            replaces: host.manifest.replaces ?? [],
+          }),
+        );
+      }
+      for (const activity of host.activities) {
+        registrations.push(this.activities.register(pluginId, activity));
+      }
+    } catch (error) {
+      for (const unregister of registrations.reverse()) unregister();
+      await host.dispose();
+      throw error;
+    }
+
     const loaded: LoadedPlugin = { manifest: host.manifest, host };
-    this.loadedPlugins.set(host.manifest.id, loaded);
+    this.loadedPlugins.set(pluginId, loaded);
 
     if (host.driver) {
       this.router.register(host.driver);
@@ -107,7 +145,12 @@ export class TaskwrightKernel implements AsyncDisposable {
       this.secretStores.set(host.manifest.id, host.secrets);
     }
 
-    this.kernelStack.defer(async () => {
+    let unloaded = false;
+    const unload = async (): Promise<void> => {
+      if (unloaded) return;
+      unloaded = true;
+      this.unloaders.delete(pluginId);
+      for (const unregister of registrations.reverse()) unregister();
       if (host.driver) {
         this.router.unregister(host.driver.id);
       }
@@ -117,10 +160,12 @@ export class TaskwrightKernel implements AsyncDisposable {
           this.hooksList.splice(idx, 1);
         }
       }
-      this.secretStores.delete(host.manifest.id);
-      this.loadedPlugins.delete(host.manifest.id);
+      this.secretStores.delete(pluginId);
+      this.loadedPlugins.delete(pluginId);
       await host.dispose();
-    });
+    };
+    this.unloaders.set(pluginId, unload);
+    this.kernelStack.defer(unload);
 
     return loaded;
   }

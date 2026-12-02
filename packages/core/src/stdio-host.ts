@@ -13,6 +13,7 @@ import {
   PROTOCOL_VERSION,
   PluginHandshakeResultSchema,
   SecretsResolveResultSchema,
+  ServiceCallResultSchema,
   SnapshotResultSchema,
 } from "@taskwright/protocol";
 import type {
@@ -28,6 +29,8 @@ import type {
   PluginManifest,
   Rect,
   SecretStoreProvider,
+  ServiceDefinition,
+  ServiceImplementation,
   SnapshotOptions,
   SnapshotResult,
   TargetDescriptor,
@@ -69,6 +72,8 @@ export class StdioPluginHost implements AsyncDisposable {
   readonly driver?: DriverProvider;
   readonly hooks?: PluginHooks;
   readonly secrets?: SecretStoreProvider;
+  readonly services: readonly ServiceDefinition[];
+  readonly activities: readonly never[] = [];
   readonly pid: number;
 
   private readonly child: ChildProcessWithoutNullStreams;
@@ -117,6 +122,18 @@ export class StdioPluginHost implements AsyncDisposable {
     if (manifest.provides.hooks && manifest.provides.hooks.length > 0) {
       this.hooks = this.createHooksProxy(manifest.provides.hooks);
     }
+
+    // Each declared service method becomes one `service/call` RPC (ADR-006).
+    this.services = (manifest.provides.services ?? []).map((descriptor) => {
+      const implementation: ServiceImplementation = {};
+      for (const method of descriptor.methods) {
+        implementation[method] = async (...args: unknown[]) => {
+          const raw = await this.call(PROTOCOL_METHODS.SERVICE_CALL, { service: descriptor.name, method, args });
+          return ServiceCallResultSchema.parse(raw).value;
+        };
+      }
+      return { descriptor, implementation };
+    });
 
     if (manifest.provides.secrets) {
       this.secrets = {

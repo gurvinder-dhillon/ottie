@@ -5,3 +5,6 @@ export * from "./router.js";
 export * from "./in-process-host.js";
 export * from "./stdio-host.js";
 export * from "./kernel.js";
+export * from "./event-bus.js";
+export * from "./service-registry.js";
+export * from "./activity-registry.js";
