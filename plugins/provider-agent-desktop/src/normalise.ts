@@ -73,6 +73,11 @@ export interface RawDesktopBounds {
   readonly h?: number;
 }
 
+export interface RawDesktopNativeId {
+  readonly kind?: string;
+  readonly value?: string | null;
+}
+
 export interface RawDesktopNode {
   readonly ref_id?: string;
   readonly role?: string;
@@ -80,6 +85,7 @@ export interface RawDesktopNode {
   readonly name?: string | null;
   readonly title?: string | null;
   readonly value?: unknown;
+  readonly native_id?: RawDesktopNativeId | string | null;
   readonly identifier?: string | null;
   readonly automation_id?: string | null;
   readonly bounds?: RawDesktopBounds | null;
@@ -134,8 +140,34 @@ export function normaliseDesktopRole(rawRole?: string, rawSubrole?: string): Can
   return "custom";
 }
 
+function extractNativeId(raw: RawDesktopNode): { value?: string; kind?: string } {
+  if (typeof raw.native_id === "string" && raw.native_id.length > 0) {
+    return { value: raw.native_id };
+  }
+  if (raw.native_id && typeof raw.native_id === "object") {
+    const value =
+      typeof raw.native_id.value === "string" && raw.native_id.value.length > 0 ? raw.native_id.value : undefined;
+    const kind =
+      typeof raw.native_id.kind === "string" && raw.native_id.kind.length > 0 ? raw.native_id.kind : undefined;
+    if (value !== undefined) {
+      return { value, ...(kind !== undefined ? { kind } : {}) };
+    }
+  }
+  if (typeof raw.identifier === "string" && raw.identifier.length > 0) {
+    return { value: raw.identifier };
+  }
+  if (typeof raw.automation_id === "string" && raw.automation_id.length > 0) {
+    return { value: raw.automation_id };
+  }
+  return {};
+}
+
 export function isSensitiveDesktopNode(raw: RawDesktopNode): boolean {
-  const tokens = [raw.role, raw.subrole, raw.identifier, raw.automation_id]
+  if ((raw.states ?? []).some((s) => s.toLowerCase() === "secure")) {
+    return true;
+  }
+  const nativeId = extractNativeId(raw).value;
+  const tokens = [raw.role, raw.subrole, nativeId, raw.identifier, raw.automation_id]
     .filter((v): v is string => typeof v === "string")
     .map((v) =>
       v
@@ -204,12 +236,8 @@ export function normaliseDesktopTree(raw: RawDesktopNode, ctx: NormaliseContext)
   const rawName = raw.name ?? raw.title;
   const name = typeof rawName === "string" && rawName.length > 0 ? stripBidiMarks(rawName) : undefined;
 
-  const automationId =
-    typeof raw.identifier === "string" && raw.identifier.length > 0
-      ? raw.identifier
-      : typeof raw.automation_id === "string" && raw.automation_id.length > 0
-        ? raw.automation_id
-        : undefined;
+  const nativeId = extractNativeId(raw);
+  const automationId = nativeId.value;
 
   const rawValue = normaliseTextValue(raw.value);
   const value = sensitive && rawValue !== undefined && rawValue.length > 0 ? "[REDACTED]" : rawValue;
@@ -242,6 +270,7 @@ export function normaliseDesktopTree(raw: RawDesktopNode, ctx: NormaliseContext)
   if (raw.role) nativeAttrs["rawRole"] = raw.role;
   if (raw.subrole) nativeAttrs["rawSubrole"] = raw.subrole;
   if (raw.ref_id) nativeAttrs["nativeRef"] = raw.ref_id;
+  if (nativeId.kind) nativeAttrs["nativeIdKind"] = nativeId.kind;
   if (typeof raw.children_count === "number") nativeAttrs["childrenCount"] = raw.children_count;
 
   const node: UiNode = {

@@ -6,6 +6,7 @@ import type { AgentDesktopEnvelope, AgentDesktopRunner } from "./cli.js";
 import {
   mapAgentDesktopError,
   normaliseDesktopRole,
+  normaliseDesktopTree,
   redactActionForEvent,
   scoreDesktopTarget,
   stripBidiMarks,
@@ -381,5 +382,40 @@ describe("@taskwright/provider-agent-desktop unit tests", () => {
     await provider.dispose?.();
     expect(state.closedApps).toContain("TaskwrightFixture");
     expect(state.disposed).toBe(true);
+  });
+
+  it("maps agent-desktop native_id.value to automationId and masks states: ['secure'] (PH1-T28)", () => {
+    const refMap = new Map();
+    const root = normaliseDesktopTree(
+      {
+        role: "window",
+        name: "Taskwright macOS Fixture",
+        children: [
+          {
+            role: "statictext",
+            name: "Ready",
+            value: "Ready",
+            native_id: { kind: "ax_identifier", value: "submission-status" },
+          },
+          {
+            ref_id: "@s1:e3",
+            role: "textfield",
+            name: "API Secret",
+            value: "top-secret-value",
+            native_id: { kind: "ax_identifier", value: "api-secret" },
+            states: ["secure"],
+          },
+        ],
+      },
+      { generation: 1, refMap, nodeCounter: 0 },
+    );
+
+    const status = root.children?.[0];
+    expect(status?.automationId).toBe("submission-status");
+    expect(status?.nativeAttrs?.["nativeIdKind"]).toBe("ax_identifier");
+
+    const secret = root.children?.[1];
+    expect(secret?.automationId).toBe("api-secret");
+    expect(secret?.value).toBe("[REDACTED]");
   });
 });

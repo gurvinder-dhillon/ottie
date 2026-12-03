@@ -174,44 +174,39 @@ describe.skipIf(process.platform !== "darwin")(
           forceCloseOnDispose: true,
         });
 
-        await createLocator(provider, target.id, "role=textbox[name='Invoice Number']").fill("INV-2026-MAC");
-        await createLocator(provider, target.id, "role=textbox[name='Amount']").fill("450.00");
-        await createLocator(provider, target.id, "role=textbox[name='API Secret']").fill({
+        await createLocator(provider, target.id, "id=invoice-number").fill("INV-2026-MAC");
+        await createLocator(provider, target.id, "id=invoice-amount").fill("450.00");
+        await createLocator(provider, target.id, "id=api-secret").fill({
           $secret: "MACOS_API_SECRET",
         });
-        await createLocator(provider, target.id, "role=checkbox[name='Auto Approve']").check(true);
+        await createLocator(provider, target.id, "id=auto-approve").check(true);
 
         // Verify headless click leaves frontmost app unchanged when fixture is not frontmost.
         const frontBeforeClick = getFrontmostAppName();
-        await createLocator(provider, target.id, "role=button[name='Submit Invoice']").click();
+        await createLocator(provider, target.id, "id=submit-invoice").click();
         const frontAfterClick = getFrontmostAppName();
         if (frontBeforeClick !== fixture.appName) {
           expect(frontAfterClick).toBe(frontBeforeClick);
         }
 
         // Read back the filled value via perform(read) + locator.
-        const invoiceRead = await createLocator(provider, target.id, "role=textbox[name='Invoice Number']").read(
-          "value",
-        );
+        const invoiceRead = await createLocator(provider, target.id, "id=invoice-number").read("value");
         expect(invoiceRead.ok).toBe(true);
         if (invoiceRead.ok) {
           expect(invoiceRead.value).toBe("INV-2026-MAC");
         }
 
-        // Independent verification in a fresh snapshot: status label updated and zero secret leakage.
-        const snap = await provider.snapshot(target.id);
-        const statusNode = findNode(
-          snap.root,
-          (n) =>
-            String(n.value ?? "").includes("Submitted: INV-2026-MAC") ||
-            String(n.name ?? "").includes("Submitted: INV-2026-MAC"),
-        );
-        expect(statusNode).toBeDefined();
-        expect(String(statusNode?.value ?? statusNode?.name)).toContain(
+        // PH1-T28: id=submission-status selects the fixture's status label directly via AXIdentifier.
+        const statusLocator = createLocator(provider, target.id, "id=submission-status");
+        await statusLocator.waitFor({ hasText: "Submitted: INV-2026-MAC (450.00, approved, secret-set)" });
+        const statusNode = await statusLocator.resolve();
+        expect(statusNode.automationId).toBe("submission-status");
+        expect(String(statusNode.value ?? statusNode.name)).toContain(
           "Submitted: INV-2026-MAC (450.00, approved, secret-set)",
         );
 
         // Threat Model T1: zero secret leakage in snapshots and events.
+        const snap = await provider.snapshot(target.id);
         expect(JSON.stringify(snap)).not.toContain(SECRET_VALUE);
         expect(JSON.stringify(provider.events)).not.toContain(SECRET_VALUE);
         expect(JSON.stringify(provider.events)).toContain("[REDACTED:$secret:MACOS_API_SECRET]");
