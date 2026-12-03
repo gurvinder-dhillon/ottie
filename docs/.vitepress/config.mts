@@ -83,6 +83,7 @@ export default withMermaid({
         items: [
           { text: "From Playwright to Taskwright", link: "/guides/from-playwright" },
           { text: "Library mode and UiPath", link: "/guides/library-mode" },
+          { text: "Use from your orchestrator", link: "/guides/orchestrators" },
         ],
       },
       {

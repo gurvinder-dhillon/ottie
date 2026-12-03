@@ -10,6 +10,7 @@ on:
     paths:
       - "plugins/provider-playwright/**"
       - "examples/hybrid-web-desktop/**"
+      - "examples/orchestrators/**"
       - "examples/python-plugin/**"
       - "python/taskwright-plugin/**"
       - "packages/sdk-ts/**"
@@ -102,6 +103,9 @@ jobs:
 
       - name: Run CLI web flow test from scaffolded config in a real browser (PH0-T24)
         run: pnpm --filter @taskwright/cli run test:browser
+
+      - name: Run orchestrator examples against web fixture in Chromium (PH1-T36)
+        run: pnpm --filter orchestrators-example run test:browser
 
       - name: Phase 0 exit suite (PH0-T18, strict; the macOS part and the agent eval run locally)
         env:
