@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { formatRunEventsJsonl } from "@taskwright/protocol";
@@ -6,6 +8,7 @@ import { initProject } from "./commands/init.js";
 import { executeFlow, traceDirFor } from "./commands/run.js";
 import { inspectRun, listRuns } from "./commands/runs.js";
 import { applyHeals, diagnoseRun, runInput } from "./commands/fix.js";
+import { safeName, writeTraceViewer } from "@taskwright/trace";
 
 export interface CliIo {
   readonly cwd?: string;
@@ -21,6 +24,7 @@ Usage:
   taskwright init [dir] [--force]
   taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--env <name>] [--export <name>] [--db <path>] [--trace] [--update-lockfile] [--json] [--events]
   taskwright runs [run-id] [--project <name>] [--env <name>] [--status <status>] [--parent <run-id>] [--db <path>] [--json] [--events]
+  taskwright trace <run-id> [--open] [--db <path>]
   taskwright fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]
   taskwright dev [--port <port>] [--host <host>] [--db <path>]
 `;
@@ -152,6 +156,28 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         if (res.outcome.status === "completed") return 0;
         if (res.outcome.status === "paused") return 2;
         return 1;
+      }
+
+      case "trace": {
+        const parsed = parseArgs({
+          args: rest,
+          allowPositionals: true,
+          options: { db: { type: "string" }, open: { type: "boolean", default: false } },
+        });
+        const runId = parsed.positionals[0];
+        if (!runId) {
+          err("Usage: taskwright trace <run-id> [--open] [--db <path>]");
+          return 1;
+        }
+        const dir = join(traceDirFor(cwd, parsed.values.db), safeName(runId));
+        if (!existsSync(join(dir, "manifest.json"))) {
+          err(`No trace bundle for run "${runId}" in ${dir}: run it with \`taskwright run --trace\`.`);
+          return 1;
+        }
+        const viewer = writeTraceViewer(dir);
+        out(`trace: ${viewer}`);
+        if (parsed.values.open) openInBrowser(viewer);
+        return 0;
       }
 
       case "fix": {
@@ -379,4 +405,10 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
     err(error instanceof Error ? error.message : String(error));
     return 1;
   }
+}
+
+/** Opens a local file in the default browser, without a shell (the path is data, never a command). */
+function openInBrowser(path: string): void {
+  const command = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+  spawn(command, [path], { stdio: "ignore", detached: true }).unref();
 }

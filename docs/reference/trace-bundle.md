@@ -15,6 +15,8 @@ A trace bundle is a portable record of one run: a folder you can zip, attach to 
   manifest.json          format, run identity, attempts, summary
   events.jsonl           the run's events; actions carry the flow's file:line:column
   network.jsonl          web requests (metadata only)
+  heals.json             heals the run accepted, with their new fingerprints (for `taskwright fix --apply-heals`)
+  index.html             the trace viewer: open it in a browser
   a1/000-<step>/         one folder per step that ran, per attempt
     <target>.tree.json   the target's UI tree after the step (no refs)
     <target>.diff.json   what changed since the previous capture: added, removed, changed
@@ -24,6 +26,25 @@ A trace bundle is a portable record of one run: a folder you can zip, attach to 
 - **Attempts.** `manifest.json` has one attempt for every time the run started or resumed in a traced process. Each attempt lists the steps whose bodies ran in it, with their status, error, duration, code location and captures. Replayed steps are not listed again.
 - **Child runs** (`ctx.callFlow`) get their own bundle, named after the child's run id (`<parent>_<name>`). Its `identity.trigger` points to the parent.
 - **Model cost:** `model.called` events may carry `input_tokens`, `output_tokens` and `cost_usd`. The summary adds up `cost_usd`, next to `model_calls`.
+
+## The viewer
+
+Every bundle has an `index.html` (PH1-T10), refreshed when each attempt ends. Open it from disk with no server or install, or with `taskwright trace <run-id> --open`. It shows:
+
+- the run's identity, status, attempts, model calls and cost;
+- each step that ran, with its status, duration, code line and heal badges;
+- each step's heals, with strategy, score and reason, and its actions, with the flow's `file:line:column` and errors;
+- each step's screen after the step (screenshot, tree diff, full tree), side by side;
+- the network table.
+
+A failed run opens on its failed step.
+
+The page treats the bundle's content as data:
+
+- it renders every value as text, never as markup;
+- its Content-Security-Policy allows no network and only its own script, pinned by hash, so injected markup could not run a script even through a bug.
+
+A UI test plants script payloads in a step name, a field name and a selector, and checks that nothing runs.
 
 ## What never goes into a bundle (Threat Model T1)
 

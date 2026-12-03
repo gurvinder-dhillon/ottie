@@ -5,3 +5,4 @@
 export * from "./diff.js";
 export * from "./bundle.js";
 export * from "./service.js";
+export * from "./viewer.js";

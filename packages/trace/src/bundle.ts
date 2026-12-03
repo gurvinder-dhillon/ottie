@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } fr
 import { dirname, join } from "node:path";
 import type { RunEvent, RunEventSummary, RunIdentity } from "@taskwright/protocol";
 import type { TreeDiff } from "./diff.js";
+import { writeTraceViewer } from "./viewer.js";
 
 export const TRACE_FORMAT = "taskwright-trace/1";
 
@@ -170,6 +171,12 @@ export class TraceBundleWriter {
     if (identity) this.manifest.identity = identity;
     this.write("events.jsonl", events.map((e) => this.mask(JSON.stringify(e))).join("\n") + "\n");
     this.flushManifest();
+    // Every finished attempt refreshes the bundle's viewer page (PH1-T10); a viewer failure never fails the run.
+    try {
+      writeTraceViewer(this.dir);
+    } catch {
+      // the bundle stays complete without it; `taskwright trace <run-id>` can write it again
+    }
   }
 
   private flushManifest(): void {

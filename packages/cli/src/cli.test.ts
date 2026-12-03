@@ -318,4 +318,20 @@ describe("@taskwright/cli (PH0-T12)", () => {
     const plain = await captureCli(["run", "flows/hello.mjs", "--input", '{"name":"Trace"}', "--run-id", "t-2"], dir);
     expect(plain.stdout).not.toContain("trace:");
   });
+  it("taskwright trace prints the run's viewer page, and explains a run without a bundle (PH1-T10)", async () => {
+    const root = tempDir();
+    expect((await captureCli(["init", "viewer"], root)).code).toBe(0);
+    const dir = join(root, "viewer");
+    expect(
+      (await captureCli(["run", "flows/hello.mjs", "--input", '{"name":"V"}', "--run-id", "v-1", "--trace"], dir)).code,
+    ).toBe(0);
+    const shown = await captureCli(["trace", "v-1"], dir);
+    expect(shown.code, shown.stderr).toBe(0);
+    const page = join(dir, ".taskwright", "traces", "v-1", "index.html");
+    expect(shown.stdout).toBe(`trace: ${page}`);
+    expect(readFileSync(page, "utf8")).toContain('id="trace-data"');
+    const missing = await captureCli(["trace", "nope"], dir);
+    expect(missing.code).toBe(1);
+    expect(missing.stderr).toContain("taskwright run --trace");
+  });
 });
