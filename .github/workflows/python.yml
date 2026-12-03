@@ -13,15 +13,6 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/python.yml"
-  push:
-    branches: [main]
-    paths:
-      - "python/**"
-      - "scripts/**/*.py"
-      - "examples/**/*.py"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".github/workflows/python.yml"
 
 permissions:
   contents: read

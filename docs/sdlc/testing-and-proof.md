@@ -48,7 +48,9 @@ Each phase in the [Roadmap](roadmap.md) ends with an **exit test**: an automated
 ## 5. CI Matrix and Budget
 
 ::: warning Budget rules (lowest GitHub plan)
-- Pull requests and pushes run on `ubuntu-latest` only. Every job sets `timeout-minutes`, uses cancel-in-progress concurrency and path filters.
+- Pull requests run on `ubuntu-latest` only. Every job sets `timeout-minutes`, uses cancel-in-progress concurrency and path filters.
+- **No re-runs on `main` after a merge** (maintainer decision, 2026-12-03). The pull request's run is the check, and `main` is not monitored. A maintainer can still run any workflow on `main` by hand (`workflow_dispatch`).
+- **One push per pull request where possible,** after the full local suite has passed. Every push re-runs every matching job.
 - Hosted **macOS** runners are not used (10× minutes). No self-hosted runners either (maintainer decision, G-S04). macOS desktop tests run locally on a developer Mac, with the test report and a screen recording attached.
 - Hosted **Windows** runners (2× minutes) run only through `workflow_dispatch`, triggered by hand, one batched job per checkpoint. Budget so far: **one run**, in the Gate (G-S01 together with the Windows part of G-S03). Any further Windows run needs explicit approval.
 - Before a Windows run is triggered, the workflow is validated with actionlint and everything that can run on Linux or macOS has already passed, so the one run counts.
