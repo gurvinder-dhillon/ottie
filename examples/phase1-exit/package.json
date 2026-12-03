@@ -1,0 +1,21 @@
+{
+  "name": "phase1-exit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phase 1 exit suite (PH1-T22): the test whose green strict run proves the developer alpha is done",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@taskwright/core": "workspace:*",
+    "@taskwright/journal": "workspace:*",
+    "@taskwright/protocol": "workspace:*",
+    "@taskwright/provider-playwright": "workspace:*",
+    "@taskwright/sdk": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run unit.test.ts",
+    "test:exit": "vitest run exit.test.ts"
+  }
+}

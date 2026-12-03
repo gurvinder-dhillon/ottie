@@ -875,7 +875,8 @@ P1 = [
         ["examples"],
         "Realistic examples that prove the product.",
         [
-            "Ten automations (invoice entry, report download, onboarding and others) in TypeScript and Python, each with tests, green in CI on their OS."
+            "Ten automations (invoice entry, report download, onboarding and others) in TypeScript and Python, each with tests, green in CI on their OS.",
+            "Each lives in `examples/reference/<id>/` with an `automation.json` (id, title, targets, a test command per SDK), as the Phase 1 exit suite defines it (`examples/phase1-exit/README.md`, PH1-T22), so the exit suite finds and runs it.",
         ],
         ["PH1-T01", "PH1-T16"],
         None,

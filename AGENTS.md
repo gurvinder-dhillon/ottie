@@ -34,10 +34,15 @@ If code and docs disagree, stop and raise it; do not silently pick one.
 ## Repository layout
 
 ```
-packages/   TypeScript packages: protocol (public contracts), core (kernel, hosts, service registry), locators, trace, mcp,
+packages/   TypeScript packages: protocol (public contracts), core (kernel, hosts, service registry), sdk-ts, journal,
+            locators, lockfile, trace, cli, mcp, playwright-test, provider-tck,
             create-taskwright (`npm create` templates for packs and plugins; placeholder `__name__`)
+plugins/    First-party plugins on the public contracts: drivers, secrets, OpenTelemetry export, activity packs
 python/     Python packages, e.g. taskwright-plugin (stdio plugin helper, standard library only)
-examples/   Generated from the create-taskwright templates and tested in CI; never edit by hand (edit the template)
+fixtures/   The web fixture (with UI mutations for healing tests) and the macOS fixture app
+examples/   Tested examples. greetings-pack and notes-driver are generated from the create-taskwright templates: edit
+            the template, never the example (`pnpm check:templates`). The others (exit suites, orchestrators,
+            python-plugin) are written by hand.
 docs/       VitePress documentation site (Markdown; sidebar in docs/.vitepress/config.mts)
 scripts/    Repository tooling: check-docs, check-packages, e2e-create, and roadmap/ (issues and roadmap generator)
 spikes/     Time-boxed, reproducible experiments for gate spikes; not product code (see below)
@@ -74,6 +79,7 @@ python3 scripts/roadmap/gen_roadmap.py              # regenerate the roadmap fro
 node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates
 npx prettier@3.10.1 --check .                       # formatting
 pnpm --filter hybrid-web-desktop build && pnpm --filter hybrid-web-desktop test:exit  # Phase 0 exit suite (macOS part runs on a Mac)
+pnpm --filter phase1-exit build && pnpm --filter phase1-exit test:exit  # Phase 1 exit scoreboard (TASKWRIGHT_EXIT_STRICT=1 proves it)
 pnpm --filter @taskwright/journal test:contract   # ADR-004 contract suite, strict (also part of pnpm test)
 node packages/journal/contract/crash-test.mjs <run.mjs> <label> --allow-conservative-pause  # executor plugins (ADR-004 §9)
 ```
