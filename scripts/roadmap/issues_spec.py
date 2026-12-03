@@ -661,20 +661,6 @@ P1 = [
         "Re-scoped: the TypeScript SDK is now the core (Phase 0); this issue is the Python SDK, the second first-class SDK.",
     ),
     (
-        "PH1-T02",
-        27,
-        "Post-conditions on steps",
-        "CAP-12 · ADR-004",
-        ["sdk", "healing"],
-        "Steps declare what must be true afterwards.",
-        [
-            "`postCondition` evaluated after the step; failure is a structured step error.",
-            "Healing only accepts a heal when the post-condition passes.",
-        ],
-        ["PH0-T18"],
-        None,
-    ),
-    (
         "PH1-T03",
         28,
         "Healing rung 1: alternate fingerprint strategies",
@@ -684,8 +670,9 @@ P1 = [
         [
             "Mutation tests on fixtures (renamed id, changed label, moved field) are recovered only when the post-condition passes.",
             "Heals are recorded in the trace; production never rewrites the committed lockfile.",
+            "A heal is accepted only when the step's `postCondition` passes (folded in from PH1-T02, whose other check, `postCondition` as a structured step error, shipped in PH0-T16).",
         ],
-        ["PH1-T02"],
+        ["PH0-T16"],
         None,
     ),
     (
@@ -1505,6 +1492,7 @@ epic(
 CLOSE = {
     2: "Merged into #3 (PH0-T01: Monorepo, CI and repository basics) as part of reconciling issues with the new docs.",
     13: "Merged into #12 (PH0-T12: CLI: init, run, runs, dev) as part of reconciling issues with the new docs.",
+    27: "Folded into #28 (PH1-T03). `postCondition` with a structured step error (`PostConditionError`) shipped in PH0-T16 (#5); the remaining check, healing accepts a heal only when the post-condition passes, is now an acceptance check of PH1-T03.",
     20: "Superseded: the desktop driver is now agent-desktop behind the DriverProvider contract (ADR-001). A pywinauto backend can return later as a community stdio plugin (ADR-003).",
 }
 
