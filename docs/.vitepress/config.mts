@@ -46,6 +46,7 @@ export default withMermaid({
           { text: "System Architecture", link: "/architecture/system-architecture" },
           { text: "Plugin & SDK Design", link: "/architecture/plugin-and-sdk-design" },
           { text: "Reference Libraries", link: "/architecture/reference-libraries" },
+          { text: "Desktop Capability Matrix", link: "/architecture/desktop-capability-matrix" },
           { text: "Threat Model", link: "/architecture/threat-model" },
           {
             text: "ADR-001: Core Runtime",

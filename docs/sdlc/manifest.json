@@ -32,6 +32,7 @@
       "architecture/system-architecture.md",
       "architecture/plugin-and-sdk-design.md",
       "architecture/reference-libraries.md",
+      "architecture/desktop-capability-matrix.md",
       "architecture/threat-model.md",
       "architecture/adr/ADR-001-core-runtime-and-plugins.md",
       "architecture/adr/ADR-002-initial-repo-structure.md",
