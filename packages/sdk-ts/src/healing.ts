@@ -10,7 +10,8 @@ import type { LocatorOptions } from "@taskwright/locators";
 import {
   createLockfileSession,
   extractFingerprint,
-  findByFingerprint,
+  findByStructure,
+  matchFingerprint,
   loadLockfile,
   lockfileKey,
   saveLockfile,
@@ -41,6 +42,7 @@ interface PendingHeal {
   readonly key: string;
   readonly target: string;
   readonly strategy: string;
+  readonly score?: number;
   readonly fingerprint?: LockfileFingerprint;
 }
 
@@ -92,6 +94,7 @@ export class RunHealer {
         step: stepName,
         lock_key: this.mask(heal.key),
         heal_strategy: heal.strategy,
+        ...(heal.score !== undefined ? { heal_score: heal.score } : {}),
       });
       if (ok && this.options.update && heal.fingerprint) {
         this.session.put(stepName, heal.target, heal.fingerprint);
@@ -117,7 +120,14 @@ export class RunHealer {
     const key = lockfileKey(step.name, name);
     const fingerprint = this.session.get(step.name, name);
     if (!fingerprint) return undefined;
-    const match = findByFingerprint(root, fingerprint);
+    // Rung 1: one of the fingerprint's clues fits exactly. Rung 2: the layout around a node still looks like the
+    // recorded one (PH1-T04); only tried when rung 1 found nothing, never when several nodes fit a clue.
+    const exact = matchFingerprint(root, fingerprint);
+    if (exact === "ambiguous") return undefined;
+    const structural = exact ? undefined : findByStructure(root, fingerprint, {}, this.mask);
+    const match: { node: UiNode; strategy: string; score?: number } | undefined =
+      exact ??
+      (structural ? { node: structural.node, strategy: "structural-diff", score: structural.score } : undefined);
     if (!match) return undefined;
     if (!step.hasPostCondition) {
       // ADR-005 §7: without a postCondition nothing can confirm the heal, so it is reported and not used.
@@ -141,13 +151,20 @@ export class RunHealer {
       healed = undefined;
     }
     const list = this.pending.get(step.name) ?? [];
-    list.push({ key, target: name, strategy: match.strategy, ...(healed ? { fingerprint: healed } : {}) });
+    list.push({
+      key,
+      target: name,
+      strategy: match.strategy,
+      ...(match.score !== undefined ? { score: match.score } : {}),
+      ...(healed ? { fingerprint: healed } : {}),
+    });
     this.pending.set(step.name, list);
     await this.record({
       type: "action.healed",
       step: step.name,
       lock_key: this.mask(key),
       heal_strategy: match.strategy,
+      ...(match.score !== undefined ? { heal_score: match.score } : {}),
       selector: this.mask(selector),
     });
     return match.node;

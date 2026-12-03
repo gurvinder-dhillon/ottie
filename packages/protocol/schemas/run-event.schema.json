@@ -78,6 +78,11 @@
       "type": "string",
       "minLength": 1
     },
+    "heal_score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
     "input_tokens": {
       "type": "integer",
       "minimum": 0,

@@ -5,6 +5,7 @@
 
 import type { UiNode } from "@taskwright/protocol";
 import type { LockfileFingerprint } from "./schema.js";
+import { plausibleTarget } from "./structural.js";
 
 export type HealStrategy = "automation-id" | "name" | "label" | "anchors" | "structural-path";
 
@@ -60,10 +61,17 @@ const same = (a: string | undefined, b: string | undefined) =>
 /**
  * The single node in `root` that the fingerprint identifies by one of its alternate strategies, or `undefined`.
  * Strategies, in order: automation id, accessible name, label, nearby anchor text (all recorded anchors must still be
- * near it), structural path. If a strategy matches several nodes the search stops: ambiguity is never resolved by a
- * weaker clue.
+ * near it), structural path. Anchors and path are weak clues (any field in the same place fits them), so they only
+ * count for a node whose name is still close to the recorded one (`plausibleTarget`, PH1-T04). If a strategy matches
+ * several nodes the search stops: ambiguity is never resolved by a weaker clue.
  */
 export function findByFingerprint(root: UiNode, fingerprint: LockfileFingerprint): HealMatch | undefined {
+  const result = matchFingerprint(root, fingerprint);
+  return result === "ambiguous" ? undefined : result;
+}
+
+/** Like `findByFingerprint`, but tells "nothing fits" (`undefined`) apart from "several fit" (`"ambiguous"`). */
+export function matchFingerprint(root: UiNode, fingerprint: LockfileFingerprint): HealMatch | "ambiguous" | undefined {
   const candidates = place(root).filter((p) => p.node.role === fingerprint.role);
   const strategies: Array<[HealStrategy, ((p: Placed) => boolean) | undefined]> = [
     [
@@ -82,7 +90,7 @@ export function findByFingerprint(root: UiNode, fingerprint: LockfileFingerprint
       fingerprint.anchors.length > 0
         ? (p) => {
             const near = nearbyText(p);
-            return fingerprint.anchors.every((a) => near.has(a.trim()));
+            return fingerprint.anchors.every((a) => near.has(a.trim())) && plausibleTarget(fingerprint, p.node);
           }
         : undefined,
     ],
@@ -91,7 +99,8 @@ export function findByFingerprint(root: UiNode, fingerprint: LockfileFingerprint
       fingerprint.structuralPath.length > 0
         ? (p) =>
             p.path.length === fingerprint.structuralPath.length &&
-            p.path.every((s, i) => s === fingerprint.structuralPath[i])
+            p.path.every((s, i) => s === fingerprint.structuralPath[i]) &&
+            plausibleTarget(fingerprint, p.node)
         : undefined,
     ],
   ];
@@ -100,7 +109,7 @@ export function findByFingerprint(root: UiNode, fingerprint: LockfileFingerprint
     const hits = candidates.filter(test);
     if (hits.length === 1 && hits[0]) return { node: hits[0].node, strategy };
     // Two or more nodes fit a stronger clue: the target cannot be told apart, so weaker clues must not decide.
-    if (hits.length > 1) return undefined;
+    if (hits.length > 1) return "ambiguous";
   }
   return undefined;
 }

@@ -147,6 +147,28 @@ describe("healing rung 1 on the web fixture (PH1-T03)", () => {
     expect(heals.map((e) => e.type)).toEqual(["action.healed", "heal.rejected"]);
   }, 60_000);
 
+  it("recovers a redesign that breaks every rung 1 clue by structural diff (rung 2, PH1-T04)", async () => {
+    const before = readFileSync(lockPath(), "utf8");
+    const { outcome, heals } = await run("redesigned", "INV-REDESIGN");
+    expect(outcome.status).toBe("completed");
+    expect(heals.map((e) => [e.type, e.heal_strategy])).toEqual([
+      ["action.healed", "structural-diff"],
+      ["heal.accepted", "structural-diff"],
+    ]);
+    const score = heals[0]?.heal_score ?? 0;
+    console.log(`[PH1-T04 fixture] redesigned page healed by structural diff, score ${score}`);
+    expect(score).toBeGreaterThanOrEqual(0.55);
+    expect(fixture.submissions.at(-1)).toMatchObject({ invoiceNumber: "INV-REDESIGN", amount: "42.00" });
+    expect(readFileSync(lockPath(), "utf8")).toBe(before);
+  }, 60_000);
+
+  it("never heals a removed field onto another one", async () => {
+    const { outcome, heals } = await run("removed", "INV-GONE");
+    expect(outcome.status).toBe("failed");
+    expect(heals).toEqual([]);
+    expect(fixture.submissions.some((s) => s.invoiceNumber === "INV-GONE")).toBe(false);
+  }, 60_000);
+
   it("in update mode, writes an accepted heal to the working copy", async () => {
     const { outcome } = await run("renamed-id", "INV-UPDATE", "status", true);
     expect(outcome.status).toBe("completed");
