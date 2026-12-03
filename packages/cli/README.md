@@ -60,6 +60,7 @@ Runs the kernel as a server for SDK clients in other languages, starting with th
 - **Who does what:** the client runs the flow's own code and the kernel journals each step. The kernel drives pages and apps through the project's configured plugins.
 - **Secrets:** the client sends `{ "$secret": name }`, and secret values never leave the kernel; everything it sends back is masked.
 - **Shutdown:** when stdin closes, every page and app is closed.
+- **`--library`:** no project configuration. It uses environment secrets, loads the web and desktop drivers on first use, and keeps a temporary journal that is removed on exit. The Python SDK's `web.open` and `desktop.launch` use it.
 
 ### `taskwright trace <run-id> [--open]`
 

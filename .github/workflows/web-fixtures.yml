@@ -119,11 +119,13 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
+          # The default glob (**/uv.lock) walks every node_modules folder here: about a minute per run (PH1-T38).
+          cache-dependency-glob: "uv.lock"
 
       - name: Python SDK on the real kernel (PH1-T01; Chromium on the web fixture, crash and resume)
         env:
           TASKWRIGHT_REQUIRE_KERNEL: "1"
-        run: uv sync --all-packages --frozen && uv run pytest python/taskwright/tests/test_kernel.py -v
+        run: uv sync --all-packages --frozen && uv run pytest python/taskwright/tests/test_kernel.py python/taskwright/tests/test_library.py -v
 
       - name: Phase 1 exit suite (PH1-T22; pending checks are reported and skipped, strict runs prove the phase)
         run: pnpm --filter phase1-exit run test:exit

@@ -45,6 +45,7 @@
     "@taskwright/trace": "workspace:*"
   },
   "devDependencies": {
+    "@taskwright/provider-agent-desktop": "workspace:*",
     "@taskwright/provider-playwright": "workspace:*"
   },
   "scripts": {

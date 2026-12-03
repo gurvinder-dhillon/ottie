@@ -30,6 +30,7 @@ from ._errors import (
     TaskwrightError,
 )
 from ._kernel import PROTOCOL_VERSION, AsyncKernelProcess, KernelProcess, Transport
+from ._library import AsyncLibraryApp, AsyncLibraryPage, LibraryApp, LibraryPage, desktop, web
 from ._protocol import ActionRequest, RunEvent, RunEventSummary, RunIdentity
 from ._runtime import (
     AsyncRuntime,
@@ -51,6 +52,8 @@ __all__ = [
     "ActionFailedError",
     "ActionRequest",
     "AsyncKernelProcess",
+    "AsyncLibraryApp",
+    "AsyncLibraryPage",
     "AsyncRuntime",
     "Completed",
     "DesktopApp",
@@ -62,6 +65,8 @@ __all__ = [
     "KernelError",
     "KernelNotFoundError",
     "KernelProcess",
+    "LibraryApp",
+    "LibraryPage",
     "Locator",
     "LocatorTimeoutError",
     "Paused",
@@ -79,5 +84,7 @@ __all__ = [
     "WebPage",
     "Workflow",
     "secrets",
+    "desktop",
+    "web",
     "workflow",
 ]

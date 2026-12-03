@@ -58,8 +58,14 @@ def kernel_command() -> list[str]:
 class KernelProcess:
     """A running kernel. Requests are sent one at a time and answered in order."""
 
-    def __init__(self, cwd: str | os.PathLike[str] | None = None, db: str | None = None) -> None:
-        args = [*kernel_command(), "kernel", "--stdio", *(["--db", db] if db else [])]
+    def __init__(self, cwd: str | os.PathLike[str] | None = None, db: str | None = None, library: bool = False) -> None:
+        args = [
+            *kernel_command(),
+            "kernel",
+            "--stdio",
+            *(["--db", db] if db else []),
+            *(["--library"] if library else []),
+        ]
         self._proc = subprocess.Popen(  # noqa: S603 - the command is the kernel, never user input
             args,
             cwd=cwd,
@@ -126,8 +132,16 @@ class AsyncKernelProcess:
         self.is_async = True
 
     @classmethod
-    async def start(cls, cwd: str | os.PathLike[str] | None = None, db: str | None = None) -> AsyncKernelProcess:
-        args = [*kernel_command(), "kernel", "--stdio", *(["--db", db] if db else [])]
+    async def start(
+        cls, cwd: str | os.PathLike[str] | None = None, db: str | None = None, library: bool = False
+    ) -> AsyncKernelProcess:
+        args = [
+            *kernel_command(),
+            "kernel",
+            "--stdio",
+            *(["--db", db] if db else []),
+            *(["--library"] if library else []),
+        ]
         proc = await asyncio.create_subprocess_exec(
             *args, cwd=cwd, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=None
         )
