@@ -133,6 +133,29 @@ export interface DefinedPlugin extends PluginDefinition {
 }
 
 /**
+ * Context passed to a plugin package's `createPlugin(context)` factory when
+ * loaded from `taskwright.config.json` (ADR-003, ADR-006).
+ */
+export interface PluginFactoryContext<TOptions = Record<string, unknown>> {
+  /**
+   * Driver-facing secret resolver bound to the kernel's active `"secrets"`
+   * service and masker (Threat Model T1). Resolves secrets lazily at the
+   * moment of typing and registers every resolved value with the masker.
+   */
+  readonly secretResolver: SecretStoreProvider;
+  /** Plugin-specific configuration options from `taskwright.config.json`. */
+  readonly options: Readonly<TOptions>;
+}
+
+/**
+ * Standard factory export (`export function createPlugin(context)`) for
+ * configured Taskwright plugin packages.
+ */
+export type PluginFactory<TOptions = Record<string, unknown>> = (
+  context: PluginFactoryContext<TOptions>,
+) => DefinedPlugin | Promise<DefinedPlugin>;
+
+/**
  * Declares a Taskwright plugin conforming to ADR-003 and validates its
  * serializable manifest immediately.
  */

@@ -1,5 +1,5 @@
 import { definePlugin, defineService } from "@taskwright/protocol";
-import type { DefinedPlugin, SecretStoreProvider } from "@taskwright/protocol";
+import type { DefinedPlugin, PluginFactoryContext, SecretStoreProvider } from "@taskwright/protocol";
 
 export interface EnvSecretStoreOptions {
   /** Environment map to read from (defaults to `process.env`). */
@@ -56,4 +56,9 @@ export function createEnvSecretsPlugin(opts: EnvSecretStoreOptions = {}): Define
   });
 }
 
-export default createEnvSecretsPlugin();
+/** Standard plugin factory for configured `@taskwright/secrets-env` loading (ADR-003). */
+export function createPlugin(context?: PluginFactoryContext<EnvSecretStoreOptions>): DefinedPlugin {
+  return createEnvSecretsPlugin(context?.options);
+}
+
+export default createPlugin();

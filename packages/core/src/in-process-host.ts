@@ -5,6 +5,7 @@ import type {
   DefinedPlugin,
   DriverProvider,
   PluginConfigEntry,
+  PluginFactory,
   PluginHooks,
   PluginManifest,
   SecretStoreProvider,
@@ -15,10 +16,11 @@ import { PluginVersionMismatchError } from "./checksum.js";
 import { DisposalStack } from "./disposal.js";
 import type { EventBus } from "./event-bus.js";
 
-/** What the kernel gives a plugin's setup(): service lookup and events (ADR-006). */
+/** What the kernel gives a plugin's setup() and createPlugin() factory (ADR-003, ADR-006). */
 export interface KernelBindings {
   readonly services: ServiceLookup;
   readonly events: EventBus;
+  readonly secretResolver?: SecretStoreProvider;
 }
 
 /**
@@ -90,13 +92,26 @@ export class InProcessPluginHost implements AsyncDisposable {
     bindings?: KernelBindings,
   ): Promise<InProcessPluginHost> {
     const mod = (await import(pathToFileURL(resolvedPath).href)) as {
+      createPlugin?: unknown;
       default?: unknown;
     };
 
-    const exported = mod.default;
+    let exported: unknown = mod.default;
+    if (typeof mod.createPlugin === "function") {
+      const secretResolver: SecretStoreProvider = bindings?.secretResolver ?? {
+        resolve: async () => {
+          throw new Error(`Plugin "${entry.id}" requested a secret outside a kernel`);
+        },
+      };
+      exported = await (mod.createPlugin as PluginFactory)({
+        secretResolver,
+        options: {},
+      });
+    }
+
     if (typeof exported !== "object" || exported === null || !("manifest" in exported) || !("provides" in exported)) {
       throw new Error(
-        `In-process plugin "${entry.id}" (${resolvedPath}) must default-export a plugin created with definePlugin()`,
+        `In-process plugin "${entry.id}" (${resolvedPath}) must export createPlugin(context) or default-export a plugin created with definePlugin()`,
       );
     }
 

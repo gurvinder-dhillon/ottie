@@ -19,6 +19,32 @@ Every extension is a plugin declared with `definePlugin({ id, provides, setup })
 
 A plugin can `provide` any of: `driver`, `hooks` (`beforeAction`, `afterAction`, `onTargetNotFound`), `tools`, `secrets`, and later `executor`. Plugins receive only the capabilities they are granted; the healer is never granted secrets or write actions.
 
+### Configured Plugin Factory (`createPlugin`)
+
+Any in-process plugin package listed in `taskwright.config.json` can export `createPlugin(context)` (matching `PluginFactory` from `@taskwright/protocol`):
+
+```ts
+import { definePlugin } from "@taskwright/protocol";
+import type { DefinedPlugin, PluginFactoryContext } from "@taskwright/protocol";
+
+export function createPlugin(context?: PluginFactoryContext): DefinedPlugin {
+  return definePlugin({
+    id: "my-driver",
+    version: "0.1.0",
+    provides: {
+      driver: createMyDriver({
+        ...(context?.options ?? {}),
+        secretResolver: context?.secretResolver,
+      }),
+    },
+  });
+}
+
+export default createPlugin();
+```
+
+`context.secretResolver` is the kernel's lazy, masking `SecretStoreProvider` (Threat Model T1): drivers resolve `{ $secret }` references at the moment of typing without knowing which secrets plugin is installed, and every resolved value is automatically registered with the kernel's masker. `context.options` carries the plugin's options object from `taskwright.config.json`. Secrets providers are recognised by the `"secrets"` service they declare (ADR-006), never by package name. Plugins that need neither options nor secret resolution can export a default `DefinedPlugin` directly.
+
 ## 2. The Canonical `UiNode` & `DriverProvider` Contract
 
 Every driver—whether Playwright, `agent-desktop`, Java JAB, Vision, or a user-built SAP plugin—implements this exact small surface area:
