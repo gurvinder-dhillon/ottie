@@ -33,7 +33,7 @@ Usage:
   taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--env <name>] [--export <name>] [--db <path>] [--trace] [--update-lockfile] [--json] [--events]
   taskwright runs [run-id] [--project <name>] [--env <name>] [--flow <id>] [--status <status>] [--parent <run-id>] [--since <iso>] [--until <iso>] [--limit <n>] [--db <path>] [--json | --csv] [--steps | --events]
   taskwright trace <run-id> [--open] [--db <path>]
-  taskwright kernel --stdio [--db <path>]   (for SDK clients in other languages: JSON-RPC on stdin and stdout)
+  taskwright kernel --stdio [--db <path>] [--library]   (SDK clients in other languages: JSON-RPC on stdin/stdout)
   taskwright fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]
   taskwright dev [--port <port>] [--host <host>] [--env <name>] [--db <path>]
 `;
@@ -170,7 +170,11 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
       case "kernel": {
         const parsed = parseArgs({
           args: rest,
-          options: { stdio: { type: "boolean", default: false }, db: { type: "string" } },
+          options: {
+            stdio: { type: "boolean", default: false },
+            db: { type: "string" },
+            library: { type: "boolean", default: false },
+          },
         });
         if (!parsed.values.stdio) {
           err("Usage: taskwright kernel --stdio [--db <path>]");
@@ -184,6 +188,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           input: process.stdin,
           output: process.stdout,
           ...(parsed.values.db !== undefined ? { dbPath: parsed.values.db } : {}),
+          ...(parsed.values.library ? { library: true } : {}),
         });
         return 0;
       }

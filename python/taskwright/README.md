@@ -31,12 +31,27 @@ with Runtime(project="acme-finance", cwd="path/to/project") as runtime:
     print(outcome)  # Completed, Paused or Failed; run it again with the same run_id to resume
 ```
 
+## Library mode
+
+Drive one page or app from any Python code, with no runtime, journal or project. Each one gets a private kernel, which stops when you leave the `with` block:
+
+```python
+from taskwright import secrets, web
+
+with web.open("https://portal.example/invoices/new") as page:
+    page.locator("id=api-secret").fill(secrets.ref("PORTAL_API_SECRET"))
+    page.locator("role=button[name='Submit Invoice']").click()
+```
+
+`desktop.launch(app)` works the same way, and `web.open_async` and `desktop.launch_async` are the asyncio versions. Nothing is journaled, so use `workflow` and `Runtime` when a call must survive a crash. For a UiPath example (Invoke Python Method or Invoke Process), see `examples/submit_invoice.py` and the guide "Use Taskwright as a library, and from UiPath".
+
 ## Async
 
 The same flows run on asyncio with `AsyncRuntime`. Flows and step bodies are `async def`, and actions are awaited:
 
 ```python
 from taskwright import AsyncRuntime, workflow
+
 
 @workflow(id="finance.submit-invoice")
 async def submit_invoice(ctx, invoice):
@@ -47,6 +62,7 @@ async def submit_invoice(ctx, invoice):
         return await page.locator("id=submission-status").text_content()
 
     return await ctx.step("submit", submit, retry="never")
+
 
 async with AsyncRuntime(project="acme-finance") as runtime:
     outcome = await runtime.run(submit_invoice, {"portal": url, "number": "INV-1"}, run_id="inv-1")
@@ -79,9 +95,8 @@ The SDK looks for the kernel in this order:
 
 ## Status
 
-Slices 1 and 2 of PH1-T01 are done: the sync and async APIs, runs and steps, web and desktop targets, locators, secret references, Pydantic inputs, and protocol models generated from the JSON Schemas. Still to come:
+Slices 1 to 3 of PH1-T01 are done: the sync and async APIs, runs and steps, web and desktop targets, locators, secret references, Pydantic inputs, protocol models generated from the JSON Schemas, and library mode. Still to come:
 
-- library mode in Python;
 - platform wheels that bundle the kernel;
 - the parity test against the TypeScript SDK.
 

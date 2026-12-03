@@ -8,6 +8,9 @@
 // stdout carries protocol messages only; anything a plugin logs goes to stderr. When stdin closes (the client
 // exited), every page and app is closed and the kernel exits.
 
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
 import { Journal, createJournalRpcHandler } from "@taskwright/journal";
@@ -25,9 +28,10 @@ import {
   TargetOpenWebParamsSchema,
 } from "@taskwright/protocol";
 import type { DriverProvider, KernelErrorCode, TargetDescriptor } from "@taskwright/protocol";
-import type { TaskwrightKernel } from "@taskwright/core";
+import { TaskwrightKernel } from "@taskwright/core";
 import { z } from "@taskwright/protocol";
 import { resolveJournalPath } from "../config.js";
+import { loadConfiguredPlugins } from "../plugins.js";
 import { createLocalKernel } from "./run.js";
 
 export interface KernelServerOptions {
@@ -39,7 +43,18 @@ export interface KernelServerOptions {
   readonly webDriver?: string;
   readonly desktopDriver?: string;
   readonly version?: string;
+  /**
+   * Library mode (PH1-T01 slice 3): no project configuration and no lasting journal. Environment secrets, and the
+   * web and desktop drivers loaded on first use, as TypeScript library mode does (`web.open`, `desktop.launch`).
+   */
+  readonly library?: boolean;
 }
+
+/** The driver package library mode loads for each kind of target, on first use. */
+const LIBRARY_DRIVERS = {
+  web: "@taskwright/provider-playwright",
+  desktop: "@taskwright/provider-agent-desktop",
+} as const;
 
 interface OpenTarget {
   readonly driver: DriverProvider;
@@ -69,8 +84,11 @@ const LocatorParamsSchema = LocatorWaitForParamsSchema.pick({
 
 /** Runs the kernel server until `input` ends. Resolves when every target is closed and the kernel disposed. */
 export async function runKernelServer(options: KernelServerOptions): Promise<void> {
-  const dbPath = resolveJournalPath(options.cwd, options.dbPath);
-  const kernel: TaskwrightKernel = await createLocalKernel(dbPath, options.cwd);
+  // Library mode keeps its journal in a temporary folder, removed on exit: nothing is written to the caller's folder.
+  const scratch = options.library ? mkdtempSync(join(tmpdir(), "tw-kernel-library-")) : undefined;
+  const dbPath = scratch ? join(scratch, "journal.db") : resolveJournalPath(options.cwd, options.dbPath);
+  const kernel: TaskwrightKernel = scratch ? new TaskwrightKernel() : await createLocalKernel(dbPath, options.cwd);
+  if (scratch) await loadConfiguredPlugins(kernel, options.cwd, ["@taskwright/secrets-env"]);
   const journal = new Journal(dbPath);
   const journalRpc = createJournalRpcHandler(journal);
   const mask = (text: string) => kernel.masker.maskString(text);
@@ -78,8 +96,17 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
   const webId = options.webDriver ?? "playwright";
   const desktopId = options.desktopDriver ?? "provider-agent-desktop";
 
-  const driverFor = (id: string, method: string): Driverish => {
-    const driver = kernel.getDriver(id) as Driverish | undefined;
+  const driverFor = async (kind: "web" | "desktop", id: string, method: string): Promise<Driverish> => {
+    let driver = kernel.getDriver(id) as Driverish | undefined;
+    if (!driver && options.library) {
+      const pkg = LIBRARY_DRIVERS[kind];
+      try {
+        await loadConfiguredPlugins(kernel, options.cwd, [pkg]);
+      } catch {
+        throw new KernelError("DRIVER_UNAVAILABLE", `${kind} targets need ${pkg}: npm install ${pkg}`);
+      }
+      driver = kernel.getDriver(id) as Driverish | undefined;
+    }
     if (!driver || typeof driver[method] !== "function") {
       throw new KernelError("DRIVER_UNAVAILABLE", `the "${id}" driver is not loaded: add it to taskwright.config.json`);
     }
@@ -155,7 +182,7 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
     }),
     [KERNEL_METHODS.TARGET_OPEN_WEB]: async (p) => {
       const { url } = TargetOpenWebParamsSchema.parse(p);
-      const driver = driverFor(webId, "openPage");
+      const driver = await driverFor("web", webId, "openPage");
       const target = (await (driver["openPage"] as (u: string) => Promise<TargetDescriptor>)(url)) as TargetDescriptor;
       targets.set(target.id, {
         driver,
@@ -166,7 +193,7 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
     },
     [KERNEL_METHODS.TARGET_LAUNCH_DESKTOP]: async (p) => {
       const { app, args, env, cwd, timeoutMs } = TargetLaunchDesktopParamsSchema.parse(p);
-      const driver = driverFor(desktopId, "launchApp");
+      const driver = await driverFor("desktop", desktopId, "launchApp");
       const launch = driver["launchApp"] as (a: string, o: Record<string, unknown>) => Promise<TargetDescriptor>;
       const target = await launch(app, {
         ...(args ? { args } : {}),
@@ -268,5 +295,6 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
     targets.clear();
     journal.close();
     await kernel.dispose();
+    if (scratch) rmSync(scratch, { recursive: true, force: true });
   }
 }

@@ -81,8 +81,35 @@ In UiPath:
 To get crash resume and run history as well, call a flow through the CLI instead: `taskwright run flows/submit-invoice.ts --input '{"invoice":"INV-1"}' --run-id <id> --json`. It prints the run's outcome as JSON. Run it again with the same `--run-id` and it resumes instead of starting over. `packages/cli/src/cli.browser.test.ts` covers this command.
 :::
 
-::: info Python
-`taskwright.web` and `taskwright.desktop` for UiPath's **Invoke Python** arrive with the Python SDK (PH1-T01). Until then, use the script above.
+## In Python, and from UiPath's Invoke Python
+
+The Python SDK has the same library mode (PH1-T01):
+
+- **Entry points:** `taskwright.web.open(url)` and `taskwright.desktop.launch(app)`, used with `with`, plus `open_async` and `launch_async` for asyncio.
+- **Secrets:** `taskwright.secrets.ref(name)`, read from the environment variable of the same name by default.
+- **What happens underneath:** each page or app gets a private kernel in library mode, with no project, no configuration and nothing written to disk. Leaving the `with` block closes the page or app and stops that kernel.
+
+```python
+from taskwright import secrets, web
+
+with web.open("https://portal.example.com/invoices/new") as page:
+    page.locator("id=invoice-number").fill("INV-1")
+    page.locator("id=api-secret").fill(secrets.ref("PORTAL_API_SECRET"))
+    page.locator("role=button[name='Submit Invoice']").click()
+    print(page.locator("id=submission-status").text_content())
+```
+
+This example serves both UiPath routes. Our CI runs it against the web fixture in `python/taskwright/tests/test_library.py`, as a function and as a process:
+
+- **Invoke Python Method:** load the file and call `submit_invoice(portal, invoice, amount)`. It returns one JSON string.
+- **Invoke Process:** run `python submit_invoice.py <portal-url> <invoice> <amount>`. It prints the same JSON on one line, and exits `0` or `1`.
+
+<<< ../../python/taskwright/examples/submit_invoice.py
+
+To set it up in UiPath, install the Taskwright Python package and Node.js on the robot machine. Then use the Python activities, for example Python Scope, Load Python Script and Invoke Python Method, to call `submit_invoice`. Check the activity names against your UiPath version. Set `PORTAL_API_SECRET` in the robot's environment, never as an argument.
+
+::: info Until the wheels bundle the kernel
+For now, the Python SDK starts the kernel from the Taskwright CLI: `taskwright` on PATH, or `TASKWRIGHT_KERNEL`. The platform wheels will bundle the kernel, so `pip install` alone will be enough (PH1-T01, slice 4).
 :::
 
 ## What is tested

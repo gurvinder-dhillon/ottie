@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
@@ -22,12 +22,12 @@ async function project(): Promise<string> {
 }
 
 /** Sends requests one line each, closes stdin, and returns the replies in order. */
-async function exchange(cwd: string, requests: unknown[]): Promise<Array<Record<string, unknown>>> {
+async function exchange(cwd: string, requests: unknown[], library = false): Promise<Array<Record<string, unknown>>> {
   const input = new PassThrough();
   const output = new PassThrough();
   const chunks: string[] = [];
   output.on("data", (c: Buffer) => chunks.push(c.toString()));
-  const done = runKernelServer({ cwd, input, output });
+  const done = runKernelServer({ cwd, input, output, ...(library ? { library: true } : {}) });
   for (const r of requests) input.write(JSON.stringify(r) + "\n");
   input.end();
   await done;
@@ -71,5 +71,21 @@ describe("taskwright kernel --stdio (PH1-T01)", () => {
     expect(replies[2]?.["error"]).toMatchObject({ data: { code: "DRIVER_UNAVAILABLE" } });
     expect(String((replies[2]?.["error"] as { message: string }).message)).toContain("taskwright.config.json");
     expect(replies[3]?.["error"]).toMatchObject({ data: { code: "TARGET_NOT_FOUND" } });
+  });
+
+  it("library mode needs no project, loads drivers only on first use, and writes nothing in the working folder", async () => {
+    const empty = mkdtempSync(join(tmpdir(), "tw-kernel-library-"));
+    dirs.push(empty);
+    const replies = await exchange(
+      empty,
+      [
+        rpc(1, "kernel/hello", { client: "test", protocolVersion: "0.1.0" }),
+        rpc(2, "journal/runBegin", { runId: "lib-1" }),
+      ],
+      true,
+    );
+    expect(replies[0]?.["result"]).toMatchObject({ drivers: [] }); // nothing loaded until a page or app is opened
+    expect(replies[1]?.["result"]).toMatchObject({ status: "running" }); // a journal, but a temporary one
+    expect(readdirSync(empty)).toEqual([]);
   });
 });
