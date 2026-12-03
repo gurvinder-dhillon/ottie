@@ -33,3 +33,7 @@ saveLockfile("flows/invoice-entry.flow.ts", session.toLockfile());
 ## Healing rung 1 (PH1-T03)
 
 `findByFingerprint(root, fingerprint)` finds a target whose selector broke. It tries the fingerprint's other clues in order: automation id, accessible name, label, nearby anchors, then structural path. It returns a match only if exactly one node with the same role fits a clue; it stops at the first ambiguous clue and never calls a model. The runtime's rules (post-condition, no writes outside local development) are in ADR-005 §6.
+
+## Healing rung 2 (PH1-T04)
+
+`findByStructure(root, fingerprint)` handles layout changes that break every rung 1 clue. It scores each node with the target's role by how much its surroundings still match the fingerprint's recorded `context` (siblings in order, ancestors, name, id, position). It accepts the best candidate only if the score is high enough and clearly ahead of the runner-up. A candidate must also pass `plausibleTarget`: its name is still close to the recorded one, and it does not look more like another recorded element. Rung 1's anchors and path clues require the same check. Rates from the seeded mutation set are printed by `structural.test.ts`; see ADR-005 §7.

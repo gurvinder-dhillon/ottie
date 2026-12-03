@@ -121,6 +121,27 @@ function extractAnchors(found: FoundTarget, mask: (text: string) => string): str
   return [...anchors];
 }
 
+/** `role` or `role:name` (masked; sensitive nodes keep only their role). */
+export function nodeSignature(node: UiNode, mask: (text: string) => string = (t) => t): string {
+  const name = node.name && !isSensitiveUiNode(node) ? mask(node.name).trim().slice(0, 80) : "";
+  return name ? `${node.role}:${name}` : node.role;
+}
+
+/** An unnamed container with a single child, e.g. a layout `div`: structurally invisible to healing (PH1-T04). */
+export function isTransparent(node: UiNode): boolean {
+  return !node.name && node.role === "custom" && (node.children?.length ?? 0) === 1;
+}
+
+/** The node a wrapper chain stands for: descends through transparent wrappers. */
+export function unwrap(node: UiNode): UiNode {
+  let current = node;
+  while (isTransparent(current) && current.children?.[0]) current = current.children[0];
+  return current;
+}
+
+const MAX_ANCESTORS = 4;
+const MAX_SIBLINGS = 24;
+
 /**
  * Extracts a deterministic, secret-safe `LockfileFingerprint` for `targetRef` within `root`
  * (ADR-005 §2.4, Threat Model T1).
@@ -164,5 +185,30 @@ export function extractFingerprint(
     siblingIndex: found.siblingIndex,
     ...(sensitive ? { sensitive: true } : {}),
     ...(cropFile ? { cropFile } : {}),
+    context: structuralContext(
+      found.path.map((step) => step.node),
+      mask,
+    ),
+  };
+}
+
+/**
+ * The structural context of the last node of `chain` (root first): its ancestors (nearest first) and its parent's
+ * children, both seen through transparent wrappers, so wrapping a field in a layout container changes neither.
+ */
+export function structuralContext(
+  chain: readonly UiNode[],
+  mask: (text: string) => string,
+): { ancestors: string[]; siblings: string[] } {
+  const target = chain.at(-1);
+  const ancestors = chain.slice(0, -1).filter((n) => !isTransparent(n));
+  const parent = ancestors.at(-1);
+  const kids = parent?.children?.map(unwrap) ?? (target ? [target] : []);
+  return {
+    ancestors: [...ancestors]
+      .reverse()
+      .slice(0, MAX_ANCESTORS)
+      .map((n) => nodeSignature(n, mask)),
+    siblings: kids.slice(0, MAX_SIBLINGS).map((k) => (k === target ? "*" : nodeSignature(k, mask))),
   };
 }

@@ -35,6 +35,17 @@ export const LockfileFingerprintSchema = z.object({
   siblingIndex: z.number().int().nonnegative(),
   sensitive: z.boolean().optional(),
   cropFile: z.string().min(1).optional(),
+  /**
+   * The target's surroundings in the last good layout, for healing rung 2 (structural diff, PH1-T04): its ancestors
+   * (nearest first) and its parent's children in order, each as `role` or `role:name`, with `*` for the target.
+   * Names are masked like every other field; values are never stored.
+   */
+  context: z
+    .object({
+      ancestors: z.array(z.string().min(1)),
+      siblings: z.array(z.string().min(1)),
+    })
+    .optional(),
 });
 
 export type LockfileFingerprint = z.infer<typeof LockfileFingerprintSchema>;

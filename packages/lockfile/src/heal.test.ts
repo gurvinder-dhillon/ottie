@@ -68,18 +68,28 @@ describe("findByFingerprint (PH1-T03)", () => {
     expect(findByFingerprint(root, fingerprint)).toEqual({ node: moved, strategy: "name" });
   });
 
-  it("falls back to nearby anchors, then to the structural path", () => {
+  it("falls back to nearby anchors, then to the structural path, for a field whose name barely changed", () => {
     const { fingerprint } = original();
-    const anchored = field("Ref", "x1");
+    const anchored = field("Invoice No.", "x1");
     const byAnchors = form(group("Details", text("Header"), anchored), field("Other", "x2"));
     expect(findByFingerprint(byAnchors, fingerprint)).toEqual({ node: anchored, strategy: "anchors" });
 
-    const samePlace = field("Ref", "x1");
+    const samePlace = field("Invoice No.", "x1");
     const byPath = form(group("Elsewhere", samePlace));
     expect(findByFingerprint(byPath, { ...fingerprint, anchors: [] })).toEqual({
       node: samePlace,
       strategy: "structural-path",
     });
+  });
+
+  it("never lets anchors or position alone pick a field with an unrelated name (PH1-T04 finding)", () => {
+    const { fingerprint } = original();
+    // The invoice field was removed; the amount field now sits in its place, next to the same anchors.
+    const root = form(group("Details", text("Header"), field("Amount", "invoice-amount")));
+    expect(findByFingerprint(root, fingerprint)).toBeUndefined();
+    expect(
+      findByFingerprint(form(group("Elsewhere", field("Ref", "x1"))), { ...fingerprint, anchors: [] }),
+    ).toBeUndefined();
   });
 
   it("refuses ambiguity: two fields with the recorded name are never resolved by a weaker clue", () => {

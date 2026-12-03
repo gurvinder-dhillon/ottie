@@ -50,6 +50,8 @@ export const RunEventInputSchema = z.object({
   /** Healing: the lockfile key (`<step> / <target>`) and the fingerprint strategy that matched. */
   lock_key: z.string().min(1).optional(),
   heal_strategy: z.string().min(1).optional(),
+  /** Similarity of a structural-diff heal (rung 2), 0..1. */
+  heal_score: z.number().min(0).max(1).optional(),
   /** Model usage and cost on `model.called` events, summed in the run summary and the trace bundle (PH1-T09). */
   input_tokens: z.number().int().nonnegative().optional(),
   output_tokens: z.number().int().nonnegative().optional(),

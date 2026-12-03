@@ -106,13 +106,29 @@ export async function startWebFixtureServer() {
  *   relabelled   the amount field's label changes (id unchanged)
  *   moved        the invoice number field moves to the end of the form and its id changes (label unchanged)
  *   ambiguous    the invoice number id changes and a second field gets the same label (must NOT be healed)
+ *   redesigned   the invoice number field is wrapped in a layout div, its id changes and its label is reworded
+ *                ("Invoice No."): every rung 1 clue breaks; rung 2 (structural diff, PH1-T04) still finds it
+ *   removed      the invoice number field is gone (must NOT be healed onto another field)
  */
 function invoicePage(variant) {
-  const invoiceId = ["renamed-id", "moved", "ambiguous"].includes(variant) ? "invoice-no" : "invoice-number";
+  const invoiceId = ["renamed-id", "moved", "ambiguous"].includes(variant)
+    ? "invoice-no"
+    : variant === "redesigned"
+      ? "inv-ref"
+      : "invoice-number";
   const amountLabel = variant === "relabelled" ? "Total amount" : "Amount";
-  const invoiceField = `
+  const invoiceInput = `<input id="${invoiceId}" name="invoiceNumber" data-testid="${invoiceId}" type="text" />`;
+  const invoiceField =
+    variant === "removed"
+      ? ""
+      : variant === "redesigned"
+        ? `
+      <label for="${invoiceId}">Invoice No.</label>
+      <div class="field">${invoiceInput}</div>
+`
+        : `
       <label for="${invoiceId}">Invoice Number</label>
-      <input id="${invoiceId}" name="invoiceNumber" data-testid="${invoiceId}" type="text" />
+      ${invoiceInput}
 `;
   const twin =
     variant === "ambiguous"
