@@ -57,6 +57,17 @@ export interface TraceManifest {
   summary?: RunEventSummary;
 }
 
+/** A heal the run accepted (its step's postCondition passed): the new fingerprint for its lockfile key (PH1-T11). */
+export interface TraceHeal {
+  readonly step: string;
+  readonly lock_key: string;
+  readonly target: string;
+  readonly strategy: string;
+  readonly score?: number;
+  /** The healed target's new lockfile fingerprint (masked), for `taskwright fix --apply-heals`. */
+  readonly fingerprint: unknown;
+}
+
 export interface NetworkEntry {
   readonly ts: string;
   readonly target_id: string;
@@ -90,6 +101,7 @@ export class TraceBundleWriter {
   readonly dir: string;
   readonly manifest: TraceManifest;
   private readonly attempt: TraceAttempt;
+  private readonly heals: TraceHeal[];
 
   /** Opens (or continues) the bundle of `runId` under `root`. Each call starts a new attempt. */
   constructor(
@@ -103,6 +115,8 @@ export class TraceBundleWriter {
     this.manifest = existsSync(existing)
       ? (JSON.parse(readFileSync(existing, "utf8")) as TraceManifest)
       : { format: TRACE_FORMAT, run_id: runId, attempts: [] };
+    const healsFile = join(this.dir, "heals.json");
+    this.heals = existsSync(healsFile) ? (JSON.parse(readFileSync(healsFile, "utf8")) as TraceHeal[]) : [];
     this.attempt = { attempt: this.manifest.attempts.length + 1, started_at: new Date().toISOString(), steps: [] };
     this.manifest.attempts.push(this.attempt);
     this.flushManifest();
@@ -131,6 +145,12 @@ export class TraceBundleWriter {
   addStep(step: TraceStep): void {
     this.attempt.steps.push(step);
     this.flushManifest();
+  }
+
+  /** Records an accepted heal in `heals.json` (rewritten as a whole, so it stays valid JSON). */
+  addHeal(heal: TraceHeal): void {
+    this.heals.push(heal);
+    this.write("heals.json", this.mask(JSON.stringify(this.heals, null, 2)) + "\n");
   }
 
   appendNetwork(entry: NetworkEntry): void {
@@ -168,6 +188,8 @@ export interface TraceBundle {
   readonly manifest: TraceManifest;
   readonly events: RunEvent[];
   readonly network: NetworkEntry[];
+  /** Heals the run accepted, across attempts. */
+  readonly heals: TraceHeal[];
 }
 
 function readJsonl<T>(file: string): T[] {
@@ -187,6 +209,9 @@ export function readTraceBundle(dir: string): TraceBundle {
     manifest,
     events: readJsonl<RunEvent>(join(dir, "events.jsonl")),
     network: readJsonl<NetworkEntry>(join(dir, "network.jsonl")),
+    heals: existsSync(join(dir, "heals.json"))
+      ? (JSON.parse(readFileSync(join(dir, "heals.json"), "utf8")) as TraceHeal[])
+      : [],
   };
 }
 

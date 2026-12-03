@@ -1,9 +1,11 @@
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { formatRunEventsJsonl } from "@taskwright/protocol";
 import { startDevServer } from "./commands/dev.js";
 import { initProject } from "./commands/init.js";
 import { executeFlow, traceDirFor } from "./commands/run.js";
 import { inspectRun, listRuns } from "./commands/runs.js";
+import { applyHeals, diagnoseRun, runInput } from "./commands/fix.js";
 
 export interface CliIo {
   readonly cwd?: string;
@@ -19,6 +21,7 @@ Usage:
   taskwright init [dir] [--force]
   taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--env <name>] [--export <name>] [--db <path>] [--trace] [--update-lockfile] [--json] [--events]
   taskwright runs [run-id] [--project <name>] [--env <name>] [--status <status>] [--parent <run-id>] [--db <path>] [--json] [--events]
+  taskwright fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]
   taskwright dev [--port <port>] [--host <host>] [--db <path>]
 `;
 
@@ -149,6 +152,95 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         if (res.outcome.status === "completed") return 0;
         if (res.outcome.status === "paused") return 2;
         return 1;
+      }
+
+      case "fix": {
+        const parsed = parseArgs({
+          args: rest,
+          allowPositionals: true,
+          options: {
+            flow: { type: "string" },
+            db: { type: "string" },
+            "apply-heals": { type: "boolean", default: false },
+            retry: { type: "boolean", default: false },
+            json: { type: "boolean", default: false },
+          },
+        });
+        const runId = parsed.positionals[0];
+        if (!runId) {
+          err("Usage: taskwright fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]");
+          return 1;
+        }
+        const flowFile = parsed.values.flow;
+        const db = parsed.values.db !== undefined ? { dbPath: parsed.values.db } : {};
+        if ((parsed.values["apply-heals"] || parsed.values.retry) && !flowFile) {
+          err("--apply-heals and --retry need --flow <file>: the flow the run used");
+          return 1;
+        }
+
+        if (parsed.values["apply-heals"] && flowFile) {
+          const written = applyHeals({ cwd, runId, flowFile, ...db });
+          if (parsed.values.json) out(JSON.stringify(written));
+          else {
+            out(`lockfile: ${written.path}`);
+            for (const key of written.applied) out(`  healed: ${key}`);
+            out("Review the change with git diff before committing it.");
+          }
+          return 0;
+        }
+
+        if (parsed.values.retry && flowFile) {
+          // Same run id and input: completed steps replay, the failed step runs again with the patched code.
+          const res = await executeFlow({
+            cwd,
+            flowFile,
+            input: runInput(cwd, runId, parsed.values.db),
+            runId,
+            ...db,
+            traceDir: traceDirFor(cwd, parsed.values.db),
+          });
+          if (parsed.values.json) {
+            out(
+              JSON.stringify({
+                runId,
+                status: res.outcome.status,
+                ...(res.outcome.status === "completed" ? { result: res.outcome.result } : {}),
+                ...(res.outcome.status === "failed" ? { error: res.outcome.error } : {}),
+              }),
+            );
+          } else {
+            out(`run_id: ${runId}`);
+            out(`status: ${res.outcome.status}`);
+            if (res.outcome.status === "failed") out(`error: ${res.outcome.error}`);
+          }
+          return res.outcome.status === "completed" ? 0 : res.outcome.status === "paused" ? 2 : 1;
+        }
+
+        const diagnosis = diagnoseRun({ cwd, runId, ...(flowFile ? { flowFile } : {}), ...db });
+        if (parsed.values.json) {
+          out(JSON.stringify(diagnosis));
+          return 0;
+        }
+        out(`run_id: ${diagnosis.runId}`);
+        out(`status: ${diagnosis.status}`);
+        if (diagnosis.step) out(`step: ${diagnosis.step}`);
+        if (diagnosis.error) out(`error: ${diagnosis.error}`);
+        const action = diagnosis.failedAction;
+        if (action) {
+          out(
+            `failed: ${action.action ?? "action"} on ${action.selector ?? "?"}${action.location ? ` at ${action.location}` : ""}`,
+          );
+        }
+        if (diagnosis.trace?.screen) out(`screen: ${join(diagnosis.trace.dir, diagnosis.trace.screen)}`);
+        if (diagnosis.candidates.length > 0) {
+          out("candidates:");
+          for (const c of diagnosis.candidates) {
+            const score = c.score !== undefined ? ` score ${c.score}` : "";
+            out(`  ${c.selector}  (${c.strategy}${score}${c.healable ? ", healable" : ""})`);
+          }
+        }
+        for (const hint of diagnosis.hints) out(`hint: ${hint}`);
+        return 0;
       }
 
       case "runs": {

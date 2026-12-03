@@ -68,6 +68,15 @@ export class RunHealer {
     flowId: string,
     private readonly mask: (text: string) => string,
     private readonly record: (event: RunEventInput) => Promise<void>,
+    /** Called for every accepted heal, with the healed target's new fingerprint (the trace keeps it). */
+    private readonly onAccepted?: (heal: {
+      step: string;
+      lock_key: string;
+      target: string;
+      strategy: string;
+      score?: number;
+      fingerprint: LockfileFingerprint;
+    }) => void,
   ) {
     const initial = loadLockfile(options.flowPath, options.environment ? { env: options.environment } : {});
     this.session = createLockfileSession({ flowId, mask, ...(initial ? { initial } : {}) });
@@ -96,6 +105,16 @@ export class RunHealer {
         heal_strategy: heal.strategy,
         ...(heal.score !== undefined ? { heal_score: heal.score } : {}),
       });
+      if (ok && heal.fingerprint) {
+        this.onAccepted?.({
+          step: stepName,
+          lock_key: this.mask(heal.key),
+          target: heal.target,
+          strategy: heal.strategy,
+          ...(heal.score !== undefined ? { score: heal.score } : {}),
+          fingerprint: heal.fingerprint,
+        });
+      }
       if (ok && this.options.update && heal.fingerprint) {
         this.session.put(stepName, heal.target, heal.fingerprint);
         this.dirty = true;

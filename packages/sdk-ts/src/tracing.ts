@@ -7,7 +7,7 @@ import { performance } from "node:perf_hooks";
 import type { DriverProvider, RunIdentity, TargetDescriptor } from "@taskwright/protocol";
 import type { ExecutorService } from "@taskwright/journal";
 import { TraceBundleWriter, diffTrees, safeName, scrubUrl, toTraceNode } from "@taskwright/trace";
-import type { TargetCapture, TraceNode, TraceStep } from "@taskwright/trace";
+import type { TargetCapture, TraceHeal, TraceNode, TraceStep } from "@taskwright/trace";
 
 export interface TraceOptions {
   /** Folder that holds one bundle per run, e.g. `.taskwright/traces`. */
@@ -70,6 +70,11 @@ export class RunTracer {
     this.targets.set(target.id, { driver, target, secretTyped: false });
     if (this.options.network !== false && page) this.recordNetwork(page, target.id);
     return () => this.targets.delete(target.id);
+  }
+
+  /** Records an accepted heal, with its new fingerprint, for `taskwright fix --apply-heals`. */
+  healAccepted(heal: TraceHeal): void {
+    this.writer.addHeal(heal);
   }
 
   /** The run typed a secret reference into `targetId`: later screenshots of it must be redacted or skipped. */

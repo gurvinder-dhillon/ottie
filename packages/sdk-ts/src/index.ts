@@ -22,3 +22,4 @@ export { DriverUnavailableError } from "./targets.js";
 export * from "./library.js";
 export type { TraceOptions } from "./tracing.js";
 export type { LockfileOptions } from "./healing.js";
+export { targetName } from "./healing.js";

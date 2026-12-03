@@ -37,6 +37,8 @@
   "dependencies": {
     "@taskwright/core": "workspace:*",
     "@taskwright/journal": "workspace:*",
+    "@taskwright/locators": "workspace:*",
+    "@taskwright/lockfile": "workspace:*",
     "@taskwright/protocol": "workspace:*",
     "@taskwright/sdk": "workspace:*",
     "@taskwright/secrets-env": "workspace:*",
