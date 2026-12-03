@@ -2,6 +2,13 @@
 
 Closes #
 
+## Reuse (wrap before build)
+
+<!-- Required when the PR adds code for a service ADR-006 marks "wrap" (web, desktop, vision, documents, executor, secrets, llm, trace, mcp, recorder, triggers, queues). See AGENTS.md rule 5. -->
+
+- Upstream project(s) and version this wraps or depends on:
+- If new code replaces something an upstream project already does, why none fits:
+
 ## Proof
 
 <!-- Required. A PR without evidence is not ready for review. See docs/sdlc/testing-and-proof.html -->

@@ -131,3 +131,23 @@ The kernel gained an open service registry (named, versioned services; contract 
 - Done: G-S05 (Pi path, no Cordis) and G-S06 (in-house journal as default executor).
 - One activity pack and one driver plugin are each built from a template using only public contracts, with their tests passing.
 - **Status:** all of the above is met by G-D02 (section 8). Accepted by the maintainer on 2026-12-02 after reviewing that evidence.
+
+## 11. Amendment: Thin Wraps, and Our Own Desktop Capabilities (maintainer decision, 2026-12-02)
+
+::: tip Wrap means a thin, dependency-like adapter; desktop beyond agent-desktop is ours
+**1. Thin wraps.** "Wrap" means using an upstream project almost as a plain dependency. The adapter maps it onto our contract and nothing more: no re-implemented features, no deep patching. That keeps version upgrades cheap.
+
+- **When a wrap grows complex**, because it fights the upstream design or needs many workarounds, the PR must say so, and the maintainer decides: report it upstream, choose another dependency, or build that capability ourselves.
+- **Example:** the Playwright adapter got thinner in PH1-T30, when element lookup was handed to Playwright's own locators.
+
+**2. Which upstreams we depend on.** We depend only on projects that are well maintained and likely to stay so: Playwright, Vercel's agent-desktop, Zod, the official MCP SDK and Node's built-ins. Smaller or less active projects stay **references**: we study them, or adapt code from them with attribution, but they are not runtime dependencies. This applies to PlatynUI, pyjab, Terminator and cua-driver.
+
+**3. What this changes in the catalogue (section 3).**
+
+- **`legacy.*` (Java Swing, SAP GUI, terminal):** these become **first-party plugins we build**, using pyjab (v1.6.0+), PlatynUI and Terminator as references for design and edge cases. We don't depend on them.
+- **`desktop`:** stays agent-desktop behind a thin adapter. Capabilities it lacks are built by us, in our adapter or as first-party plugins, after first being reported upstream.
+- **cua-driver** remains a reference, not a planned fallback dependency. The fallback in section 6, if agent-desktop stalls, is a fork of agent-desktop or our own engine behind the same contract.
+
+The driver capability matrix (one feature per row, with the reference project, our status and the owning ticket) tracks what remains to build.
+:::
+
