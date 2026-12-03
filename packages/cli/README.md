@@ -42,6 +42,7 @@ taskwright runs
 taskwright runs --env prod --status failed
 taskwright runs --project acme-finance --json
 taskwright runs demo-1 --events
+taskwright runs --parent demo-1     # child runs started by demo-1 with ctx.callFlow
 ```
 
 Every run records its identity (ADR-007): the project (`name` in `taskwright.config.json`, or the folder name), the environment, the flow id and version, the trigger (`cli` here, `dev` from `taskwright dev`) and the worker.

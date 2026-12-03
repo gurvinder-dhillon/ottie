@@ -26,7 +26,8 @@ import type {
 
 /** The `executor` service contract. 0.x: it may still change before the public alpha. */
 export const EXECUTOR_SERVICE = "executor";
-export const EXECUTOR_CONTRACT_VERSION = "0.2.0";
+// 0.3.0 (PH1-T37): `listRuns` filters by trigger, and a step body may throw `PauseRequestError` to pause the run.
+export const EXECUTOR_CONTRACT_VERSION = "0.3.0";
 
 /** What every executor provides. Workflows are functions, so this service is in-process only. */
 export interface ExecutorService {
@@ -38,7 +39,7 @@ export interface ExecutorService {
   ): Promise<RunOutcome<T>>;
   resolvePause(runId: string, resolution: PauseResolution): Promise<void>;
   getRun(runId: string): Promise<RunInfo | undefined>;
-  /** Runs, optionally filtered by project, environment, flow and status (ADR-007 §2.3). */
+  /** Runs, optionally filtered by project, environment, flow, status and trigger (ADR-007 §2.3). */
   listRuns(filter?: RunFilter): Promise<RunInfo[]>;
   steps(runId: string): Promise<StepInfo[]>;
   recordEvent(runId: string, event: RunEventInput): Promise<RunEvent>;

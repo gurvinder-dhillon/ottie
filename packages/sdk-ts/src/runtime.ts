@@ -5,8 +5,16 @@ import { hostname } from "node:os";
 import type { TaskwrightKernel } from "@taskwright/core";
 import { RunIdentitySchema } from "@taskwright/protocol";
 import type { RunEvent, RunEventSummary, RunIdentity, RunTrigger, z } from "@taskwright/protocol";
-import { assertJson, getExecutor } from "@taskwright/journal";
-import type { Json, RunOutcome, StepContext, StepOptions, WorkflowContext } from "@taskwright/journal";
+import { PauseRequestError, assertJson, getExecutor } from "@taskwright/journal";
+import type {
+  Json,
+  PauseResolution,
+  RunInfo,
+  RunOutcome,
+  StepContext,
+  StepOptions,
+  WorkflowContext,
+} from "@taskwright/journal";
 import { maskError } from "./locator.js";
 import { launchDesktopApp, openWebPage } from "./targets.js";
 import type { LocatorActionObserver } from "./locator.js";
@@ -42,6 +50,23 @@ export class PostConditionError extends Error {
   }
 }
 
+/** A child run started with `ctx.callFlow` failed; the calling step fails with it. */
+export class ChildRunFailedError extends Error {
+  constructor(
+    readonly childRunId: string,
+    readonly childStep: string | undefined,
+    readonly childError: string,
+  ) {
+    super(`child run "${childRunId}" failed${childStep ? ` at step "${childStep}"` : ""}: ${childError}`);
+    this.name = "ChildRunFailedError";
+  }
+}
+
+/** The run id `ctx.callFlow(name, …)` gives the child of `parentRunId`. */
+export function childRunId(parentRunId: string, name: string): string {
+  return `${parentRunId}/${name}`;
+}
+
 export interface RuntimeOptions {
   /** A kernel with an executor loaded (e.g. `journalExecutorPlugin`) and the drivers the flows use. */
   readonly kernel: TaskwrightKernel;
@@ -71,6 +96,14 @@ export interface Runtime {
     input: z.input<I>,
     options: RunOptions,
   ): Promise<RunOutcome<O>>;
+  /**
+   * Resolves a paused run: confirm the paused step happened (with its result), or allow it to run again. If the run
+   * is a child (`ctx.callFlow`) whose parent is paused waiting on it, the parent is released too, so running the
+   * parent again continues the child and then the parent. Then run the top-level run again with `run`.
+   */
+  resolvePause(runId: string, resolution: PauseResolution): Promise<void>;
+  /** The child runs a run started with `ctx.callFlow`. */
+  children(runId: string): Promise<RunInfo[]>;
   /** Returns all structured run, step and action events recorded for `runId`. */
   events(runId: string): Promise<RunEvent[]>;
   /** Returns a compact summary of the events for `runId`, including `model_calls`. */
@@ -102,7 +135,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
   const mask = (text: string) => kernel.masker.maskString(text);
   const defaultWorker = { id: `${hostname()}:${process.pid}`, host: hostname() };
 
-  return {
+  const runtime: Runtime = {
     async run<I extends z.ZodType, O extends Json>(
       flow: Workflow<I, O>,
       input: z.input<I>,
@@ -170,6 +203,31 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                 };
                 return journal.step(name, guarded, rest as StepOptions<T>);
               }) as FlowContext["step"],
+              callFlow: <CI extends z.ZodType, CO extends Json>(
+                name: string,
+                child: Workflow<CI, CO>,
+                childInput: z.input<CI>,
+              ): Promise<CO> => {
+                const childId = childRunId(runId, name);
+                // The child run is idempotent by its run id, so re-running this step resumes or replays the child.
+                return ctx.step(
+                  name,
+                  async () => {
+                    const outcome = await runtime.run(child, childInput, {
+                      runId: childId,
+                      trigger: { kind: "flow", id: runId },
+                    });
+                    if (outcome.status === "completed") return outcome.result as Json;
+                    if (outcome.status === "paused") {
+                      throw new PauseRequestError(
+                        `child run "${childId}" is paused at step "${outcome.step}": ${outcome.reason}`,
+                      );
+                    }
+                    throw new ChildRunFailedError(childId, outcome.step, outcome.error);
+                  },
+                  { idempotencyKey: childId },
+                ) as Promise<CO>;
+              },
               web: {
                 async open(url: string): Promise<WebPage> {
                   const page = await openWebPage(kernel.getDriver(webId), webId, url, hooks);
@@ -203,6 +261,27 @@ export function createRuntime(options: RuntimeOptions): Runtime {
       );
     },
 
+    async resolvePause(runId: string, resolution: PauseResolution): Promise<void> {
+      const executor = getExecutor(kernel.services);
+      await executor.resolvePause(runId, resolution);
+      // Release each ancestor that is paused waiting on this child (ctx.callFlow), so a rerun continues the chain.
+      let current = await executor.getRun(runId);
+      while (current?.identity?.trigger.kind === "flow" && current.identity.trigger.id) {
+        const parent = await executor.getRun(current.identity.trigger.id);
+        const waiting =
+          parent?.status === "paused" &&
+          parent.pausedStep !== undefined &&
+          childRunId(parent.runId, parent.pausedStep) === current.runId;
+        if (!parent || !waiting || parent.pausedStep === undefined) break;
+        await executor.resolvePause(parent.runId, { step: parent.pausedStep, rerun: true });
+        current = parent;
+      }
+    },
+
+    children(runId: string): Promise<RunInfo[]> {
+      return getExecutor(kernel.services).listRuns({ triggerKind: "flow", triggerId: runId });
+    },
+
     events(runId: string): Promise<RunEvent[]> {
       return getExecutor(kernel.services).events(runId);
     },
@@ -211,4 +290,5 @@ export function createRuntime(options: RuntimeOptions): Runtime {
       return getExecutor(kernel.services).eventSummary(runId);
     },
   };
+  return runtime;
 }

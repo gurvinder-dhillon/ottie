@@ -18,7 +18,7 @@ const HELP_TEXT = `taskwright — local CLI for Taskwright automations
 Usage:
   taskwright init [dir] [--force]
   taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--env <name>] [--export <name>] [--db <path>] [--json] [--events]
-  taskwright runs [run-id] [--project <name>] [--env <name>] [--status <status>] [--db <path>] [--json] [--events]
+  taskwright runs [run-id] [--project <name>] [--env <name>] [--status <status>] [--parent <run-id>] [--db <path>] [--json] [--events]
   taskwright dev [--port <port>] [--host <host>] [--db <path>]
 `;
 
@@ -153,6 +153,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
             project: { type: "string" },
             env: { type: "string" },
             status: { type: "string" },
+            parent: { type: "string" },
             json: { type: "boolean", default: false },
             events: { type: "boolean", default: false },
           },
@@ -195,6 +196,8 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           ...(parsed.values.project !== undefined ? { project: parsed.values.project } : {}),
           ...(parsed.values.env !== undefined ? { environment: parsed.values.env } : {}),
           ...(status !== undefined ? { status: status as "running" | "completed" | "paused" | "failed" } : {}),
+          // Child runs of a run (ctx.callFlow, PH1-T37) carry the trigger { kind: "flow", id: <parent run id> }.
+          ...(parsed.values.parent !== undefined ? { triggerKind: "flow", triggerId: parsed.values.parent } : {}),
         });
         if (parsed.values.json) {
           out(
