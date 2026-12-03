@@ -362,6 +362,28 @@ interface RuntimeOptions {
     readonly id: string;
     readonly host: string;
   };
+  /** Write a trace bundle for every run, under `trace.dir` (PH1-T09). Off by default. */
+  readonly trace?: TraceOptions;
+}
+```
+
+### TraceOptions
+
+```ts
+interface TraceOptions {
+  /** Folder that holds one bundle per run, e.g. `.taskwright/traces`. */
+  readonly dir: string;
+  /** Code locations are written relative to this folder (default: the working directory). */
+  readonly root?: string;
+  /** Record each open target's UI tree and its diff after every step (default true). */
+  readonly snapshots?: boolean;
+  /**
+   * Take a screenshot of each open target after every step (default true). A target a secret was typed into is only
+   * captured when its driver can redact the field (`redactedScreenshots`); otherwise the skip is recorded.
+   */
+  readonly screenshots?: boolean;
+  /** Record web requests: method, URL without query values, status and timing; never headers or bodies (default true). */
+  readonly network?: boolean;
 }
 ```
 

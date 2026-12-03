@@ -8,7 +8,20 @@ export const DriverCapabilitiesSchema = z.object({
   skeletonDrill: z.boolean(),
   nativeQueryPushdown: z.boolean(),
   screenshots: z.boolean(),
+  /**
+   * `captureScreenshot(…, { redactSensitive: true })` hides every field the driver typed a secret into (Threat Model
+   * T1). Traces only take screenshots of a target a secret was typed into when its driver declares this (PH1-T09).
+   */
+  redactedScreenshots: z.boolean().optional(),
 });
+
+/** Options for `captureScreenshot`. */
+export const ScreenshotOptionsSchema = z.object({
+  /** Hide fields that received a secret. Only honoured by drivers declaring `redactedScreenshots`. */
+  redactSensitive: z.boolean().optional(),
+});
+
+export type ScreenshotOptions = z.infer<typeof ScreenshotOptionsSchema>;
 
 export type DriverCapabilities = z.infer<typeof DriverCapabilitiesSchema>;
 
@@ -79,7 +92,7 @@ export interface DriverProvider {
    */
   waitFor?(targetId: string, parsedSelector: ParsedSelector, opts?: DriverWaitForOptions): Promise<boolean>;
   perform(targetId: string, ref: string, action: ActionRequest): Promise<ActionResult>;
-  captureScreenshot?(targetId: string, region?: Rect): Promise<Uint8Array>;
+  captureScreenshot?(targetId: string, region?: Rect, options?: ScreenshotOptions): Promise<Uint8Array>;
   dispose?(): Promise<void> | void;
 }
 

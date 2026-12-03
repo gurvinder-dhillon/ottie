@@ -20,3 +20,4 @@ export * from "./locator.js";
 export * from "./runtime.js";
 export { DriverUnavailableError } from "./targets.js";
 export * from "./library.js";
+export type { TraceOptions } from "./tracing.js";

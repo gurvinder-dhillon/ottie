@@ -33,7 +33,7 @@ If code and docs disagree, stop and raise it; do not silently pick one.
 ## Repository layout
 
 ```
-packages/   TypeScript packages: protocol (public contracts), core (kernel, hosts, service registry), locators, mcp,
+packages/   TypeScript packages: protocol (public contracts), core (kernel, hosts, service registry), locators, trace, mcp,
             create-taskwright (`npm create` templates for packs and plugins; placeholder `__name__`)
 python/     Python packages, e.g. taskwright-plugin (stdio plugin helper, standard library only)
 examples/   Generated from the create-taskwright templates and tested in CI; never edit by hand (edit the template)
@@ -65,7 +65,7 @@ pnpm check:packages --pack                          # publish metadata and npm p
 pnpm test:e2e-create                                # a generated pack and driver install from tarballs and pass
 pnpm docs:api && pnpm check:api                      # regenerate / check the SDK API reference (after build)
 pnpm --filter @taskwright/sdk test:browser          # SDK end to end in Chromium (needs the Playwright browser)
-pnpm --filter @taskwright/sdk test:macos            # SDK library mode against the macOS fixture app (on a Mac)
+pnpm --filter @taskwright/sdk test:macos            # SDK library mode and desktop traces against the macOS fixture app (on a Mac)
 pnpm new pack my-pack                               # new example from a template (or driver-plugin)
 uv sync --all-packages && uv run pytest             # Python tests (--all-packages installs python/*)
 uv run ruff check python scripts                    # Python lint

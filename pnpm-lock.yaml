@@ -302,6 +302,9 @@ importers:
       '@taskwright/secrets-env':
         specifier: workspace:*
         version: link:../../plugins/secrets-env
+      '@taskwright/trace':
+        specifier: workspace:*
+        version: link:../trace
     devDependencies:
       '@taskwright/provider-playwright':
         specifier: workspace:*
@@ -433,6 +436,9 @@ importers:
       '@taskwright/secrets-env':
         specifier: workspace:*
         version: link:../../plugins/secrets-env
+      '@taskwright/trace':
+        specifier: workspace:*
+        version: link:../trace
     devDependencies:
       '@taskwright/provider-agent-desktop':
         specifier: workspace:*
@@ -443,6 +449,12 @@ importers:
       playwright:
         specifier: 1.65.2
         version: 1.65.2
+
+  packages/trace:
+    dependencies:
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../protocol
 
   plugins/provider-agent-desktop:
     dependencies:

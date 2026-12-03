@@ -8,6 +8,7 @@ import type {
   DriverProvider,
   DriverWaitForOptions,
   Rect,
+  ScreenshotOptions,
   SecretStoreProvider,
   SnapshotOptions,
   SnapshotResult,
@@ -17,6 +18,11 @@ import type {
 } from "@taskwright/protocol";
 import { isSecretRef, redactActionForEvent, scoreWebTarget } from "./normalise.js";
 import { describeMatches, toPlaywrightLocator } from "./pushdown.js";
+
+/** Elements hidden in redacted screenshots: fields a secret was typed into, and password inputs. */
+const SENSITIVE_SELECTOR = '[data-tw-sensitive="true"], input[type="password"]';
+/** The colour of the boxes painted over sensitive fields in redacted screenshots. */
+export const REDACTION_COLOR = "#000000";
 
 export interface PlaywrightDriverEvent {
   readonly timestamp: string;
@@ -137,6 +143,7 @@ export function createPlaywrightProvider(opts: PlaywrightProviderOptions = {}): 
       skeletonDrill: false,
       nativeQueryPushdown: opts.pushdown ?? true,
       screenshots: true,
+      redactedScreenshots: true,
     },
 
     get events(): readonly PlaywrightDriverEvent[] {
@@ -762,13 +769,17 @@ export function createPlaywrightProvider(opts: PlaywrightProviderOptions = {}): 
       }
     },
 
-    async captureScreenshot(targetId: string, region?: Rect): Promise<Uint8Array> {
+    async captureScreenshot(targetId: string, region?: Rect, options?: ScreenshotOptions): Promise<Uint8Array> {
       const entry = pages.get(targetId);
       if (!entry || entry.page.isClosed()) {
         throw new Error(`Unknown Playwright target "${targetId}"`);
       }
       const buffer = await entry.page.screenshot({
         type: "png",
+        // Threat Model T1: Playwright paints a box over fields that received a secret, and over password inputs.
+        ...(options?.redactSensitive
+          ? { mask: [entry.page.locator(SENSITIVE_SELECTOR)], maskColor: REDACTION_COLOR }
+          : {}),
         ...(region
           ? {
               clip: {

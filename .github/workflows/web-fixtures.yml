@@ -20,6 +20,7 @@ on:
       - "packages/locators/**"
       - "packages/provider-tck/**"
       - "packages/protocol/**"
+      - "packages/trace/**"
       - "fixtures/web/**"
       - ".github/workflows/web-fixtures.yml"
   push:
@@ -37,6 +38,7 @@ on:
       - "packages/locators/**"
       - "packages/provider-tck/**"
       - "packages/protocol/**"
+      - "packages/trace/**"
       - "fixtures/web/**"
       - ".github/workflows/web-fixtures.yml"
 

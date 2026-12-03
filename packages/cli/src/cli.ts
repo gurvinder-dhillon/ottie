@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { formatRunEventsJsonl } from "@taskwright/protocol";
 import { startDevServer } from "./commands/dev.js";
 import { initProject } from "./commands/init.js";
-import { executeFlow } from "./commands/run.js";
+import { executeFlow, traceDirFor } from "./commands/run.js";
 import { inspectRun, listRuns } from "./commands/runs.js";
 
 export interface CliIo {
@@ -17,7 +17,7 @@ const HELP_TEXT = `taskwright — local CLI for Taskwright automations
 
 Usage:
   taskwright init [dir] [--force]
-  taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--env <name>] [--export <name>] [--db <path>] [--json] [--events]
+  taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--env <name>] [--export <name>] [--db <path>] [--trace] [--json] [--events]
   taskwright runs [run-id] [--project <name>] [--env <name>] [--status <status>] [--parent <run-id>] [--db <path>] [--json] [--events]
   taskwright dev [--port <port>] [--host <host>] [--db <path>]
 `;
@@ -72,6 +72,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
             env: { type: "string" },
             export: { type: "string" },
             db: { type: "string" },
+            trace: { type: "boolean", default: false },
             json: { type: "boolean", default: false },
             events: { type: "boolean", default: false },
           },
@@ -97,6 +98,8 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           ...(parsed.values.export !== undefined ? { exportName: parsed.values.export } : {}),
           ...(parsed.values.db !== undefined ? { dbPath: parsed.values.db } : {}),
           ...(parsed.values.env !== undefined ? { environment: parsed.values.env } : {}),
+          // Trace bundles live next to the journal: .taskwright/traces/<run id>/ (PH1-T09).
+          ...(parsed.values.trace ? { traceDir: traceDirFor(cwd, parsed.values.db) } : {}),
         });
 
         if (parsed.values.json) {
@@ -116,6 +119,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
                 ? { error: res.outcome.error, ...(res.outcome.step ? { step: res.outcome.step } : {}) }
                 : {}),
               model_calls: res.summary.model_calls,
+              ...(res.tracePath ? { trace: res.tracePath } : {}),
               ...(res.summary.duration_ms !== undefined ? { duration_ms: res.summary.duration_ms } : {}),
               ...(parsed.values.events ? { events: res.events } : {}),
             }),
@@ -126,6 +130,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           if (res.identity) out(`project: ${res.identity.project}  environment: ${res.identity.environment}`);
           out(`status: ${res.outcome.status}`);
           out(`model_calls: ${res.summary.model_calls}`);
+          if (res.tracePath) out(`trace: ${res.tracePath}`);
           if (res.outcome.status === "completed") {
             out(`result: ${JSON.stringify(res.outcome.result)}`);
           } else if (res.outcome.status === "paused") {

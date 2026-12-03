@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -296,5 +296,26 @@ describe("@taskwright/cli (PH0-T12)", () => {
     expect(listed[0]?.identity.trigger).toEqual({ kind: "flow", id: "p-1" });
     const shown = await captureCli(["runs", "p-1/first"], dir);
     expect(shown.stdout).toContain("trigger: flow (p-1)");
+  });
+  it("writes a trace bundle next to the journal with --trace (PH1-T09)", async () => {
+    const root = tempDir();
+    expect((await captureCli(["init", "traced"], root)).code).toBe(0);
+    const dir = join(root, "traced");
+    const res = await captureCli(
+      ["run", "flows/hello.mjs", "--input", '{"name":"Trace"}', "--run-id", "t-1", "--trace", "--json"],
+      dir,
+    );
+    expect(res.code, res.stderr).toBe(0);
+    const out = JSON.parse(res.stdout) as { trace: string };
+    expect(out.trace).toBe(join(dir, ".taskwright", "traces", "t-1"));
+    const manifest = JSON.parse(readFileSync(join(out.trace, "manifest.json"), "utf8")) as {
+      format: string;
+      attempts: Array<{ status: string; steps: Array<{ name: string; location?: string }> }>;
+    };
+    expect(manifest.format).toBe("taskwright-trace/1");
+    expect(manifest.attempts[0]?.status).toBe("completed");
+    expect(manifest.attempts[0]?.steps[0]?.location).toMatch(/^flows\/hello\.mjs:\d+:\d+$/);
+    const plain = await captureCli(["run", "flows/hello.mjs", "--input", '{"name":"Trace"}', "--run-id", "t-2"], dir);
+    expect(plain.stdout).not.toContain("trace:");
   });
 });

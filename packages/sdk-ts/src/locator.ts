@@ -6,6 +6,13 @@ import { performance } from "node:perf_hooks";
 import { createLocator } from "@taskwright/locators";
 import type { Locator as EngineLocator, LocatorOptions, WaitForOptions, WaitForState } from "@taskwright/locators";
 import type { ActionError, ActionRequest, ActionResult, DriverProvider, TextOrSecret } from "@taskwright/protocol";
+import { callerLocation, markInternal } from "./location.js";
+
+markInternal(import.meta.url);
+
+function isSecret(value: TextOrSecret): boolean {
+  return typeof value === "object" && value !== null && "$secret" in value;
+}
 
 export type { LocatorOptions, WaitForOptions, WaitForState };
 
@@ -17,6 +24,10 @@ export interface LocatorActionRecord {
   readonly durationMs: number;
   readonly error?: string;
   readonly errorCode?: string;
+  /** Where the flow called the action (PH1-T09). */
+  readonly location?: string;
+  /** The action typed a secret reference into the element. */
+  readonly secret?: boolean;
 }
 
 /** @internal */
@@ -97,11 +108,11 @@ export class Locator {
 
   /** Replaces the element's value. Pass `ctx.secrets.ref(name)` for secrets: the driver injects the value. */
   async fill(value: TextOrSecret, options?: LocatorOptions): Promise<void> {
-    await this.act("fill", this.engine.fill(value, options));
+    await this.act("fill", this.engine.fill(value, options), isSecret(value));
   }
 
   async type(text: TextOrSecret, options?: LocatorOptions): Promise<void> {
-    await this.act("type", this.engine.type(text, options));
+    await this.act("type", this.engine.type(text, options), isSecret(text));
   }
 
   async press(key: string, options?: LocatorOptions): Promise<void> {
@@ -142,7 +153,9 @@ export class Locator {
     return this.act("read", this.engine.read(property, options));
   }
 
-  private async act(action: ActionRequest["kind"], pending: Promise<ActionResult>): Promise<unknown> {
+  private async act(action: ActionRequest["kind"], pending: Promise<ActionResult>, secret = false): Promise<unknown> {
+    const location = this.onAction ? callerLocation() : undefined; // before any await: the caller is on the stack
+    const extra = { ...(location ? { location } : {}), ...(secret ? { secret } : {}) };
     const started = performance.now();
     const safeSelector = this.mask(this.selector);
     let result: ActionResult;
@@ -157,6 +170,7 @@ export class Locator {
         ok: false,
         durationMs,
         error: masked instanceof Error ? masked.message : String(masked),
+        ...extra,
       });
       throw masked; // e.g. LocatorTimeoutError, whose message carries the selector
     }
@@ -171,6 +185,7 @@ export class Locator {
         durationMs,
         error: failed.message,
         errorCode: result.error.code,
+        ...extra,
       });
       throw failed;
     }
@@ -179,6 +194,7 @@ export class Locator {
       selector: safeSelector,
       ok: true,
       durationMs,
+      ...extra,
     });
     return result.value;
   }

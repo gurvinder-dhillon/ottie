@@ -48,7 +48,8 @@
       "sdlc/requirements/_template-prd.md"
     ],
     "reference": [
-      "reference/sdk.md"
+      "reference/sdk.md",
+      "reference/trace-bundle.md"
     ],
     "research": [
       "research/code-first-rpa-blueprint.md"
