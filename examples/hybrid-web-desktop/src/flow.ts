@@ -37,7 +37,9 @@ export const hybridInvoice = workflow({
         await portal.locator("id=invoice-amount").fill(input.amount.toFixed(2));
         await portal.locator("id=api-secret").fill(ctx.secrets.ref("PORTAL_API_SECRET"));
         await portal.locator("role=button[name='Submit Invoice']").click();
-        return String(await portal.locator("id=submission-status").read());
+        const status = portal.locator("id=submission-status");
+        await status.waitFor({ hasText: input.invoice });
+        return String(await status.read());
       },
       {
         check: async () => {
@@ -69,8 +71,10 @@ export const hybridInvoice = workflow({
       await app.locator("role=textbox[name='Amount']").fill(input.amount.toFixed(2));
       await app.locator("role=textbox[name='API Secret']").fill(ctx.secrets.ref("PORTAL_API_SECRET"));
       await app.locator("role=button[name='Submit Invoice']").click();
-      // On macOS a label's accessible name is its text, so match the confirmation by its content.
-      return app.locator("role=text[name~='Submitted:']").textContent();
+      // On macOS a label's accessible name is its text, so wait for the confirmation text via waitFor.
+      const status = app.locator("role=text[name~='Submitted:']");
+      await status.waitFor({ hasText: input.invoice });
+      return status.textContent();
     });
 
     return { portal: recorded, desktop };

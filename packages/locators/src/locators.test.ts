@@ -384,4 +384,129 @@ describe("@taskwright/locators", () => {
       expect(calls.snapshot).toBe(0);
     });
   });
+
+  describe("waitFor({ state, hasText, timeoutMs }) (PH1-T27)", () => {
+    it("waits for visible, hidden, attached, detached, and hasText via snapshot polling", async () => {
+      let step = 0;
+      const driver: DriverProvider = {
+        id: "mock",
+        capabilities: { backgroundActions: true, skeletonDrill: false, nativeQueryPushdown: false, screenshots: false },
+        canHandle: () => 100,
+        listTargets: async () => [],
+        snapshot: async () => {
+          step++;
+          if (step === 1) {
+            return { snapshotId: "s1", root: node("@r", "window", { children: [] }) };
+          }
+          if (step === 2) {
+            return {
+              snapshotId: "s2",
+              root: node("@r", "window", {
+                children: [
+                  node("@st", "text", {
+                    automationId: "status",
+                    name: "Pending",
+                    states: { enabled: true, visible: false, focused: false },
+                  }),
+                ],
+              }),
+            };
+          }
+          if (step === 3) {
+            return {
+              snapshotId: "s3",
+              root: node("@r", "window", {
+                children: [
+                  node("@st", "text", {
+                    automationId: "status",
+                    name: "Recorded #1: INV-42",
+                    states: { enabled: true, visible: true, focused: false },
+                  }),
+                ],
+              }),
+            };
+          }
+          if (step === 4) {
+            return {
+              snapshotId: "s4",
+              root: node("@r", "window", {
+                children: [
+                  node("@st", "text", {
+                    automationId: "status",
+                    name: "Recorded #1: INV-42",
+                    states: { enabled: true, visible: false, focused: false },
+                  }),
+                ],
+              }),
+            };
+          }
+          return { snapshotId: `s${step}`, root: node("@r", "window", { children: [] }) };
+        },
+        perform: async (): Promise<ActionResult> => ({ ok: true }),
+      };
+
+      const status = createLocator(driver, "t1", "id=status", { timeoutMs: 1_000, pollIntervalMs: 5 });
+      await status.waitFor({ state: "attached" }); // step 1 -> empty, step 2 -> attached (hidden)
+      expect(step).toBe(2);
+      await status.waitFor({ state: "visible", hasText: /INV-\d+/ }); // step 3 -> visible + matches regex
+      expect(step).toBe(3);
+      await status.waitFor({ state: "hidden" }); // step 4 -> hidden
+      expect(step).toBe(4);
+      await status.waitFor({ state: "detached" }); // step 5 -> detached
+      expect(step).toBe(5);
+    });
+
+    it("throws a clear LocatorTimeoutError when state or hasText is not reached", async () => {
+      const driver: DriverProvider = {
+        id: "mock",
+        capabilities: { backgroundActions: true, skeletonDrill: false, nativeQueryPushdown: false, screenshots: false },
+        canHandle: () => 100,
+        listTargets: async () => [],
+        snapshot: async () => ({
+          snapshotId: "s1",
+          root: node("@r", "window", {
+            children: [node("@st", "text", { automationId: "status", name: "Still loading" })],
+          }),
+        }),
+        perform: async (): Promise<ActionResult> => ({ ok: true }),
+      };
+
+      const status = createLocator(driver, "t1", "id=status", { timeoutMs: 40, pollIntervalMs: 10 });
+      await expect(status.waitFor({ hasText: "Submitted" })).rejects.toThrow(LocatorTimeoutError);
+      await expect(status.waitFor({ hasText: "Submitted" })).rejects.toThrow(
+        /waiting for state "visible" matching "Submitted"/,
+      );
+      await expect(status.waitFor({ state: "detached" })).rejects.toThrow(
+        /waiting for state "detached".*still attached/,
+      );
+    });
+
+    it("pushes waitFor down to the driver when nativeQueryPushdown is true, and falls back when it returns false", async () => {
+      const calls = { waitFor: 0, snapshot: 0 };
+      const driver: DriverProvider = {
+        id: "pushdown-mock",
+        capabilities: { backgroundActions: true, skeletonDrill: false, nativeQueryPushdown: true, screenshots: false },
+        canHandle: () => 100,
+        listTargets: async () => [],
+        snapshot: async () => {
+          calls.snapshot++;
+          return {
+            snapshotId: "s1",
+            root: node("@r", "window", { children: [node("@st", "text", { name: "Done" })] }),
+          };
+        },
+        waitFor: async (_t, parsed) => {
+          calls.waitFor++;
+          return parsed.raw !== "role=text[name='Done']";
+        },
+        perform: async (): Promise<ActionResult> => ({ ok: true }),
+      };
+
+      await createLocator(driver, "t1", "id=status").waitFor({ hasText: "OK" });
+      expect(calls).toEqual({ waitFor: 1, snapshot: 0 });
+
+      await createLocator(driver, "t1", "role=text[name='Done']").waitFor({ hasText: "Done" });
+      expect(calls).toEqual({ waitFor: 2, snapshot: 1 });
+    });
+  });
 });
