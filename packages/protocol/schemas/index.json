@@ -33,10 +33,34 @@
       "title": "DriverProviderDescriptor"
     },
     {
+      "name": "journal-events-result",
+      "file": "journal-events-result.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/journal-events-result.schema.json",
+      "title": "JournalEventsResult"
+    },
+    {
+      "name": "journal-run-begin-result",
+      "file": "journal-run-begin-result.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/journal-run-begin-result.schema.json",
+      "title": "JournalRunBeginResult"
+    },
+    {
+      "name": "journal-step-decision",
+      "file": "journal-step-decision.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/journal-step-decision.schema.json",
+      "title": "JournalStepDecision"
+    },
+    {
       "name": "json-rpc-message",
       "file": "json-rpc-message.schema.json",
       "id": "https://taskwright.dev/schemas/v0.1.0/json-rpc-message.schema.json",
       "title": "JsonRpcMessage"
+    },
+    {
+      "name": "kernel-hello-result",
+      "file": "kernel-hello-result.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/kernel-hello-result.schema.json",
+      "title": "KernelHelloResult"
     },
     {
       "name": "kernel-rpc-request",

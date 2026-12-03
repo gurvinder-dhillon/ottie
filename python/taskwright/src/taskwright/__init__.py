@@ -29,8 +29,10 @@ from ._errors import (
     StrictModeViolationError,
     TaskwrightError,
 )
-from ._kernel import PROTOCOL_VERSION, KernelProcess, Transport
+from ._kernel import PROTOCOL_VERSION, AsyncKernelProcess, KernelProcess, Transport
+from ._protocol import ActionRequest, RunEvent, RunEventSummary, RunIdentity
 from ._runtime import (
+    AsyncRuntime,
     Completed,
     Failed,
     FlowContext,
@@ -47,6 +49,9 @@ from ._targets import DesktopApp, Locator, SecretRef, WebPage
 __all__ = [
     "PROTOCOL_VERSION",
     "ActionFailedError",
+    "ActionRequest",
+    "AsyncKernelProcess",
+    "AsyncRuntime",
     "Completed",
     "DesktopApp",
     "DriverUnavailableError",
@@ -61,6 +66,9 @@ __all__ = [
     "LocatorTimeoutError",
     "Paused",
     "PostConditionError",
+    "RunEvent",
+    "RunEventSummary",
+    "RunIdentity",
     "RunOutcome",
     "Runtime",
     "SecretRef",

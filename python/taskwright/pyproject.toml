@@ -7,7 +7,10 @@ description = "The Taskwright Python SDK: durable automation flows across web, d
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
-dependencies = []
+dependencies = [
+  # Validates the kernel protocol (models generated from its JSON Schemas) and flow inputs. MIT.
+  "pydantic>=2.14,<3",
+]
 keywords = ["taskwright", "rpa", "automation", "workflow", "sdk"]
 
 [project.urls]

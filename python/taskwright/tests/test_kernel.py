@@ -72,11 +72,12 @@ def test_a_python_flow_fills_and_submits_the_web_fixture_with_a_secret_it_never_
 
     submitted = [s for s in web_fixture.submissions() if s["invoiceNumber"] == "INV-PY-1"]
     assert len(submitted) == 1 and submitted[0]["apiSecret"] == SECRET and submitted[0]["amount"] == "12.50"
-    actions = [e for e in events if e["type"] == "action.completed"]
-    assert {e["action"] for e in actions} >= {"fill", "click", "waitFor", "read"}
-    assert all(e.get("step") == "submit" for e in actions)
-    assert all("test_kernel.py:" in e.get("location", "") for e in actions)
-    assert events[0]["project"] == "python-sdk" and events[0]["flow_id"] == "python.invoice"
+    # Events come back as protocol models generated from the JSON Schemas (RunEvent).
+    actions = [e for e in events if e.type == "action.completed"]
+    assert {e.action for e in actions} >= {"fill", "click", "waitFor", "read"}
+    assert all(e.step == "submit" for e in actions)
+    assert all("test_kernel.py:" in (e.location or "") for e in actions)
+    assert events[0].project == "python-sdk" and events[0].flow_id == "python.invoice"
     assert SECRET not in "".join(recording.replies)  # no secret value ever reached Python
 
 
@@ -125,3 +126,46 @@ def test_locator_errors_are_typed_and_masked(project: Path, web_fixture: Any, mo
     assert isinstance(outcome, Completed), outcome
     assert outcome.result["code"] == "LOCATOR_TIMEOUT"
     assert "timed out" in outcome.result["message"] and SECRET not in outcome.result["message"]
+
+
+@workflow(id="python.async-invoice", version="1.0.0")
+async def async_invoice(ctx, data):
+    page = await ctx.web.open(data["url"])
+
+    async def submit(_step):
+        await page.locator("id=invoice-number").fill(data["invoice"])
+        await page.locator("id=api-secret").fill(secrets.ref("PORTAL_API_SECRET"))
+        await page.locator("role=button[name='Submit Invoice']").click()
+        status = page.locator("id=submission-status")
+        await status.wait_for(has_text=data["invoice"])
+        return await status.text_content()
+
+    return await ctx.step("submit", submit, retry="never")
+
+
+def test_two_async_runtimes_run_flows_concurrently_on_their_own_kernels(
+    project: Path, web_fixture: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from taskwright import AsyncRuntime
+
+    monkeypatch.setenv("PORTAL_API_SECRET", SECRET)
+
+    async def one(invoice_number: str) -> Any:
+        async with AsyncRuntime(project="python-async", cwd=project) as runtime:
+            outcome = await runtime.run(
+                async_invoice, {"url": web_fixture.url, "invoice": invoice_number}, run_id=invoice_number
+            )
+            return outcome, await runtime.events(invoice_number)
+
+    async def main() -> list[Any]:
+        return list(await asyncio.gather(one("INV-ASYNC-1"), one("INV-ASYNC-2")))
+
+    results = asyncio.run(main())
+    for (outcome, events), number in zip(results, ["INV-ASYNC-1", "INV-ASYNC-2"], strict=True):
+        assert isinstance(outcome, Completed), outcome
+        assert number in outcome.result
+        assert any(e.type == "action.completed" and e.action == "fill" for e in events)
+    submitted = {s["invoiceNumber"] for s in web_fixture.submissions()}
+    assert {"INV-ASYNC-1", "INV-ASYNC-2"} <= submitted

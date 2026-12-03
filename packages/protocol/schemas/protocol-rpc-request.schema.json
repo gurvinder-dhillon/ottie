@@ -415,7 +415,8 @@
                     }
                   },
                   "required": ["kind"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "title": "ClickAction"
                 },
                 {
                   "type": "object",
@@ -447,7 +448,8 @@
                     }
                   },
                   "required": ["kind", "value"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "title": "FillAction"
                 },
                 {
                   "type": "object",
@@ -480,7 +482,8 @@
                     }
                   },
                   "required": ["kind", "text"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "title": "TypeAction"
                 },
                 {
                   "type": "object",
@@ -502,7 +505,8 @@
                     }
                   },
                   "required": ["kind", "key"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "title": "PressAction"
                 },
                 {
                   "type": "object",
@@ -516,7 +520,8 @@
                     }
                   },
                   "required": ["kind", "value"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "title": "SelectAction"
                 },
                 {
                   "type": "object",
@@ -530,7 +535,8 @@
                     }
                   },
                   "required": ["kind", "checked"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "title": "CheckAction"
                 },
                 {
                   "type": "object",
@@ -541,7 +547,8 @@
                     }
                   },
                   "required": ["kind"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "title": "HoverAction"
                 },
                 {
                   "type": "object",
@@ -552,7 +559,8 @@
                     }
                   },
                   "required": ["kind"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "title": "FocusAction"
                 },
                 {
                   "type": "object",
@@ -569,7 +577,8 @@
                     }
                   },
                   "required": ["kind"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "title": "ScrollAction"
                 },
                 {
                   "type": "object",
@@ -584,7 +593,8 @@
                     }
                   },
                   "required": ["kind"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "title": "ReadAction"
                 },
                 {
                   "type": "object",
@@ -606,7 +616,8 @@
                     }
                   },
                   "required": ["kind", "name"],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "title": "CustomAction"
                 }
               ]
             }

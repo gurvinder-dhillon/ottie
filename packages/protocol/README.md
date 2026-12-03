@@ -9,7 +9,7 @@ The versioned public contracts of Taskwright. Plugins, packs, drivers, SDKs and 
 - **Runs:** `RunIdentity` (project, environment, flow version, trigger, worker; ADR-007), `newRunId()` for run ids unique across machines, and the structured run events with their `model_calls` counter.
 - **The journal over RPC:** `journal/runBegin`, `journal/stepBegin`, `journal/stepProbed`, `journal/stepComplete` and `journal/runEnd`, so step bodies can run in Python (ADR-004 §2.6).
 - **The kernel protocol:** `kernel/hello`, and `target/*` and `locator/*` (`KERNEL_METHODS`, `KernelRpcRequestSchema`). SDK clients in other languages, the Python SDK first (PH1-T01), use it to drive pages and apps through `taskwright kernel --stdio`. It carries secret references, never values.
-- **JSON Schema:** every contract is published in `schemas/` for plugins and SDKs written in other languages.
+- **JSON Schema:** every contract is published in `schemas/` for plugins and SDKs written in other languages. The Python SDK's models are generated from them (`python/taskwright/scripts/generate_protocol.py`).
 - **Zod:** re-exported as `z`, so that plugins and Taskwright use the same Zod.
 
 ```ts

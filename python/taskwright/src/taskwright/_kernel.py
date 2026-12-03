@@ -9,6 +9,7 @@ How the kernel is found, in order:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import shutil
@@ -111,3 +112,66 @@ class KernelProcess:
             except subprocess.TimeoutExpired:
                 self._proc.kill()
                 self._proc.wait()
+
+
+class AsyncKernelProcess:
+    """A running kernel for asyncio code. Start it with ``await AsyncKernelProcess.start(...)``."""
+
+    def __init__(self, proc: asyncio.subprocess.Process) -> None:
+        self._proc = proc
+        self._next_id = 0
+        self._lock = asyncio.Lock()
+        self.drivers: list[str] = []
+        #: Marks the transport as asynchronous: its `request` returns an awaitable.
+        self.is_async = True
+
+    @classmethod
+    async def start(cls, cwd: str | os.PathLike[str] | None = None, db: str | None = None) -> AsyncKernelProcess:
+        args = [*kernel_command(), "kernel", "--stdio", *(["--db", db] if db else [])]
+        proc = await asyncio.create_subprocess_exec(
+            *args, cwd=cwd, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=None
+        )
+        kernel = cls(proc)
+        hello = await kernel.request(
+            "kernel/hello", {"client": "taskwright-python-async", "protocolVersion": PROTOCOL_VERSION}
+        )
+        if hello.get("protocolVersion") != PROTOCOL_VERSION:
+            await kernel.close()
+            raise KernelError(
+                f"the kernel speaks protocol {hello.get('protocolVersion')}, this SDK speaks {PROTOCOL_VERSION}",
+                "INVALID",
+            )
+        kernel.drivers = list(hello.get("drivers", []))
+        return kernel
+
+    async def request(self, method: str, params: dict[str, Any]) -> Any:
+        async with self._lock:
+            if self._proc.stdin is None or self._proc.stdout is None or self._proc.returncode is not None:
+                raise KernelError("the kernel process has exited", "INVALID")
+            self._next_id += 1
+            request_id = self._next_id
+            message = json.dumps({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params})
+            self._proc.stdin.write(message.encode("utf-8") + b"\n")
+            await self._proc.stdin.drain()
+            line = await self._proc.stdout.readline()
+            if not line:
+                raise KernelError("the kernel closed the connection", "INVALID")
+            reply = json.loads(line)
+        if reply.get("id") != request_id:
+            raise KernelError(f"out-of-order reply from the kernel: {reply.get('id')} for {request_id}", "INVALID")
+        if "error" in reply:
+            error = reply["error"]
+            data = error.get("data") or {}
+            raise kernel_error(str(error.get("message", "kernel error")), data.get("code"))
+        return reply.get("result")
+
+    async def close(self) -> None:
+        """Closes stdin: the kernel closes every page and app it opened, then exits."""
+        if self._proc.returncode is None:
+            if self._proc.stdin:
+                self._proc.stdin.close()
+            try:
+                await asyncio.wait_for(self._proc.wait(), timeout=30)
+            except TimeoutError:
+                self._proc.kill()
+                await self._proc.wait()

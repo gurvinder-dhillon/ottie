@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://taskwright.dev/schemas/v0.1.0/journal-run-begin-result.schema.json",
+  "title": "JournalRunBeginResult",
+  "x-protocol-version": "0.1.0",
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["running", "completed", "paused", "failed"]
+    },
+    "resumed": {
+      "type": "boolean"
+    },
+    "result": {
+      "$ref": "#/$defs/__schema0"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "pausedStep": {
+      "type": "string"
+    }
+  },
+  "required": ["status", "resumed"],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/__schema0"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/__schema0"
+          }
+        }
+      ]
+    }
+  }
+}
