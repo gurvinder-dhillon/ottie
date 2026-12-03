@@ -4,18 +4,11 @@
 import { hostname } from "node:os";
 import type { TaskwrightKernel } from "@taskwright/core";
 import { RunIdentitySchema } from "@taskwright/protocol";
-import type {
-  DriverProvider,
-  RunEvent,
-  RunEventSummary,
-  RunIdentity,
-  RunTrigger,
-  TargetDescriptor,
-  z,
-} from "@taskwright/protocol";
+import type { RunEvent, RunEventSummary, RunIdentity, RunTrigger, z } from "@taskwright/protocol";
 import { assertJson, getExecutor } from "@taskwright/journal";
 import type { Json, RunOutcome, StepContext, StepOptions, WorkflowContext } from "@taskwright/journal";
-import { locatorOn, maskError } from "./locator.js";
+import { maskError } from "./locator.js";
+import { launchDesktopApp, openWebPage } from "./targets.js";
 import type { LocatorActionObserver } from "./locator.js";
 import type { DesktopApp, FlowContext, FlowStepOptions, LaunchOptions, WebPage, Workflow } from "./workflow.js";
 
@@ -46,17 +39,6 @@ export class PostConditionError extends Error {
   constructor(readonly step: string) {
     super(`postCondition of step "${step}" is false after the step ran`);
     this.name = "PostConditionError";
-  }
-}
-
-/** The flow needs a driver that is not loaded, or a loaded driver cannot open targets. */
-export class DriverUnavailableError extends Error {
-  constructor(kind: "web" | "desktop", driverId: string, need: string) {
-    super(
-      `ctx.${kind} needs the "${driverId}" driver with ${need}(). Load it into the kernel first, ` +
-        `for example ${kind === "web" ? "@taskwright/provider-playwright" : "@taskwright/provider-agent-desktop"}.`,
-    );
-    this.name = "DriverUnavailableError";
   }
 }
 
@@ -97,28 +79,6 @@ export interface Runtime {
 
 /** Name of the journaled step that records a run's input. Step names starting with `$` are reserved. */
 export const INPUT_STEP = "$input";
-
-interface WebDriver extends DriverProvider {
-  getPage?(targetId: string): unknown;
-  openPage(url?: string): Promise<TargetDescriptor>;
-  closePage(targetId: string): Promise<void>;
-  navigate(targetId: string, url: string): Promise<void>;
-}
-
-interface DesktopDriver extends DriverProvider {
-  launchApp(app: string, options?: Record<string, unknown>): Promise<TargetDescriptor>;
-  closeApp(targetId: string, options?: { force?: boolean }): Promise<void>;
-}
-
-function has<K extends string>(
-  driver: DriverProvider | undefined,
-  ...methods: K[]
-): driver is DriverProvider & Record<K, unknown> {
-  return (
-    driver !== undefined &&
-    methods.every((m) => typeof (driver as unknown as Record<string, unknown>)[m] === "function")
-  );
-}
 
 /** JSON with sorted keys, so equal inputs compare equal whatever their key order. */
 function canonical(value: Json): string {
@@ -185,6 +145,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                 });
               };
 
+            const hooks = { mask, observe: observeAction };
             const ctx: FlowContext = {
               runId,
               step: (<T extends Json>(
@@ -211,54 +172,22 @@ export function createRuntime(options: RuntimeOptions): Runtime {
               }) as FlowContext["step"],
               web: {
                 async open(url: string): Promise<WebPage> {
-                  const driver = kernel.getDriver(webId);
-                  if (!has(driver, "openPage", "closePage", "navigate"))
-                    throw new DriverUnavailableError("web", webId, "openPage");
-                  const web = driver as unknown as WebDriver;
-                  const target = await web.openPage(url);
-                  let closed = false;
-                  const close = async () => {
-                    if (closed) return;
-                    closed = true;
-                    await web.closePage(target.id);
-                  };
-                  scope.defer(close);
-                  const onAction = observeAction(target.id);
-                  return {
-                    target,
-                    locator: (selector, locatorOptions) =>
-                      locatorOn(web, target.id, selector, mask, locatorOptions, onAction),
-                    goto: (to) => web.navigate(target.id, to),
-                    close,
-                    playwright: <P>() => {
-                      const raw = web.getPage?.(target.id);
-                      if (!raw) throw new Error(`the "${webId}" driver does not expose a Playwright page`);
-                      return raw as P;
-                    },
-                  };
+                  const page = await openWebPage(kernel.getDriver(webId), webId, url, hooks);
+                  scope.defer(page.close);
+                  return page;
                 },
               },
               desktop: {
                 async launch(app: string, launchOptions: LaunchOptions = {}): Promise<DesktopApp> {
-                  const driver = kernel.getDriver(desktopId);
-                  if (!has(driver, "launchApp", "closeApp"))
-                    throw new DriverUnavailableError("desktop", desktopId, "launchApp");
-                  const desktop = driver as unknown as DesktopDriver;
-                  const target = await desktop.launchApp(app, { ...launchOptions });
-                  let closed = false;
-                  const close = async () => {
-                    if (closed) return;
-                    closed = true;
-                    await desktop.closeApp(target.id);
-                  };
-                  scope.defer(close); // AGENTS.md §7: apps the flow launched are always closed
-                  const onAction = observeAction(target.id);
-                  return {
-                    target,
-                    locator: (selector, locatorOptions) =>
-                      locatorOn(desktop, target.id, selector, mask, locatorOptions, onAction),
-                    close,
-                  };
+                  const desktop = await launchDesktopApp(
+                    kernel.getDriver(desktopId),
+                    desktopId,
+                    app,
+                    launchOptions,
+                    hooks,
+                  );
+                  scope.defer(desktop.close); // AGENTS.md §7: apps the flow launched are always closed
+                  return desktop;
                 },
               },
               secrets: { ref: (name: string) => kernel.secrets.ref(name) },

@@ -36,16 +36,35 @@
     "@taskwright/core": "workspace:*",
     "@taskwright/journal": "workspace:*",
     "@taskwright/locators": "workspace:*",
-    "@taskwright/protocol": "workspace:*"
+    "@taskwright/protocol": "workspace:*",
+    "@taskwright/secrets-env": "workspace:*"
   },
   "devDependencies": {
+    "@taskwright/provider-agent-desktop": "workspace:*",
     "@taskwright/provider-playwright": "workspace:*",
     "playwright": "1.65.2"
+  },
+  "peerDependencies": {
+    "@taskwright/provider-agent-desktop": "workspace:*",
+    "@taskwright/provider-playwright": "workspace:*",
+    "playwright": "^1.65.0"
+  },
+  "peerDependenciesMeta": {
+    "@taskwright/provider-agent-desktop": {
+      "optional": true
+    },
+    "@taskwright/provider-playwright": {
+      "optional": true
+    },
+    "playwright": {
+      "optional": true
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --exclude 'src/**/*.browser.test.ts'",
-    "test:browser": "vitest run src/sdk.browser.test.ts"
+    "test": "vitest run --exclude 'src/**/*.browser.test.ts' --exclude 'src/**/*.macos.test.ts'",
+    "test:browser": "vitest run browser.test.ts",
+    "test:macos": "vitest run src/library.macos.test.ts"
   }
 }
