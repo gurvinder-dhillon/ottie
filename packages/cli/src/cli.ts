@@ -17,7 +17,7 @@ const HELP_TEXT = `taskwright — local CLI for Taskwright automations
 
 Usage:
   taskwright init [dir] [--force]
-  taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--env <name>] [--export <name>] [--db <path>] [--trace] [--json] [--events]
+  taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--env <name>] [--export <name>] [--db <path>] [--trace] [--update-lockfile] [--json] [--events]
   taskwright runs [run-id] [--project <name>] [--env <name>] [--status <status>] [--parent <run-id>] [--db <path>] [--json] [--events]
   taskwright dev [--port <port>] [--host <host>] [--db <path>]
 `;
@@ -73,6 +73,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
             export: { type: "string" },
             db: { type: "string" },
             trace: { type: "boolean", default: false },
+            "update-lockfile": { type: "boolean", default: false },
             json: { type: "boolean", default: false },
             events: { type: "boolean", default: false },
           },
@@ -100,6 +101,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           ...(parsed.values.env !== undefined ? { environment: parsed.values.env } : {}),
           // Trace bundles live next to the journal: .taskwright/traces/<run id>/ (PH1-T09).
           ...(parsed.values.trace ? { traceDir: traceDirFor(cwd, parsed.values.db) } : {}),
+          ...(parsed.values["update-lockfile"] ? { updateLockfile: true } : {}),
         });
 
         if (parsed.values.json) {

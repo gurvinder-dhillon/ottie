@@ -29,3 +29,7 @@ session.record("fill-form", "Invoice Number", {
 
 saveLockfile("flows/invoice-entry.flow.ts", session.toLockfile());
 ```
+
+## Healing rung 1 (PH1-T03)
+
+`findByFingerprint(root, fingerprint)` finds a target whose selector broke. It tries the fingerprint's other clues in order: automation id, accessible name, label, nearby anchors, then structural path. It returns a match only if exactly one node with the same role fits a clue; it stops at the first ambiguous clue and never calls a model. The runtime's rules (post-condition, no writes outside local development) are in ADR-005 §6.

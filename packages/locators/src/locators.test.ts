@@ -510,3 +510,60 @@ describe("@taskwright/locators", () => {
     });
   });
 });
+
+describe("heal hook (PH1-T03)", () => {
+  const states = { enabled: true, visible: true, focused: false };
+  function app(children: UiNode[]) {
+    const clicked: string[] = [];
+    const driver: DriverProvider = {
+      id: "fake",
+      capabilities: { backgroundActions: true, skeletonDrill: false, nativeQueryPushdown: false, screenshots: false },
+      canHandle: () => 0,
+      listTargets: async () => [],
+      snapshot: async () => ({
+        snapshotId: "s",
+        root: { ref: "@root", role: "window", name: "App", states, hasChildren: true, children },
+      }),
+      perform: async (_t: string, ref: string, action: ActionRequest): Promise<ActionResult> => {
+        clicked.push(`${action.kind}:${ref}`);
+        return { ok: true };
+      },
+    };
+    return { driver, clicked };
+  }
+  const save: UiNode = { ref: "@save", role: "button", name: "Save", states, hasChildren: false };
+
+  it("is asked only after the selector has matched nothing, and its node is acted on", async () => {
+    const { driver, clicked } = app([save]);
+    let asked = 0;
+    const heal = {
+      afterMs: 20,
+      find: (root: UiNode) => {
+        asked++;
+        return root.children?.[0];
+      },
+    };
+    await createLocator(driver, "t", "role=button[name='Save']", { heal }).click({ timeoutMs: 500 });
+    expect(asked).toBe(0); // the selector matched: no heal
+
+    const started = Date.now();
+    await createLocator(driver, "t", "role=button[name='Store']", { heal }).click({ timeoutMs: 500 });
+    expect(asked).toBe(1);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(20);
+    expect(clicked).toEqual(["click:@save", "click:@save"]);
+  });
+
+  it("times out as usual when the hook finds nothing, and derived locators never inherit it", async () => {
+    const { driver } = app([save]);
+    let asked = 0;
+    const heal = { afterMs: 0, find: () => (asked++, undefined) };
+    await expect(createLocator(driver, "t", "id=gone", { heal }).click({ timeoutMs: 120 })).rejects.toBeInstanceOf(
+      LocatorTimeoutError,
+    );
+    expect(asked).toBeGreaterThan(0);
+    const seen = asked;
+    const child = createLocator(driver, "t", "role=window", { heal }).locator("id=gone");
+    await expect(child.click({ timeoutMs: 120 })).rejects.toBeInstanceOf(LocatorTimeoutError);
+    expect(asked).toBe(seen);
+  });
+});

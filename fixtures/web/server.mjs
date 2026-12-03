@@ -12,47 +12,7 @@ export async function startWebFixtureServer() {
 
     if (req.method === "GET" && url.pathname === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      res.end(`<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <title>Taskwright Web Fixture</title>
-</head>
-<body>
-  <main>
-    <h1>Invoice Portal</h1>
-    <form id="invoice-form" method="POST" action="/submit">
-      <label for="invoice-number">Invoice Number</label>
-      <input id="invoice-number" name="invoiceNumber" data-testid="invoice-number" type="text" />
-
-      <label for="invoice-amount">Amount</label>
-      <input id="invoice-amount" name="amount" data-testid="invoice-amount" type="text" />
-
-      <label for="api-secret">API Secret</label>
-      <input id="api-secret" name="apiSecret" data-testid="api-secret" type="password" />
-
-      <label for="department">Department</label>
-      <select id="department" name="department" data-testid="department">
-        <option value="finance">Finance</option>
-        <option value="operations">Operations</option>
-        <option value="engineering">Engineering</option>
-      </select>
-
-      <label>
-        <input id="auto-approve" name="autoApprove" data-testid="auto-approve" type="checkbox" value="yes" />
-        Auto-approve
-      </label>
-
-      <button type="submit" data-testid="submit-invoice">Submit Invoice</button>
-    </form>
-
-    <nav aria-label="Portal Navigation">
-      <a href="/reports" data-testid="nav-reports">Go to Reports</a>
-      <a href="/download/invoices.csv" download="invoices.csv" data-testid="download-csv">Download CSV</a>
-    </nav>
-  </main>
-</body>
-</html>`);
+      res.end(invoicePage(url.searchParams.get("variant") ?? ""));
       return;
     }
 
@@ -138,4 +98,65 @@ export async function startWebFixtureServer() {
     submissions,
     close: () => new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve()))),
   };
+}
+
+/**
+ * The invoice form. `?variant=` serves UI mutations for healing tests (PH1-T03), each breaking one kind of selector:
+ *   renamed-id   the invoice number field's id and test id change (label unchanged)
+ *   relabelled   the amount field's label changes (id unchanged)
+ *   moved        the invoice number field moves to the end of the form and its id changes (label unchanged)
+ *   ambiguous    the invoice number id changes and a second field gets the same label (must NOT be healed)
+ */
+function invoicePage(variant) {
+  const invoiceId = ["renamed-id", "moved", "ambiguous"].includes(variant) ? "invoice-no" : "invoice-number";
+  const amountLabel = variant === "relabelled" ? "Total amount" : "Amount";
+  const invoiceField = `
+      <label for="${invoiceId}">Invoice Number</label>
+      <input id="${invoiceId}" name="invoiceNumber" data-testid="${invoiceId}" type="text" />
+`;
+  const twin =
+    variant === "ambiguous"
+      ? `
+      <label for="invoice-copy">Invoice Number</label>
+      <input id="invoice-copy" name="invoiceCopy" data-testid="invoice-copy" type="text" />
+`
+      : "";
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Taskwright Web Fixture</title>
+</head>
+<body>
+  <main>
+    <h1>Invoice Portal</h1>
+    <form id="invoice-form" method="POST" action="/submit">${variant === "moved" ? "" : invoiceField}${twin}
+      <label for="invoice-amount">${amountLabel}</label>
+      <input id="invoice-amount" name="amount" data-testid="invoice-amount" type="text" />
+
+      <label for="api-secret">API Secret</label>
+      <input id="api-secret" name="apiSecret" data-testid="api-secret" type="password" />
+
+      <label for="department">Department</label>
+      <select id="department" name="department" data-testid="department">
+        <option value="finance">Finance</option>
+        <option value="operations">Operations</option>
+        <option value="engineering">Engineering</option>
+      </select>
+${variant === "moved" ? `      <fieldset><legend>Reference</legend>${invoiceField}      </fieldset>\n` : ""}
+      <label>
+        <input id="auto-approve" name="autoApprove" data-testid="auto-approve" type="checkbox" value="yes" />
+        Auto-approve
+      </label>
+
+      <button type="submit" data-testid="submit-invoice">Submit Invoice</button>
+    </form>
+
+    <nav aria-label="Portal Navigation">
+      <a href="/reports" data-testid="nav-reports">Go to Reports</a>
+      <a href="/download/invoices.csv" download="invoices.csv" data-testid="download-csv">Download CSV</a>
+    </nav>
+  </main>
+</body>
+</html>`;
 }

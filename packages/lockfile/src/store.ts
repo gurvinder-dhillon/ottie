@@ -78,6 +78,8 @@ export interface LockfileSessionOptions {
 export interface LockfileSession {
   record(stepName: string, targetName: string, target: RecordTargetInput): LockfileFingerprint;
   get(stepName: string, targetName: string): LockfileFingerprint | undefined;
+  /** Stores a fingerprint as is, e.g. one a heal produced (PH1-T03). */
+  put(stepName: string, targetName: string, fingerprint: LockfileFingerprint): void;
   resolve(stepName: string, targetName: string, root: UiNode): ResolvedLockfileTarget | undefined;
   renameKey(oldStep: string, oldTarget: string, newStep: string, newTarget: string): boolean;
   toLockfile(): SelectorLockfile;
@@ -126,6 +128,10 @@ export function createLockfileSession(options: LockfileSessionOptions): Lockfile
 
     get(stepName: string, targetName: string): LockfileFingerprint | undefined {
       return entries.get(lockfileKey(stepName, targetName));
+    },
+
+    put(stepName: string, targetName: string, fingerprint: LockfileFingerprint): void {
+      entries.set(lockfileKey(stepName, targetName), fingerprint);
     },
 
     resolve(stepName: string, targetName: string, root: UiNode): ResolvedLockfileTarget | undefined {

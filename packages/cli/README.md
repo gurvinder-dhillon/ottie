@@ -32,6 +32,7 @@ Options:
 - `--db <path>` — SQLite journal path (default `.taskwright/journal.db`)
 - `--json` — print compact JSON output
 - `--events` — also output the compact JSONL event stream
+- `--update-lockfile` — local development only: record selector fingerprints and write accepted heals to the flow's lockfile (`flows/x.mjs` → `flows/x.lock.json`, ADR-005). Without it, the lockfile is only read. Broken selectors still heal in steps with a `postCondition`, and the heals are recorded in the run's events, never written.
 - `--trace` — write a trace bundle to `.taskwright/traces/<run id>/`, next to the journal. `--json` reports its path as `trace`. See [Trace Bundle Format](../../docs/reference/trace-bundle.md).
 
 ### `taskwright runs [run-id] [options]`

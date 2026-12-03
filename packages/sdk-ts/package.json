@@ -36,6 +36,7 @@
     "@taskwright/core": "workspace:*",
     "@taskwright/journal": "workspace:*",
     "@taskwright/locators": "workspace:*",
+    "@taskwright/lockfile": "workspace:*",
     "@taskwright/protocol": "workspace:*",
     "@taskwright/secrets-env": "workspace:*",
     "@taskwright/trace": "workspace:*"

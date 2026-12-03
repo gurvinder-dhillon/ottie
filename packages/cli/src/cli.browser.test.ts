@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -97,4 +97,56 @@ describe("@taskwright/cli web flow via init config (PH0-T24)", () => {
       else process.env["PORTAL_API_SECRET"] = prevSecret;
     }
   }, 60_000);
+});
+
+describe("@taskwright/cli healing with the flow's lockfile (PH1-T03)", () => {
+  it("records the lockfile with --update-lockfile, then heals a renamed field without writing it", async () => {
+    const project = mkdtempSync(join(tmpdir(), "tw-cli-heal-"));
+    try {
+      expect((await captureCli(["init"], project)).code).toBe(0);
+      writeFileSync(
+        join(project, "flows", "heal.mjs"),
+        `export default {
+          id: "example.heal",
+          input: { safeParse: (v) => ({ success: true, data: v ?? {} }) },
+          async run(ctx, input) {
+            const page = await ctx.web.open(input.url);
+            return ctx.step(
+              "submit",
+              async () => {
+                await page.locator("id=invoice-number").fill(input.invoice);
+                await page.locator("role=button[name='Submit Invoice']").click();
+                return String(await page.locator("id=submission-status").read("text"));
+              },
+              { postCondition: (text) => text.includes(input.invoice) },
+            );
+          },
+        };\n`,
+        "utf8",
+      );
+      const run = (url: string, invoice: string, ...flags: string[]) =>
+        captureCli(
+          ["run", "flows/heal.mjs", "--input", JSON.stringify({ url, invoice }), "--json", "--events", ...flags],
+          project,
+        );
+
+      const recorded = await run(fixture.url, "INV-CLI-REC", "--update-lockfile");
+      expect(recorded.code, recorded.stderr).toBe(0);
+      const lockPath = join(project, "flows", "heal.lock.json");
+      const lock = readFileSync(lockPath, "utf8");
+      expect(lock).toContain('"submit / invoice-number"');
+
+      const healed = await run(`${fixture.url}?variant=renamed-id`, "INV-CLI-HEAL");
+      expect(healed.code, healed.stderr).toBe(0);
+      const out = JSON.parse(healed.stdout) as {
+        status: string;
+        events: Array<{ type: string; heal_strategy?: string }>;
+      };
+      expect(out.status).toBe("completed");
+      expect(out.events.filter((e) => e.type === "heal.accepted").map((e) => e.heal_strategy)).toEqual(["name"]);
+      expect(readFileSync(lockPath, "utf8")).toBe(lock);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  }, 120_000);
 });

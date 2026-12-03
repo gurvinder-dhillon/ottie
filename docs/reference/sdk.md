@@ -307,6 +307,22 @@ A web page opened in library mode. Close it, or declare it with `await using`, t
 interface LibraryPage extends WebPage, AsyncDisposable {}
 ```
 
+### LockfileOptions
+
+```ts
+interface LockfileOptions {
+  /** The flow's file; its lockfile sits next to it (`invoice.flow.ts` → `invoice.lock.json`, ADR-005 §2.1). */
+  readonly flowPath: string;
+  /** Environment overlay to read (`invoice.lock.staging.json`, ADR-005 §2.5). */
+  readonly environment?: string;
+  /**
+   * Local development only: record a fingerprint for every target a step acts on, and write accepted heals to the
+   * working copy (ADR-005 §7). Off by default, so production runs never change the committed lockfile.
+   */
+  readonly update?: boolean;
+}
+```
+
 ### RunOptions
 
 ```ts
@@ -315,6 +331,8 @@ interface RunOptions {
   readonly runId: string;
   /** What started the run (default `{ kind: "sdk" }`); the CLI uses `cli`, schedules `schedule`, and so on. */
   readonly trigger?: RunTrigger;
+  /** The flow's selector lockfile, for healing broken selectors (ADR-005, PH1-T03). */
+  readonly lockfile?: LockfileOptions;
 }
 ```
 

@@ -17,6 +17,14 @@ export const RunEventTypeSchema = z.enum([
   "action.completed",
   "action.failed",
   "model.called",
+  /** Healing (PH1-T03): a broken selector was matched through its lockfile fingerprint. */
+  "action.healed",
+  /** The heal's step passed its postCondition: the heal counts (ADR-005 §7). */
+  "heal.accepted",
+  /** The heal's step failed or its postCondition was false: the heal does not count. */
+  "heal.rejected",
+  /** A heal was possible but not used, e.g. the step declares no postCondition. */
+  "heal.skipped",
 ]);
 
 export type RunEventType = z.infer<typeof RunEventTypeSchema>;
@@ -39,6 +47,9 @@ export const RunEventInputSchema = z.object({
   model: z.string().min(1).optional(),
   /** Where in the flow's source the action was called, as `file:line:column` (PH1-T09). */
   location: z.string().min(1).optional(),
+  /** Healing: the lockfile key (`<step> / <target>`) and the fingerprint strategy that matched. */
+  lock_key: z.string().min(1).optional(),
+  heal_strategy: z.string().min(1).optional(),
   /** Model usage and cost on `model.called` events, summed in the run summary and the trace bundle (PH1-T09). */
   input_tokens: z.number().int().nonnegative().optional(),
   output_tokens: z.number().int().nonnegative().optional(),
@@ -148,6 +159,11 @@ export function summarizeRunEvents(events: readonly RunEvent[], runId?: string):
       case "action.failed":
         actionsFailed += 1;
         if (ev.error) lastError = ev.error;
+        break;
+      case "action.healed":
+      case "heal.accepted":
+      case "heal.rejected":
+      case "heal.skipped":
         break;
       case "model.called":
         if (ev.cost_usd !== undefined) costUsd = (costUsd ?? 0) + ev.cost_usd;
