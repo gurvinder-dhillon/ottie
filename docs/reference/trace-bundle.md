@@ -46,4 +46,11 @@ The time-travel viewer is planned to reuse Playwright's ideas (PH1-T10, study on
 
 ## OpenTelemetry
 
-Exporting runs, steps and actions as OpenTelemetry spans is the second half of PH1-T09, through the `trace` service (ADR-006).
+The `trace` service (ADR-006) receives every finished run attempt: the masked events of the attempt, its summary, the run identity and the bundle folder. `@taskwright/trace-otel` implements it with the official `@opentelemetry/api`, and turns each attempt into nested spans:
+
+- one span for the run;
+- one for each step;
+- one for each action, with the flow's code location;
+- one for each model call, with tokens and cost.
+
+The application chooses the OpenTelemetry SDK and exporter. See [`plugins/trace-otel`](https://github.com/gurvinder-dhillon/taskwright/tree/main/plugins/trace-otel). An exporter that fails never changes a run's outcome.
