@@ -225,7 +225,7 @@ describe("@taskwright/cli (PH0-T12)", () => {
     const out3 = execFileSync(process.execPath, [cliBin, "runs"], { cwd: dir, encoding: "utf8" });
     expect(out3).toContain("subproc-1");
     expect(out3).toContain("completed");
-  });
+  }, 30_000); // four Node subprocesses: ~0.5 s locally, 4.4-5 s on hosted runners (was the 5 s default)
 
   it("records project, environment and the cli trigger on runs, and filters runs on them (PH0-T23)", async () => {
     const root = tempDir();
