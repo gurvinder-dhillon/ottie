@@ -43,6 +43,13 @@ export interface WebPage {
   locator(selector: string, options?: LocatorOptions): Locator;
   goto(url: string): Promise<void>;
   close(): Promise<void>;
+  /**
+   * The raw Playwright `Page` behind this target, for existing Playwright code (PH1-T33). Use it inside `ctx.step`,
+   * so the step is journaled and replays on resume. Secrets still go through `locator(...).fill(ctx.secrets.ref(...))`:
+   * the raw page never sees them. Example: `const pw = page.playwright<import("playwright").Page>()`.
+   * Throws if the web driver is not Playwright.
+   */
+  playwright<P = unknown>(): P;
 }
 
 /** An app launched by `ctx.desktop.launch`. Taskwright only acts on apps it launched; it closes when the run ends. */
