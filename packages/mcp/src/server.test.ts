@@ -1,7 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { PassThrough } from "node:stream";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { TaskwrightKernel } from "@taskwright/core";
 import { getExecutor, journalExecutorPlugin } from "@taskwright/journal";
@@ -13,7 +16,14 @@ import type {
   SnapshotResult,
   TargetDescriptor,
 } from "@taskwright/protocol";
-import { McpStdioClient, createAuthoringMcpServer, serveAuthoringMcp } from "./index.js";
+import { createAuthoringMcpServer } from "./index.js";
+
+const here = fileURLToPath(new URL(".", import.meta.url));
+const binPath = resolve(here, "../dist/bin.js");
+
+function structured(result: Record<string, unknown>): Record<string, unknown> {
+  return (result["structuredContent"] ?? {}) as Record<string, unknown>;
+}
 
 const dirs: string[] = [];
 
@@ -160,36 +170,37 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
       allowedOrigins: ["http://127.0.0.1:4100"],
     });
 
-    const clientToServer = new PassThrough();
-    const serverToClient = new PassThrough();
-    const serving = serveAuthoringMcp(server, clientToServer, serverToClient);
-    const client = new McpStdioClient(clientToServer, serverToClient);
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "taskwright-mcp-test", version: "0.0.1" });
 
     try {
-      const init = await client.initialize();
-      expect(init.serverInfo.name).toBe("@taskwright/mcp");
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+      expect(client.getServerVersion()?.name).toBe("@taskwright/mcp");
 
-      const tools = await client.listTools();
+      const { tools } = await client.listTools();
       expect(tools.map((t) => t.name)).toEqual(["snapshot", "try_step", "run"]);
 
       // Threat Model T2: non-allow-listed URL and targetId MUST be rejected.
-      const deniedUrl = await client.callTool("snapshot", { url: "https://evil.example/secret" });
+      const deniedUrl = await client.callTool({ name: "snapshot", arguments: { url: "https://evil.example/secret" } });
       expect(deniedUrl.isError).toBe(true);
-      expect(deniedUrl.structuredContent?.["code"]).toBe("TARGET_NOT_ALLOWED");
+      expect(structured(deniedUrl)["code"]).toBe("TARGET_NOT_ALLOWED");
 
-      const deniedTarget = await client.callTool("try_step", {
-        targetId: blockedTarget.id,
-        action: "click",
-        selector: "role=button[name='Submit Invoice']",
+      const deniedTarget = await client.callTool({
+        name: "try_step",
+        arguments: {
+          targetId: blockedTarget.id,
+          action: "click",
+          selector: "role=button[name='Submit Invoice']",
+        },
       });
       expect(deniedTarget.isError).toBe(true);
-      expect(deniedTarget.structuredContent?.["code"]).toBe("TARGET_NOT_ALLOWED");
+      expect(structured(deniedTarget)["code"]).toBe("TARGET_NOT_ALLOWED");
 
       // Snapshot an allow-listed origin (Threat Model T3 untrusted-data framing).
-      const snap = await client.callTool("snapshot", { url: "http://127.0.0.1:4100/portal" });
+      const snap = await client.callTool({ name: "snapshot", arguments: { url: "http://127.0.0.1:4100/portal" } });
       expect(snap.isError).toBeUndefined();
-      const targetId = String(snap.structuredContent?.["targetId"]);
-      const snapText = String(snap.structuredContent?.["snapshot"]);
+      const targetId = String(structured(snap)["targetId"]);
+      const snapText = String(structured(snap)["snapshot"]);
       expect(snapText).toContain("UNTRUSTED");
       expect(snapText).toContain("Invoice Number");
 
@@ -198,43 +209,55 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
       const invoiceRef = invoiceRefMatch?.[1];
       expect(invoiceRef).toBeTruthy();
 
-      const fillRes = await client.callTool("try_step", {
-        targetId,
-        action: "fill",
-        ref: invoiceRef,
-        value: "INV-MCP-1",
+      const fillRes = await client.callTool({
+        name: "try_step",
+        arguments: {
+          targetId,
+          action: "fill",
+          ref: invoiceRef,
+          value: "INV-MCP-1",
+        },
       });
       expect(fillRes.isError).toBeUndefined();
-      expect(fillRes.structuredContent).toMatchObject({ ok: true, journaled: false });
+      expect(structured(fillRes)).toMatchObject({ ok: true, journaled: false });
 
       // Click by selector via try_step, then read status.
-      const clickRes = await client.callTool("try_step", {
-        targetId,
-        action: "click",
-        selector: "role=button[name='Submit Invoice']",
+      const clickRes = await client.callTool({
+        name: "try_step",
+        arguments: {
+          targetId,
+          action: "click",
+          selector: "role=button[name='Submit Invoice']",
+        },
       });
       expect(clickRes.isError).toBeUndefined();
 
-      const readRes = await client.callTool("try_step", {
-        targetId,
-        action: "read",
-        selector: "id=status",
-        property: "value",
+      const readRes = await client.callTool({
+        name: "try_step",
+        arguments: {
+          targetId,
+          action: "read",
+          selector: "id=status",
+          property: "value",
+        },
       });
-      expect(readRes.structuredContent?.["value"]).toBe("Submitted INV-MCP-1");
+      expect(structured(readRes)["value"]).toBe("Submitted INV-MCP-1");
 
       // CRITICAL acceptance check: try_step MUST NOT journal anything.
       const executor = getExecutor(kernel.services);
       expect(await executor.listRuns()).toEqual([]);
 
       // `run` executes a workflow file through the durable runtime and journals it with model_calls == 0.
-      const runRes = await client.callTool("run", {
-        flowFile: "sample.flow.mjs",
-        input: { who: "MCP" },
-        runId: "mcp-run-1",
+      const runRes = await client.callTool({
+        name: "run",
+        arguments: {
+          flowFile: "sample.flow.mjs",
+          input: { who: "MCP" },
+          runId: "mcp-run-1",
+        },
       });
       expect(runRes.isError).toBeUndefined();
-      expect(runRes.structuredContent).toMatchObject({
+      expect(structured(runRes)).toMatchObject({
         runId: "mcp-run-1",
         outcome: { status: "completed", result: { hello: "MCP" } },
         summary: { model_calls: 0 },
@@ -244,9 +267,8 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
       expect(runsAfter).toHaveLength(1);
       expect(runsAfter[0]?.runId).toBe("mcp-run-1");
     } finally {
-      client.close();
-      clientToServer.end();
-      await serving;
+      await client.close();
+      await server.dispose();
       await kernel.dispose();
     }
   });
@@ -370,28 +392,29 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
       allowedApps: ["dev.taskwright.fixture.macos", "TaskwrightFixture"],
     });
 
-    const clientToServer = new PassThrough();
-    const serverToClient = new PassThrough();
-    const serving = serveAuthoringMcp(server, clientToServer, serverToClient);
-    const client = new McpStdioClient(clientToServer, serverToClient);
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "taskwright-mcp-test", version: "0.0.1" });
 
     try {
-      await client.initialize();
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
       // Threat Model T2: disallowed desktop app is rejected.
-      const deniedApp = await client.callTool("snapshot", { app: "Calculator" });
+      const deniedApp = await client.callTool({ name: "snapshot", arguments: { app: "Calculator" } });
       expect(deniedApp.isError).toBe(true);
-      expect(deniedApp.structuredContent?.["code"]).toBe("TARGET_NOT_ALLOWED");
+      expect(structured(deniedApp)["code"]).toBe("TARGET_NOT_ALLOWED");
 
       // 1. Skeleton snapshot of the large tree truncates deep children with a drill hint.
-      const skeleton = await client.callTool("snapshot", {
-        app: "dev.taskwright.fixture.macos",
-        appName: "TaskwrightFixture",
-        skeleton: true,
+      const skeleton = await client.callTool({
+        name: "snapshot",
+        arguments: {
+          app: "dev.taskwright.fixture.macos",
+          appName: "TaskwrightFixture",
+          skeleton: true,
+        },
       });
       expect(skeleton.isError).toBeUndefined();
-      const targetId = String(skeleton.structuredContent?.["targetId"]);
-      const skeletonText = String(skeleton.structuredContent?.["snapshot"]);
+      const targetId = String(structured(skeleton)["targetId"]);
+      const skeletonText = String(structured(skeleton)["snapshot"]);
       expect(skeletonText).toContain("drill rootRef=");
       expect(skeletonText).not.toContain("Invoice Number");
 
@@ -399,12 +422,15 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
       expect(drillMatch?.[1]).toBeTruthy();
 
       // 2. Drill into the truncated container using its short rootRef.
-      const drilled = await client.callTool("snapshot", {
-        targetId,
-        rootRef: drillMatch?.[1],
+      const drilled = await client.callTool({
+        name: "snapshot",
+        arguments: {
+          targetId,
+          rootRef: drillMatch?.[1],
+        },
       });
       expect(drilled.isError).toBeUndefined();
-      const drilledText = String(drilled.structuredContent?.["snapshot"]);
+      const drilledText = String(structured(drilled)["snapshot"]);
       expect(drilledText).toContain('textbox "Invoice Number"');
       expect(drilledText).toContain('button "Submit Invoice"');
 
@@ -415,21 +441,58 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
       expect(subRef).toBeTruthy();
 
       expect(
-        (await client.callTool("try_step", { targetId, action: "fill", ref: invRef, value: "INV-DESK-9" })).isError,
+        (
+          await client.callTool({
+            name: "try_step",
+            arguments: { targetId, action: "fill", ref: invRef, value: "INV-DESK-9" },
+          })
+        ).isError,
       ).toBeUndefined();
-      expect((await client.callTool("try_step", { targetId, action: "click", ref: subRef })).isError).toBeUndefined();
-      const readRes = await client.callTool("try_step", { targetId, action: "read", ref: invRef, property: "value" });
-      expect(readRes.structuredContent?.["value"]).toBe("INV-DESK-9");
+      expect(
+        (await client.callTool({ name: "try_step", arguments: { targetId, action: "click", ref: subRef } })).isError,
+      ).toBeUndefined();
+      const readRes = await client.callTool({
+        name: "try_step",
+        arguments: { targetId, action: "read", ref: invRef, property: "value" },
+      });
+      expect(structured(readRes)["value"]).toBe("INV-DESK-9");
 
       expect(await getExecutor(kernel.services).listRuns()).toEqual([]);
     } finally {
-      client.close();
-      clientToServer.end();
-      await serving;
+      await client.close();
+      await server.dispose();
       await kernel.dispose();
     }
 
     // Safety rule (AGENTS.md §7): desktop app launched by MCP is closed on dispose.
     expect(closedApps).toEqual(["desktop-1"]);
+  });
+
+  it("serves real stdio via StdioServerTransport and StdioClientTransport (PH1-T31)", async () => {
+    const dir = tempDir();
+    const dbPath = join(dir, "journal.db");
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [binPath, "--cwd", dir, "--db", dbPath, "--allow-origin", "http://127.0.0.1:4100"],
+      stderr: "pipe",
+    });
+    const client = new Client({ name: "taskwright-mcp-stdio-test", version: "0.0.1" });
+
+    try {
+      await client.connect(transport);
+      expect(client.getServerVersion()?.name).toBe("@taskwright/mcp");
+
+      const { tools } = await client.listTools();
+      expect(tools.map((t) => t.name)).toEqual(["snapshot", "try_step", "run"]);
+
+      const denied = await client.callTool({
+        name: "snapshot",
+        arguments: { url: "https://disallowed.example" },
+      });
+      expect(denied.isError).toBe(true);
+      expect(structured(denied)["code"]).toBe("TARGET_NOT_ALLOWED");
+    } finally {
+      await client.close();
+    }
   });
 });

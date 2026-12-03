@@ -1,17 +1,18 @@
-import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-import { loadWorkflowModule, generateRunId } from "@taskwright/cli";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { generateRunId, loadWorkflowModule } from "@taskwright/cli";
 import type { TaskwrightKernel } from "@taskwright/core";
 import { createLocator } from "@taskwright/locators";
-import { JSON_RPC_ERROR_CODES, JSON_RPC_VERSION, z } from "@taskwright/protocol";
-import type { ActionRequest, DriverProvider, TargetDescriptor } from "@taskwright/protocol";
+import { z } from "@taskwright/protocol";
+import type { ActionRequest, DriverProvider, TargetDescriptor, UiNode } from "@taskwright/protocol";
 import { createRuntime } from "@taskwright/sdk";
 import { TargetAllowList, TargetNotAllowedError } from "./allowlist.js";
 import type { TargetAllowListOptions } from "./allowlist.js";
 import { formatCompactSnapshot, resolveShortRef } from "./snapshot.js";
 import type { CompactSnapshot } from "./snapshot.js";
-
-export const MCP_PROTOCOL_VERSION = "2025-03-26";
 
 export interface AuthoringMcpOptions extends TargetAllowListOptions {
   /** Kernel with drivers and executor loaded. */
@@ -35,131 +36,56 @@ interface DesktopCapableDriver extends DriverProvider {
   closeApp(targetId: string, opts?: { force?: boolean }): Promise<void>;
 }
 
-const SnapshotArgsSchema = z.object({
-  targetId: z.string().min(1).optional(),
-  url: z.string().min(1).optional(),
-  app: z.string().min(1).optional(),
-  appName: z.string().min(1).optional(),
-  skeleton: z.boolean().optional(),
-  rootRef: z.string().min(1).optional(),
-  maxDepth: z.number().int().nonnegative().optional(),
-  maxNodes: z.number().int().positive().optional(),
-});
-
 const SecretOrStringSchema = z.union([z.string(), z.object({ $secret: z.string().min(1) }).strict()]);
 
-const TryStepArgsSchema = z.object({
+const SNAPSHOT_INPUT_SHAPE = {
+  targetId: z.string().min(1).optional().describe("Existing allow-listed target ID."),
+  url: z.string().min(1).optional().describe("Allow-listed URL to open (or navigate to when targetId is given)."),
+  app: z.string().min(1).optional().describe("Allow-listed desktop app name or bundle ID to launch (--no-attach)."),
+  appName: z.string().min(1).optional().describe("Optional display app name when launching by bundle ID."),
+  skeleton: z.boolean().optional().describe("Return shallow skeleton outline with drill counts."),
+  rootRef: z.string().min(1).optional().describe("Short ref (e.g. e3) or provider ref to drill into."),
+  maxDepth: z.number().int().nonnegative().optional(),
+  maxNodes: z.number().int().positive().optional(),
+};
+
+const TRY_STEP_INPUT_SHAPE = {
   targetId: z.string().min(1),
   action: z.enum(["click", "fill", "type", "press", "select", "check", "hover", "focus", "read"]),
-  ref: z.string().min(1).optional(),
-  selector: z.string().min(1).optional(),
+  ref: z.string().min(1).optional().describe("Short ref from the latest snapshot (e.g. e4) or provider ref."),
+  selector: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Taskwright selector (e.g. id=invoice-number or role=button[name='Post'])."),
   value: SecretOrStringSchema.optional(),
   key: z.string().min(1).optional(),
   checked: z.boolean().optional(),
   property: z.enum(["text", "value", "name", "checked"]).optional(),
   timeoutMs: z.number().int().positive().optional(),
-});
+};
 
-const RunArgsSchema = z.object({
-  flowFile: z.string().min(1),
-  input: z.record(z.string(), z.unknown()).optional(),
-  runId: z.string().min(1).optional(),
-  exportName: z.string().min(1).optional(),
-});
+const RUN_INPUT_SHAPE = {
+  flowFile: z.string().min(1).describe("Path to the workflow module (relative to server cwd or absolute)."),
+  input: z.record(z.string(), z.unknown()).optional().describe("JSON input object for the workflow."),
+  runId: z.string().min(1).optional().describe("Optional explicit run ID (pass an existing ID to resume)."),
+  exportName: z.string().min(1).optional().describe("Optional named workflow export."),
+};
 
-export interface McpToolDefinition {
-  readonly name: string;
-  readonly description: string;
-  readonly inputSchema: Record<string, unknown>;
-}
-
-export interface McpToolCallResult {
-  readonly content: Array<{ readonly type: "text"; readonly text: string }>;
-  readonly structuredContent?: Record<string, unknown>;
-  readonly isError?: boolean;
-}
-
-export interface JsonRpcReply {
-  readonly jsonrpc: "2.0";
-  readonly id: string | number | null;
-  readonly result?: unknown;
-  readonly error?: { readonly code: number; readonly message: string };
-}
+const SnapshotArgsSchema = z.object(SNAPSHOT_INPUT_SHAPE);
+const TryStepArgsSchema = z.object(TRY_STEP_INPUT_SHAPE);
+const RunArgsSchema = z.object(RUN_INPUT_SHAPE);
 
 export interface AuthoringMcpServer {
+  /** The underlying official `@modelcontextprotocol/sdk` `McpServer`. */
+  readonly mcp: McpServer;
+  /** Session target allow-list (Threat Model T2). */
   readonly allowList: TargetAllowList;
-  listTools(): McpToolDefinition[];
-  callTool(name: string, args: unknown): Promise<McpToolCallResult>;
-  handleMessage(message: unknown): Promise<JsonRpcReply | null>;
+  /** Connects the MCP server to any official SDK `Transport` (stdio, in-memory, etc.). */
+  connect(transport: Transport): Promise<void>;
+  /** Closes the MCP server and every web/desktop target opened during the session. */
   dispose(): Promise<void>;
 }
-
-const TOOL_DEFINITIONS: readonly McpToolDefinition[] = [
-  {
-    name: "snapshot",
-    description:
-      "Capture a compact, untrusted-data-framed accessibility snapshot with short refs (e1, e2, ...) for an allow-listed target or URL.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        targetId: { type: "string", description: "Existing allow-listed target ID." },
-        url: { type: "string", description: "Allow-listed URL to open (or navigate to when targetId is given)." },
-        app: { type: "string", description: "Allow-listed desktop app name or bundle ID to launch (--no-attach)." },
-        appName: { type: "string", description: "Optional display app name when launching by bundle ID." },
-        skeleton: { type: "boolean", description: "Return shallow skeleton outline with drill counts." },
-        rootRef: { type: "string", description: "Short ref (e.g. e3) or provider ref to drill into." },
-        maxDepth: { type: "integer", minimum: 0 },
-        maxNodes: { type: "integer", minimum: 1 },
-      },
-    },
-  },
-  {
-    name: "try_step",
-    description:
-      "Test a single UI action (click, fill, type, press, select, check, hover, focus, read) on an allow-listed target by short ref or selector. Does NOT journal.",
-    inputSchema: {
-      type: "object",
-      required: ["targetId", "action"],
-      properties: {
-        targetId: { type: "string" },
-        action: {
-          type: "string",
-          enum: ["click", "fill", "type", "press", "select", "check", "hover", "focus", "read"],
-        },
-        ref: { type: "string", description: "Short ref from the latest snapshot (e.g. e4) or provider ref." },
-        selector: {
-          type: "string",
-          description: "Taskwright selector (e.g. id=invoice-number or role=button[name='Post']).",
-        },
-        value: {
-          oneOf: [
-            { type: "string" },
-            { type: "object", required: ["$secret"], properties: { $secret: { type: "string" } } },
-          ],
-        },
-        key: { type: "string" },
-        checked: { type: "boolean" },
-        property: { type: "string", enum: ["text", "value", "name", "checked"] },
-        timeoutMs: { type: "integer", minimum: 1 },
-      },
-    },
-  },
-  {
-    name: "run",
-    description:
-      "Run a Taskwright workflow file through the durable runtime and return its outcome, summary (including model_calls), and events.",
-    inputSchema: {
-      type: "object",
-      required: ["flowFile"],
-      properties: {
-        flowFile: { type: "string", description: "Path to the workflow module (relative to server cwd or absolute)." },
-        input: { type: "object", description: "JSON input object for the workflow." },
-        runId: { type: "string", description: "Optional explicit run ID (pass an existing ID to resume)." },
-        exportName: { type: "string", description: "Optional named workflow export." },
-      },
-    },
-  },
-];
 
 function isWebCapable(driver: DriverProvider | undefined): driver is WebCapableDriver {
   return (
@@ -177,10 +103,7 @@ function isDesktopCapable(driver: DriverProvider | undefined): driver is Desktop
   );
 }
 
-function findUiNodeByRef(
-  root: import("@taskwright/protocol").UiNode,
-  ref: string,
-): import("@taskwright/protocol").UiNode | undefined {
+function findUiNodeByRef(root: UiNode, ref: string): UiNode | undefined {
   const stack = [root];
   while (stack.length > 0) {
     const cur = stack.pop();
@@ -221,7 +144,8 @@ function buildActionRequest(parsed: z.infer<typeof TryStepArgsSchema>): ActionRe
 }
 
 /**
- * Creates the Taskwright authoring MCP server exposing `snapshot`, `try_step`, and `run`.
+ * Creates the Taskwright authoring MCP server backed by the official
+ * `@modelcontextprotocol/sdk` `McpServer`, exposing `snapshot`, `try_step`, and `run`.
  */
 export function createAuthoringMcpServer(options: AuthoringMcpOptions): AuthoringMcpServer {
   const { kernel } = options;
@@ -235,6 +159,23 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
   const openedWebTargets = new Set<string>();
   const openedDesktopTargets = new Set<string>();
   const mask = (text: string) => kernel.masker.maskString(text);
+
+  const mcp = new McpServer({
+    name: "@taskwright/mcp",
+    version: "0.0.0",
+  });
+
+  function formatToolError(err: unknown): CallToolResult {
+    const message = mask(err instanceof Error ? err.message : String(err));
+    return {
+      isError: true,
+      content: [{ type: "text", text: message }],
+      structuredContent: {
+        error: message,
+        ...(err instanceof TargetNotAllowedError ? { code: "TARGET_NOT_ALLOWED" } : {}),
+      },
+    };
+  }
 
   async function findDriverAndTarget(targetId: string): Promise<{ driver: DriverProvider; target: TargetDescriptor }> {
     const cachedDriver = targetDrivers.get(targetId);
@@ -260,8 +201,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
     throw new Error(`Target "${targetId}" not found on any loaded driver`);
   }
 
-  async function handleSnapshot(rawArgs: unknown): Promise<McpToolCallResult> {
-    const args = SnapshotArgsSchema.parse(rawArgs ?? {});
+  async function handleSnapshot(args: z.infer<typeof SnapshotArgsSchema>): Promise<CallToolResult> {
     let driver: DriverProvider;
     let target: TargetDescriptor;
 
@@ -317,7 +257,6 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
       const prevNode = prev ? resolveShortRef(prev, args.rootRef) : undefined;
       if (prevNode) {
         drillRefToSubtree = prevNode.ref;
-        // Pass rootRef down to the driver only when the node has a native interactive handle.
         const nativeRef = prevNode.nativeAttrs?.["nativeRef"];
         if (typeof nativeRef === "string" && nativeRef.length > 0) {
           providerRootRef = prevNode.ref;
@@ -363,8 +302,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
     };
   }
 
-  async function handleTryStep(rawArgs: unknown): Promise<McpToolCallResult> {
-    const args = TryStepArgsSchema.parse(rawArgs ?? {});
+  async function handleTryStep(args: z.infer<typeof TryStepArgsSchema>): Promise<CallToolResult> {
     if (!args.ref && !args.selector) {
       throw new Error('try_step requires either "ref" or "selector"');
     }
@@ -445,8 +383,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
     };
   }
 
-  async function handleRun(rawArgs: unknown): Promise<McpToolCallResult> {
-    const args = RunArgsSchema.parse(rawArgs ?? {});
+  async function handleRun(args: z.infer<typeof RunArgsSchema>): Promise<CallToolResult> {
     const flow = await loadWorkflowModule(cwd, args.flowFile, args.exportName);
     const runId = args.runId ?? generateRunId();
 
@@ -473,121 +410,74 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
     };
   }
 
+  mcp.registerTool(
+    "snapshot",
+    {
+      description:
+        "Capture a compact, untrusted-data-framed accessibility snapshot with short refs (e1, e2, ...) for an allow-listed target, URL, or desktop app.",
+      inputSchema: SNAPSHOT_INPUT_SHAPE,
+    },
+    async (args) => {
+      try {
+        return await handleSnapshot(SnapshotArgsSchema.parse(args));
+      } catch (err) {
+        return formatToolError(err);
+      }
+    },
+  );
+
+  mcp.registerTool(
+    "try_step",
+    {
+      description:
+        "Test a single UI action (click, fill, type, press, select, check, hover, focus, read) on an allow-listed target by short ref or selector. Does NOT journal.",
+      inputSchema: TRY_STEP_INPUT_SHAPE,
+    },
+    async (args) => {
+      try {
+        return await handleTryStep(TryStepArgsSchema.parse(args));
+      } catch (err) {
+        return formatToolError(err);
+      }
+    },
+  );
+
+  mcp.registerTool(
+    "run",
+    {
+      description:
+        "Run a Taskwright workflow file through the durable runtime and return its outcome, summary (including model_calls), and events.",
+      inputSchema: RUN_INPUT_SHAPE,
+    },
+    async (args) => {
+      try {
+        return await handleRun(RunArgsSchema.parse(args));
+      } catch (err) {
+        return formatToolError(err);
+      }
+    },
+  );
+
+  let disposed = false;
+
   return {
+    mcp,
     allowList,
 
-    listTools(): McpToolDefinition[] {
-      return [...TOOL_DEFINITIONS];
-    },
-
-    async callTool(name: string, args: unknown): Promise<McpToolCallResult> {
-      try {
-        switch (name) {
-          case "snapshot":
-            return await handleSnapshot(args);
-          case "try_step":
-            return await handleTryStep(args);
-          case "run":
-            return await handleRun(args);
-          default:
-            return {
-              isError: true,
-              content: [{ type: "text", text: `Unknown MCP tool: "${name}"` }],
-            };
-        }
-      } catch (err) {
-        const message = mask(err instanceof Error ? err.message : String(err));
-        return {
-          isError: true,
-          content: [{ type: "text", text: message }],
-          structuredContent: {
-            error: message,
-            ...(err instanceof TargetNotAllowedError ? { code: "TARGET_NOT_ALLOWED" } : {}),
-          },
-        };
-      }
-    },
-
-    async handleMessage(message: unknown): Promise<JsonRpcReply | null> {
-      const req = message as {
-        jsonrpc?: unknown;
-        id?: unknown;
-        method?: unknown;
-        params?: unknown;
-      } | null;
-
-      const hasId = typeof req?.id === "string" || typeof req?.id === "number";
-      const id = hasId ? (req.id as string | number) : null;
-
-      if (req?.jsonrpc !== JSON_RPC_VERSION || typeof req.method !== "string") {
-        return {
-          jsonrpc: JSON_RPC_VERSION,
-          id,
-          error: { code: JSON_RPC_ERROR_CODES.INVALID_REQUEST, message: "Not a valid JSON-RPC 2.0 request" },
-        };
-      }
-
-      // JSON-RPC notifications (no id) do not receive replies.
-      if (!hasId) {
-        return null;
-      }
-
-      try {
-        switch (req.method) {
-          case "initialize":
-            return {
-              jsonrpc: JSON_RPC_VERSION,
-              id,
-              result: {
-                protocolVersion: MCP_PROTOCOL_VERSION,
-                capabilities: { tools: {} },
-                serverInfo: { name: "@taskwright/mcp", version: "0.0.0" },
-              },
-            };
-
-          case "ping":
-            return { jsonrpc: JSON_RPC_VERSION, id, result: {} };
-
-          case "tools/list":
-            return {
-              jsonrpc: JSON_RPC_VERSION,
-              id,
-              result: { tools: TOOL_DEFINITIONS },
-            };
-
-          case "tools/call": {
-            const params = (req.params ?? {}) as { name?: unknown; arguments?: unknown };
-            if (typeof params.name !== "string" || params.name.length === 0) {
-              return {
-                jsonrpc: JSON_RPC_VERSION,
-                id,
-                error: { code: JSON_RPC_ERROR_CODES.INVALID_PARAMS, message: 'tools/call requires string "name"' },
-              };
-            }
-            const result = await this.callTool(params.name, params.arguments);
-            return { jsonrpc: JSON_RPC_VERSION, id, result };
-          }
-
-          default:
-            return {
-              jsonrpc: JSON_RPC_VERSION,
-              id,
-              error: { code: JSON_RPC_ERROR_CODES.METHOD_NOT_FOUND, message: `Unknown method "${req.method}"` },
-            };
-        }
-      } catch (err) {
-        return {
-          jsonrpc: JSON_RPC_VERSION,
-          id,
-          error: {
-            code: JSON_RPC_ERROR_CODES.INTERNAL_ERROR,
-            message: mask(err instanceof Error ? err.message : String(err)),
-          },
-        };
-      }
+    async connect(transport: Transport): Promise<void> {
+      await mcp.connect(transport);
     },
 
     async dispose(): Promise<void> {
+      if (disposed) return;
+      disposed = true;
+
+      try {
+        await mcp.close();
+      } catch {
+        // Best-effort close if never connected or already closed.
+      }
+
       const webDriver = kernel.getDriver(webDriverId);
       if (isWebCapable(webDriver)) {
         for (const targetId of [...openedWebTargets]) {
@@ -599,6 +489,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
           }
         }
       }
+
       const desktopDriver = kernel.getDriver(desktopDriverId);
       if (isDesktopCapable(desktopDriver)) {
         for (const targetId of [...openedDesktopTargets]) {
@@ -610,6 +501,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
           }
         }
       }
+
       lastSnapshots.clear();
       targetDrivers.clear();
     },
@@ -617,32 +509,28 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
 }
 
 /**
- * Serves an `AuthoringMcpServer` over newline-delimited JSON-RPC 2.0 stdio streams (Threat Model T2).
+ * Serves an `AuthoringMcpServer` over stdio using the official SDK's `StdioServerTransport`
+ * (Threat Model T2: stdio only by default, no listening port).
  */
-export async function serveAuthoringMcp(server: AuthoringMcpServer, input: Readable, output: Writable): Promise<void> {
-  const rl = createInterface({ input, crlfDelay: Infinity });
+export async function serveAuthoringMcp(
+  server: AuthoringMcpServer,
+  input: Readable = process.stdin,
+  output: Writable = process.stdout,
+): Promise<void> {
+  const transport = new StdioServerTransport(input, output);
+  const closed = new Promise<void>((resolve) => {
+    const prev = transport.onclose;
+    transport.onclose = () => {
+      prev?.();
+      resolve();
+    };
+    input.once("end", resolve);
+    input.once("close", resolve);
+  });
+
   try {
-    for await (const line of rl) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(trimmed);
-      } catch {
-        output.write(
-          `${JSON.stringify({
-            jsonrpc: JSON_RPC_VERSION,
-            id: null,
-            error: { code: JSON_RPC_ERROR_CODES.PARSE_ERROR, message: "Invalid JSON" },
-          })}\n`,
-        );
-        continue;
-      }
-      const reply = await server.handleMessage(parsed);
-      if (reply !== null) {
-        output.write(`${JSON.stringify(reply)}\n`);
-      }
-    }
+    await server.connect(transport);
+    await closed;
   } finally {
     await server.dispose();
   }

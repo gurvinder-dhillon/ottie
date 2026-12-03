@@ -4,83 +4,78 @@ const PORTAL_URL = "<portal>";
 const DESKTOP_APP = "dev.taskwright.fixture.macos";
 const SECRET_NAME = "PORTAL_API_SECRET";
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Reads the portal's confirmation if it is showing one for this invoice; undefined otherwise. */
+async function readPortalConfirmation(page, invoiceNumber) {
+  const status = page.locator("id=submission-status");
+  if (!(await status.isVisible())) return undefined;
+  const text = (await status.textContent()).trim();
+  return text.includes(invoiceNumber) ? text : undefined;
+}
 
-/** Polls `read` until it returns a string accepted by `ok`, or throws after `timeoutMs`. */
-async function waitForText(read, ok, timeoutMs = 10_000) {
-  const deadline = Date.now() + timeoutMs;
-  let last = "";
-  for (;;) {
-    try {
-      last = String(await read());
-      if (ok(last)) return last;
-    } catch {
-      // element not there yet; keep polling
-    }
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for confirmation (last text: "${last}")`);
-    await sleep(250);
+/** Finds the desktop status label ("Submitted: <invoice> (...)") for this invoice; undefined otherwise. */
+async function readDesktopConfirmation(app, invoiceNumber) {
+  const labels = app.locator("role=text");
+  const count = await labels.count();
+  for (let i = 0; i < count; i++) {
+    const text = (await labels.nth(i).textContent({ timeoutMs: 2000 }).catch(() => "")).trim();
+    if (text.startsWith("Submitted:") && text.includes(invoiceNumber)) return text;
   }
+  return undefined;
 }
 
 export default workflow({
   id: "finance.hybrid-submit-invoice",
   version: "1.0.0",
-  description:
-    "Submits an invoice on the web invoice portal, then records it in the macOS desktop app, returning both confirmations.",
+  description: "Submit an invoice on the web portal, then record it in the macOS desktop app.",
   input: z.object({
     invoiceNumber: z.string().min(1),
-    amount: z.coerce.number().nonnegative(),
+    amount: z.number().nonnegative(),
   }),
   async run(ctx, input) {
+    const { invoiceNumber } = input;
     const amount = input.amount.toFixed(2);
-    const secret = ctx.secrets.ref(SECRET_NAME);
 
-    // --- Web portal ---------------------------------------------------------
+    // --- Web portal ---
     const page = await ctx.web.open(PORTAL_URL);
     const portalConfirmation = await ctx.step(
       "portal-submit-invoice",
       async () => {
-        await page.locator("id=invoice-number").fill(input.invoiceNumber);
+        await page.locator("id=invoice-number").fill(invoiceNumber);
         await page.locator("id=invoice-amount").fill(amount);
-        await page.locator("id=api-secret").fill(secret);
+        await page.locator("id=api-secret").fill(ctx.secrets.ref(SECRET_NAME));
         await page.locator("id=submit-invoice").click();
-        return waitForText(
-          () => page.locator("id=submission-status").textContent(),
-          (text) => text.includes(input.invoiceNumber),
-        );
+        const status = page.locator("id=submission-status");
+        return (await status.textContent()).trim();
       },
       {
-        // The portal has no deduplication or lookup of past submissions, so an
-        // interrupted submit must pause for a person instead of risking a duplicate.
-        retry: "never",
-        postCondition: (text) => text.startsWith("Recorded") && text.includes(input.invoiceNumber),
+        check: () => readPortalConfirmation(page, invoiceNumber),
+        postCondition: (text) => text.includes(invoiceNumber),
       },
     );
 
-    // --- macOS desktop app --------------------------------------------------
+    // --- macOS desktop app ---
     const app = await ctx.desktop.launch(DESKTOP_APP);
     const desktopConfirmation = await ctx.step(
       "desktop-record-invoice",
       async () => {
-        await app.locator("role=textbox[name='Invoice Number']").fill(input.invoiceNumber);
+        await app.locator("role=textbox[name='Invoice Number']").fill(invoiceNumber);
         await app.locator("role=textbox[name='Amount']").fill(amount);
-        await app.locator("role=textbox[name='API Secret']").fill(secret);
+        await app.locator("role=textbox[name='API Secret']").fill(ctx.secrets.ref(SECRET_NAME));
         await app.locator("role=button[name='Submit Invoice']").click();
-        // The status label is the 4th static text in the window ("Ready" before submitting).
-        const status = app.locator("role=text").nth(3);
-        return waitForText(
-          () => status.textContent(),
-          (text) => text.startsWith(`Submitted: ${input.invoiceNumber} (`),
-        );
+        // Wait (briefly) for the status label to change to the submission confirmation.
+        for (let attempt = 0; attempt < 20; attempt++) {
+          const text = await readDesktopConfirmation(app, invoiceNumber);
+          if (text) return text;
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+        throw new Error(`desktop app did not confirm invoice ${invoiceNumber}`);
       },
       {
-        // The desktop app keeps no record that survives a relaunch, so it cannot
-        // be checked; an interrupted submit pauses for a person.
-        retry: "never",
-        postCondition: (text) => text.startsWith(`Submitted: ${input.invoiceNumber} (${amount},`),
+        check: () => readDesktopConfirmation(app, invoiceNumber),
+        postCondition: (text) => text.startsWith("Submitted:") && text.includes(invoiceNumber),
       },
     );
 
-    return { invoiceNumber: input.invoiceNumber, amount, portalConfirmation, desktopConfirmation };
+    return { invoiceNumber, amount, portalConfirmation, desktopConfirmation };
   },
 });

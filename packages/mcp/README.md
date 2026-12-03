@@ -10,6 +10,6 @@ Taskwright's authoring MCP server, which coding agents (Claude Code, Cursor, Cod
 taskwright-mcp --cwd my-project --allow-origin http://127.0.0.1:3000 --allow-app com.example.ERP
 ```
 
-The server is default-deny (Threat Model T2): it opens only origins and apps on the session allow-list, and launches apps rather than attaching to open ones. Plugins (drivers, secrets) come from `<cwd>/taskwright.config.json`. The helpers `formatCompactSnapshot` and `resolveShortRef` are exported too.
+The server is a thin wrapper over the official `@modelcontextprotocol/sdk` (`McpServer` + `StdioServerTransport`) and is default-deny (Threat Model T2): it opens only origins and apps on the session allow-list, and launches apps rather than attaching to open ones. Plugins (drivers, secrets) come from `<cwd>/taskwright.config.json`. The helpers `formatCompactSnapshot` and `resolveShortRef` are exported too.
 
 Licence: Apache-2.0.

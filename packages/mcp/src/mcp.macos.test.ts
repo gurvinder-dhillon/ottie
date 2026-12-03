@@ -2,14 +2,19 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { PassThrough } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TaskwrightKernel } from "@taskwright/core";
 import { getExecutor, journalExecutorPlugin } from "@taskwright/journal";
 import { definePlugin } from "@taskwright/protocol";
 import { createAgentDesktopProvider } from "@taskwright/provider-agent-desktop";
-import { McpStdioClient, createAuthoringMcpServer, serveAuthoringMcp } from "./index.js";
+import { createAuthoringMcpServer } from "./index.js";
+
+function structured(result: Record<string, unknown>): Record<string, unknown> {
+  return (result["structuredContent"] ?? {}) as Record<string, unknown>;
+}
 
 interface BuiltFixture {
   appName: string;
@@ -75,29 +80,30 @@ describe.skipIf(process.platform !== "darwin")("@taskwright/mcp desktop targets 
       allowedApps: [fixture.bundleId, fixture.appName],
     });
 
-    const clientToServer = new PassThrough();
-    const serverToClient = new PassThrough();
-    const serving = serveAuthoringMcp(server, clientToServer, serverToClient);
-    const client = new McpStdioClient(clientToServer, serverToClient);
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "taskwright-mcp-macos-test", version: "0.0.1" });
 
     try {
-      await client.initialize();
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
       // Threat Model T2: non-allow-listed app is rejected.
-      const denied = await client.callTool("snapshot", { app: "Calculator" });
+      const denied = await client.callTool({ name: "snapshot", arguments: { app: "Calculator" } });
       expect(denied.isError).toBe(true);
-      expect(denied.structuredContent?.["code"]).toBe("TARGET_NOT_ALLOWED");
+      expect(structured(denied)["code"]).toBe("TARGET_NOT_ALLOWED");
 
       // 1. Skeleton snapshot of the macOS fixture window.
-      const skeleton = await client.callTool("snapshot", {
-        app: fixture.bundleId,
-        appName: fixture.appName,
-        skeleton: true,
-        maxDepth: 1,
+      const skeleton = await client.callTool({
+        name: "snapshot",
+        arguments: {
+          app: fixture.bundleId,
+          appName: fixture.appName,
+          skeleton: true,
+          maxDepth: 1,
+        },
       });
       expect(skeleton.isError).toBeUndefined();
-      const targetId = String(skeleton.structuredContent?.["targetId"]);
-      const skeletonText = String(skeleton.structuredContent?.["snapshot"]);
+      const targetId = String(structured(skeleton)["targetId"]);
+      const skeletonText = String(structured(skeleton)["snapshot"]);
       expect(skeletonText).toContain("UNTRUSTED");
       expect(skeletonText).toContain("drill rootRef=");
 
@@ -105,52 +111,63 @@ describe.skipIf(process.platform !== "darwin")("@taskwright/mcp desktop targets 
       expect(drillRef).toBeTruthy();
 
       // 2. Drill into the truncated container (or full window) to inspect controls.
-      const drilled = await client.callTool("snapshot", {
-        targetId,
-        rootRef: drillRef,
+      const drilled = await client.callTool({
+        name: "snapshot",
+        arguments: {
+          targetId,
+          rootRef: drillRef,
+        },
       });
       expect(drilled.isError).toBeUndefined();
-      const fullSnap = await client.callTool("snapshot", { targetId });
+      const fullSnap = await client.callTool({ name: "snapshot", arguments: { targetId } });
       expect(fullSnap.isError).toBeUndefined();
-      const fullText = String(fullSnap.structuredContent?.["snapshot"]);
+      const fullText = String(structured(fullSnap)["snapshot"]);
       expect(fullText).toContain("Invoice Number");
       expect(fullText).toContain("Submit Invoice");
 
       // 3. Drive fill, click, and read via try_step (must not journal).
-      const fillRes = await client.callTool("try_step", {
-        targetId,
-        action: "fill",
-        selector: "role=textbox[name='Invoice Number']",
-        value: "INV-MCP-MAC-1",
+      const fillRes = await client.callTool({
+        name: "try_step",
+        arguments: {
+          targetId,
+          action: "fill",
+          selector: "role=textbox[name='Invoice Number']",
+          value: "INV-MCP-MAC-1",
+        },
       });
       expect(fillRes.isError).toBeUndefined();
-      expect(fillRes.structuredContent).toMatchObject({ ok: true, journaled: false });
+      expect(structured(fillRes)).toMatchObject({ ok: true, journaled: false });
 
-      const clickRes = await client.callTool("try_step", {
-        targetId,
-        action: "click",
-        selector: "role=button[name='Submit Invoice']",
+      const clickRes = await client.callTool({
+        name: "try_step",
+        arguments: {
+          targetId,
+          action: "click",
+          selector: "role=button[name='Submit Invoice']",
+        },
       });
       expect(clickRes.isError).toBeUndefined();
 
-      const readRes = await client.callTool("try_step", {
-        targetId,
-        action: "read",
-        selector: "role=textbox[name='Invoice Number']",
-        property: "value",
+      const readRes = await client.callTool({
+        name: "try_step",
+        arguments: {
+          targetId,
+          action: "read",
+          selector: "role=textbox[name='Invoice Number']",
+          property: "value",
+        },
       });
-      expect(readRes.structuredContent?.["value"]).toBe("INV-MCP-MAC-1");
+      expect(structured(readRes)["value"]).toBe("INV-MCP-MAC-1");
 
       // Fresh snapshot confirms UI updated.
-      const afterSnap = await client.callTool("snapshot", { targetId });
-      expect(String(afterSnap.structuredContent?.["snapshot"])).toContain("Submitted: INV-MCP-MAC-1");
+      const afterSnap = await client.callTool({ name: "snapshot", arguments: { targetId } });
+      expect(String(structured(afterSnap)["snapshot"])).toContain("Submitted: INV-MCP-MAC-1");
 
       // Confirm try_step never wrote to the journal.
       expect(await getExecutor(kernel.services).listRuns()).toEqual([]);
     } finally {
-      client.close();
-      clientToServer.end();
-      await serving;
+      await client.close();
+      await server.dispose();
       await kernel.dispose();
     }
 
