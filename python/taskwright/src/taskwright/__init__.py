@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The Taskwright Python SDK: durable automation flows across web, desktop and APIs (PH1-T01).
+
+from taskwright import Runtime, secrets, workflow
+
+@workflow(id="finance.submit-invoice")
+def submit_invoice(ctx, invoice):
+    page = ctx.web.open(invoice["portal"])
+    def submit(_step):
+        page.locator("id=invoice-number").fill(invoice["number"])
+        page.locator("id=api-secret").fill(secrets.ref("PORTAL_API_SECRET"))
+        page.locator("role=button[name='Submit Invoice']").click()
+        return page.locator("id=submission-status").text_content()
+    return ctx.step("submit", submit, retry="never")
+
+with Runtime(project="acme-finance") as runtime:
+    print(runtime.run(submit_invoice, {"portal": url, "number": "INV-1"}, run_id="inv-1"))
+"""
+
+from ._errors import (
+    ActionFailedError,
+    DriverUnavailableError,
+    InputMismatchError,
+    InputValidationError,
+    KernelError,
+    KernelNotFoundError,
+    LocatorTimeoutError,
+    PostConditionError,
+    StrictModeViolationError,
+    TaskwrightError,
+)
+from ._kernel import PROTOCOL_VERSION, KernelProcess, Transport
+from ._runtime import (
+    Completed,
+    Failed,
+    FlowContext,
+    Paused,
+    RunOutcome,
+    Runtime,
+    StepContext,
+    Workflow,
+    secrets,
+    workflow,
+)
+from ._targets import DesktopApp, Locator, SecretRef, WebPage
+
+__all__ = [
+    "PROTOCOL_VERSION",
+    "ActionFailedError",
+    "Completed",
+    "DesktopApp",
+    "DriverUnavailableError",
+    "Failed",
+    "FlowContext",
+    "InputMismatchError",
+    "InputValidationError",
+    "KernelError",
+    "KernelNotFoundError",
+    "KernelProcess",
+    "Locator",
+    "LocatorTimeoutError",
+    "Paused",
+    "PostConditionError",
+    "RunOutcome",
+    "Runtime",
+    "SecretRef",
+    "StepContext",
+    "StrictModeViolationError",
+    "TaskwrightError",
+    "Transport",
+    "WebPage",
+    "Workflow",
+    "secrets",
+    "workflow",
+]

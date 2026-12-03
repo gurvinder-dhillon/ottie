@@ -13,8 +13,13 @@ import { RunIdentitySchema } from "./identity.js";
 import { ActivityDescriptorSchema, ServiceDescriptorSchema } from "./services.js";
 import { ParsedSelectorSchema, TargetDescriptorSchema, UiNodeSchema } from "./ui.js";
 import { PROTOCOL_SCHEMA_BASE_URL, PROTOCOL_VERSION } from "./version.js";
+import { KernelRpcRequestSchema } from "./kernel-rpc.js";
 
 export const PROTOCOL_SCHEMAS = {
+  "kernel-rpc-request": {
+    title: "KernelRpcRequest",
+    schema: KernelRpcRequestSchema,
+  },
   "ui-node": {
     title: "UiNode",
     schema: UiNodeSchema,

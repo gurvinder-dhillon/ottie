@@ -11,3 +11,4 @@ export * from "./json-schema.js";
 
 // Pack and plugin authors define activity schemas with Zod; re-exported so one import is enough.
 export { z } from "zod";
+export * from "./kernel-rpc.js";

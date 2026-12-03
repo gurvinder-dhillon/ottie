@@ -73,7 +73,8 @@ pnpm docs:api && pnpm check:api                      # regenerate / check the SD
 pnpm --filter @taskwright/sdk test:browser          # SDK end to end in Chromium (needs the Playwright browser)
 pnpm --filter @taskwright/sdk test:macos            # SDK library mode and desktop traces against the macOS fixture app (on a Mac)
 pnpm new pack my-pack                               # new example from a template (or driver-plugin)
-uv sync --all-packages && uv run pytest             # Python tests (--all-packages installs python/*)
+uv sync --all-packages && uv run pytest             # Python tests (--all-packages installs python/*); the Python SDK's
+                                                    # kernel tests (python/taskwright/tests/test_kernel.py) need pnpm build
 uv run ruff check python scripts                    # Python lint
 python3 scripts/roadmap/gen_roadmap.py              # regenerate the roadmap from the issue spec
 node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates

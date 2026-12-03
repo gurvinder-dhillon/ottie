@@ -149,6 +149,11 @@ One engine, two first-class SDKs, following Playwright's architecture:
 - **Python steps run in Python:** a step body written in Python executes in the Python process and its result is journaled by the kernel (ADR-004). Pytest, Pydantic, Pandas and Airflow work natively.
 - **Timing:** the Python SDK ships in the first public release (Phase 1), not later.
 
+> **As built (PH1-T01, slice 1):**
+> - **Python** (`python/taskwright`, standard library only): the client starts `taskwright kernel --stdio` and speaks the kernel protocol (`@taskwright/protocol` `kernel-rpc.ts`, plus the `journal/*` methods). The flow's code, step bodies, checks and post-conditions run in Python, and every step is journaled by the kernel.
+> - **Kernel:** it drives targets through the locator engine on the project's configured plugins, and secret references are resolved by the driver, never in Python.
+> - **Still to come:** generated models and the async API, library mode, platform wheels with the bundled kernel, and the parity test.
+
 ## 6. Plugin Verification: The Provider TCK
 
 Every official and community driver plugin ships against `@taskwright/provider-tck` (Technology Compatibility Kit): a fixture suite verifying node normalization, `STALE_REF` handling, timeout enforcement, screenshot alignment and leak-free disposal. The same suite runs against both plugin hosts. When upstream `agent-desktop` or Playwright releases a new version, CI runs the TCK automatically.
