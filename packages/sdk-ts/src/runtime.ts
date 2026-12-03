@@ -21,6 +21,8 @@ import { maskError } from "./locator.js";
 import { launchDesktopApp, openWebPage } from "./targets.js";
 import { callerLocation, markInternal, relativeLocation } from "./location.js";
 import { RunTracer } from "./tracing.js";
+import { RunHealer } from "./healing.js";
+import type { ActiveStep, LockfileOptions } from "./healing.js";
 import type { TraceOptions } from "./tracing.js";
 
 markInternal(import.meta.url);
@@ -96,6 +98,8 @@ export interface RunOptions {
   readonly runId: string;
   /** What started the run (default `{ kind: "sdk" }`); the CLI uses `cli`, schedules `schedule`, and so on. */
   readonly trigger?: RunTrigger;
+  /** The flow's selector lockfile, for healing broken selectors (ADR-005, PH1-T03). */
+  readonly lockfile?: LockfileOptions;
 }
 
 export interface Runtime {
@@ -148,7 +152,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
     async run<I extends z.ZodType, O extends Json>(
       flow: Workflow<I, O>,
       input: z.input<I>,
-      { runId, trigger }: RunOptions,
+      { runId, trigger, lockfile }: RunOptions,
     ) {
       const parsed = flow.input.safeParse(input);
       if (!parsed.success) throw new InputValidationError(flow.id, parsed.error.issues);
@@ -165,6 +169,11 @@ export function createRuntime(options: RuntimeOptions): Runtime {
       });
 
       const tracer = options.trace ? new RunTracer(options.trace, runId, mask) : undefined;
+      const healer = lockfile
+        ? new RunHealer(lockfile, flow.id, mask, async (event) => {
+            await executor.recordEvent(runId, event);
+          })
+        : undefined;
       const traceRoot = options.trace?.root ?? process.cwd();
       const where = (location: string | undefined) => location && relativeLocation(location, traceRoot);
       let outcome: RunOutcome<O> | undefined;
@@ -176,6 +185,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
         const status = outcome?.status ?? "failed";
         await tracer?.finish(status, executor, runId, identity).catch(() => undefined);
         await exportRun(status).catch(() => undefined);
+        healer?.finish();
       }
 
       /** Hands this attempt to the loaded `trace` service (e.g. OpenTelemetry), if there is one (ADR-006). */
@@ -202,6 +212,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
               if (canonical(recorded) !== canonical(data as Json)) throw new InputMismatchError(runId);
 
               let activeStep: string | undefined;
+              let activeInfo: ActiveStep | undefined;
               const observeAction =
                 (targetId: string): LocatorActionObserver =>
                 async (record) => {
@@ -219,7 +230,16 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                   });
                 };
 
-              const hooks = { mask, observe: observeAction };
+              const hooks = {
+                mask,
+                observe: observeAction,
+                ...(healer
+                  ? {
+                      locatorOptions: (selector: string, driverId: string) =>
+                        healer.locatorOptions(selector, driverId, () => activeInfo),
+                    }
+                  : {}),
+              };
               /** Closes the target when the run ends, and traces it while it is open. */
               const traced = <H extends WebPage | DesktopApp>(driver: unknown, handle: H, page?: unknown): H => {
                 const untrack = driver ? tracer?.track(driver as DriverProvider, handle.target, page) : undefined;
@@ -250,6 +270,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                   // Errors are masked before the journal records them (Threat Model T1).
                   const guarded = async (step: StepContext) => {
                     activeStep = name;
+                    activeInfo = { name, hasPostCondition: postCondition !== undefined };
                     const startedAt = new Date();
                     const startedPerf = performance.now();
                     let status: "completed" | "failed" | "paused" = "completed";
@@ -265,6 +286,8 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                       throw masked;
                     } finally {
                       activeStep = undefined;
+                      activeInfo = undefined;
+                      await healer?.stepEnded(name, status === "completed").catch(() => undefined);
                       await tracer
                         ?.stepEnded(name, location, startedAt, startedPerf, status, failure)
                         .catch(() => undefined);

@@ -20,6 +20,11 @@ export interface RunFlowCommandOptions {
   readonly environment?: string;
   /** Write a trace bundle into this folder (PH1-T09). */
   readonly traceDir?: string;
+  /**
+   * Record fingerprints and write accepted heals to the flow's lockfile (local development, ADR-005 §7). Without it
+   * the lockfile is only read: heals are used and recorded in the run's events, never written.
+   */
+  readonly updateLockfile?: boolean;
 }
 
 export interface RunFlowCommandResult {
@@ -78,7 +83,16 @@ export async function executeFlow(options: RunFlowCommandOptions): Promise<RunFl
       ...resolveRunScope(options.cwd, options.environment),
       ...(options.traceDir ? { trace: { dir: options.traceDir, root: options.cwd } } : {}),
     });
-    const outcome = await runtime.run(flow, input, { runId, trigger: { kind: "cli" } });
+    const outcome = await runtime.run(flow, input, {
+      runId,
+      trigger: { kind: "cli" },
+      // The flow's lockfile sits next to it (ADR-005 §2.1); healing reads it, and only --update-lockfile writes it.
+      lockfile: {
+        flowPath: resolve(options.cwd, options.flowFile),
+        ...(options.environment ? { environment: options.environment } : {}),
+        ...(options.updateLockfile ? { update: true } : {}),
+      },
+    });
     const events = await runtime.events(runId);
     const summary = await runtime.eventSummary(runId);
     const identity = (await getExecutor(kernel.services).getRun(runId))?.identity;

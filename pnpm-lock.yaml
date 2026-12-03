@@ -430,6 +430,9 @@ importers:
       '@taskwright/locators':
         specifier: workspace:*
         version: link:../locators
+      '@taskwright/lockfile':
+        specifier: workspace:*
+        version: link:../lockfile
       '@taskwright/protocol':
         specifier: workspace:*
         version: link:../protocol

@@ -19,7 +19,11 @@
         "step.failed",
         "action.completed",
         "action.failed",
-        "model.called"
+        "model.called",
+        "action.healed",
+        "heal.accepted",
+        "heal.rejected",
+        "heal.skipped"
       ]
     },
     "step": {
@@ -63,6 +67,14 @@
       "minLength": 1
     },
     "location": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lock_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "heal_strategy": {
       "type": "string",
       "minLength": 1
     },

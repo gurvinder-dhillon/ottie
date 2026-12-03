@@ -49,3 +49,26 @@ Decision accepted by maintainer in G-D01 (#63); the proofs below are enforced as
 - Round-trip test: recording a fixture flow twice produces byte-identical lockfiles.
 - Refactor test: moving a step to a different line or file section produces no lockfile diff.
 - Masking test: no crop or attribute in any lockfile contains a value injected as a secret (scanned by the test).
+
+## 6. Healing Rung 1 Implemented (PH1-T03, 2026-12-03)
+
+::: tip Alternate fingerprint strategies, no model
+- **When it runs:** a selector has matched nothing for a quarter of its timeout (at most one second). The runtime then looks up `<step> / <target>` in the flow's lockfile and tries the fingerprint's other clues against a fresh snapshot, in this order:
+  - automation id;
+  - accessible name;
+  - label;
+  - nearby anchor text (every recorded anchor must still be near the node);
+  - structural path.
+- **What counts as a match:** only a single node with the fingerprint's role. If a clue matches several nodes the search stops, because ambiguity is never settled by a weaker clue.
+- **Rule 7, as implemented:** a heal is **used only inside a step that declares `postCondition`**. Without one, the heal is reported as `heal.skipped`, and the locator fails as it would without a lockfile.
+  - This is stricter than "reported but not saved": acting on an unverified element could submit the wrong data.
+  - After the step, the heal is `heal.accepted` if the post-condition passed and `heal.rejected` otherwise.
+- **Where heals go:** heals are run events, so they reach the trace bundle and OpenTelemetry. A run never writes the lockfile. Only local development writes it (`taskwright run --update-lockfile`, or `lockfile: { update: true }`): that mode records fingerprints, and writes accepted heals to the working copy as a normal git diff.
+- **Derived locators** (`.locator()`, `.nth()`) do not heal in this rung, because their lockfile key would be the parent's.
+
+Proof:
+
+- `packages/sdk-ts/src/healing.browser.test.ts` runs in CI against `fixtures/web` mutations: a renamed id, a changed label, and a moved field. Each recovers and is accepted, with the lockfile byte-identical and the heal in the trace.
+- The same file covers the negative cases: an ambiguous page does not heal, a step with no post-condition is skipped, and a false post-condition is rejected.
+- Removing the post-condition guard, or the stop on ambiguity, makes those tests fail.
+:::

@@ -16,6 +16,20 @@ export interface LocatorOptions {
   timeoutMs?: number;
   pollIntervalMs?: number;
   strict?: boolean;
+  /** Use the driver's native query when it has one (default true). Off, every resolution matches a snapshot. */
+  pushdown?: boolean;
+  /**
+   * Healing (PH1-T03): once the selector has matched nothing for `afterMs` (default: a quarter of the timeout, at most
+   * one second), `find` gets a fresh snapshot and may return the node to use instead. It runs once per poll.
+   */
+  heal?: LocatorHeal;
+  /** Called with the node an action or wait resolved, and the snapshot it came from (absent for native queries). */
+  onResolved?: (node: UiNode, root: UiNode | undefined) => void | Promise<void>;
+}
+
+export interface LocatorHeal {
+  readonly afterMs?: number;
+  find(root: UiNode): UiNode | undefined | Promise<UiNode | undefined>;
 }
 
 export interface WaitForOptions extends LocatorOptions {
@@ -72,6 +86,9 @@ export class Locator {
   private readonly defaultTimeoutMs: number;
   private readonly defaultPollIntervalMs: number;
   private readonly defaultStrict: boolean;
+  private readonly opts: LocatorOptions;
+  /** The snapshot the last `queryOnce` matched against, if it used one. */
+  private lastRoot: UiNode | undefined;
 
   constructor(
     private readonly driver: DriverProvider,
@@ -83,6 +100,7 @@ export class Locator {
     this.defaultTimeoutMs = opts.timeoutMs ?? 5_000;
     this.defaultPollIntervalMs = opts.pollIntervalMs ?? 50;
     this.defaultStrict = opts.strict ?? true;
+    this.opts = opts;
   }
 
   get selector(): string {
@@ -91,7 +109,12 @@ export class Locator {
 
   locator(subSelector: string): Locator {
     const combined = `${this.parsed.raw} >> ${subSelector.trim()}`;
+    // Healing and recording are tied to one selector's lockfile entry, so a derived locator does not inherit them.
+    const inherited: LocatorOptions = { ...this.opts };
+    delete inherited.heal;
+    delete inherited.onResolved;
     return new Locator(this.driver, this.targetId, combined, {
+      ...inherited,
       timeoutMs: this.defaultTimeoutMs,
       pollIntervalMs: this.defaultPollIntervalMs,
       strict: this.defaultStrict,
@@ -107,12 +130,24 @@ export class Locator {
   }
 
   private async queryOnce(): Promise<UiNode[]> {
-    if (this.driver.capabilities.nativeQueryPushdown && this.driver.query) {
+    this.lastRoot = undefined;
+    if (this.opts.pushdown !== false && this.driver.capabilities.nativeQueryPushdown && this.driver.query) {
       const pushed = await this.driver.query(this.targetId, this.parsed);
       if (pushed !== undefined) return pushed; // otherwise: no native equivalent, match a snapshot below
     }
     const snap = await this.driver.snapshot(this.targetId);
+    this.lastRoot = snap.root;
     return matchSelector(snap.root, this.parsed);
+  }
+
+  /** Asks the heal hook for a replacement once the selector has matched nothing for long enough. */
+  private async tryHeal(started: number, timeoutMs: number): Promise<UiNode | undefined> {
+    const heal = this.opts.heal;
+    if (!heal) return undefined;
+    const afterMs = heal.afterMs ?? Math.min(1_000, Math.floor(timeoutMs / 4));
+    if (Date.now() - started < afterMs) return undefined;
+    const root = this.lastRoot ?? (await this.driver.snapshot(this.targetId)).root;
+    return heal.find(root);
   }
 
   async count(): Promise<number> {
@@ -221,7 +256,8 @@ export class Locator {
     const timeoutMs = opts.timeoutMs ?? this.defaultTimeoutMs;
     const pollIntervalMs = opts.pollIntervalMs ?? this.defaultPollIntervalMs;
     const strict = opts.strict ?? this.defaultStrict;
-    const deadline = Date.now() + timeoutMs;
+    const started = Date.now();
+    const deadline = started + timeoutMs;
     let lastReason = "no matching element found";
 
     while (true) {
@@ -231,9 +267,10 @@ export class Locator {
         throw new StrictModeViolationError(this.parsed.raw, matches.length);
       }
 
-      const candidate = matches[0];
+      const candidate = matches[0] ?? (await this.tryHeal(started, timeoutMs));
       if (candidate) {
         if (opts.actionKind === undefined || isActionable(candidate, opts.actionKind)) {
+          await this.opts.onResolved?.(candidate, this.lastRoot);
           return candidate;
         }
         lastReason = !candidate.states.visible

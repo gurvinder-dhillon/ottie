@@ -44,6 +44,9 @@ const outcome = await createRuntime({ kernel }).run(submitInvoice, { portal, inv
   - A failed child throws `ChildRunFailedError`.
   - A paused child pauses the parent until `runtime.resolvePause(childRunId, …)`.
   - `runtime.children(runId)` lists a run's children (ADR-004 §12).
+- **Healing (rung 1):** `run(flow, input, { runId, lockfile: { flowPath } })` reads the flow's selector lockfile (ADR-005). When a selector breaks, the fingerprint's other clues (automation id, name, label, anchors, path) find the element again, with no model call.
+  - A heal is used only in steps with a `postCondition`, and counts only if that check passes.
+  - Heals are run events. Only `update: true`, for local development, writes the lockfile.
 - **Traces:** `createRuntime({ trace: { dir } })` writes a trace bundle for each run. It holds events with the flow's code locations, UI tree diffs after each step, screenshots, and network metadata, all with secrets masked. See [Trace Bundle Format](../../docs/reference/trace-bundle.md).
 - **Secrets:** `ctx.secrets.ref(name)` is an opaque reference. Only the driver sees the value, and secret values are masked in every error, journaled reason and run outcome (Threat Model T1).
 
