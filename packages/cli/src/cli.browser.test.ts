@@ -150,3 +150,146 @@ describe("@taskwright/cli healing with the flow's lockfile (PH1-T03)", () => {
     }
   }, 120_000);
 });
+
+describe("taskwright fix on a mutated fixture (PH1-T11)", () => {
+  it("diagnoses a failed run from its trace, an agent patches the selector, and --retry completes the same run", async () => {
+    const project = mkdtempSync(join(tmpdir(), "tw-cli-fix-"));
+    try {
+      expect((await captureCli(["init"], project)).code).toBe(0);
+      const flowFile = join(project, "flows", "invoice.mjs");
+      // No postCondition: healing may find the element but must not use it, so this run fails on the redesign.
+      writeFileSync(
+        flowFile,
+        `export default {
+          id: "example.fix",
+          input: { safeParse: (v) => ({ success: true, data: v ?? {} }) },
+          async run(ctx, input) {
+            const page = await ctx.web.open(input.url);
+            const status = page.locator("id=submission-status");
+            return ctx.step(
+              "submit",
+              async () => {
+                await page.locator("id=invoice-number").fill(input.invoice);
+                await page.locator("role=button[name='Submit Invoice']").click();
+                return String(await status.read("text"));
+              },
+              // Safe to re-run when nothing was submitted on this page yet.
+              { check: async () => ((await status.count()) > 0 ? String(await status.read("text")) : undefined) },
+            );
+          },
+        };\n`,
+        "utf8",
+      );
+      const cli = (...args: string[]) => captureCli(args, project);
+
+      expect(
+        (
+          await cli(
+            "run",
+            "flows/invoice.mjs",
+            "--input",
+            JSON.stringify({ url: fixture.url, invoice: "INV-FIX-0" }),
+            "--update-lockfile",
+          )
+        ).code,
+      ).toBe(0);
+
+      const broken = await cli(
+        "run",
+        "flows/invoice.mjs",
+        "--input",
+        JSON.stringify({ url: `${fixture.url}?variant=redesigned`, invoice: "INV-FIX-1" }),
+        "--run-id",
+        "fix-1",
+        "--trace",
+        "--json",
+      );
+      expect(JSON.parse(broken.stdout)).toMatchObject({ status: "failed" });
+
+      const diagnosed = await cli("fix", "fix-1", "--flow", "flows/invoice.mjs", "--json");
+      expect(diagnosed.code, diagnosed.stderr).toBe(0);
+      const d = JSON.parse(diagnosed.stdout) as {
+        step: string;
+        failedAction: { selector: string; location: string };
+        trace: { dir: string; screen: string };
+        candidates: Array<{ selector: string; strategy: string; healable: boolean }>;
+        heals: { skipped: unknown[] };
+        hints: string[];
+      };
+      expect(d.step).toBe("submit");
+      expect(d.failedAction.selector).toBe("id=invoice-number");
+      expect(d.failedAction.location).toMatch(/^flows\/invoice\.mjs:\d+:\d+$/);
+      expect(readFileSync(join(d.trace.dir, d.trace.screen), "utf8")).toContain("inv-ref"); // the failing screen
+      expect(d.candidates[0]).toMatchObject({ selector: "id=inv-ref", strategy: "structural-diff", healable: true });
+      expect(d.heals.skipped).toHaveLength(1);
+      expect(d.hints.join(" ")).toContain("no postCondition");
+      const human = await cli("fix", "fix-1", "--flow", "flows/invoice.mjs");
+      expect(human.stdout).toContain("candidates:");
+
+      // The coding agent applies the suggestion to the line the diagnosis named, then retries the same run.
+      writeFileSync(
+        flowFile,
+        readFileSync(flowFile, "utf8").replace('"id=invoice-number"', `"${d.candidates[0]?.selector}"`),
+      );
+      const retried = await cli("fix", "fix-1", "--flow", "flows/invoice.mjs", "--retry", "--json");
+      expect(retried.code, retried.stdout + retried.stderr).toBe(0);
+      expect(JSON.parse(retried.stdout)).toMatchObject({ runId: "fix-1", status: "completed" });
+      expect(fixture.submissions.filter((s) => s.invoiceNumber === "INV-FIX-1")).toHaveLength(1);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("writes a run's accepted heals into the lockfile working copy with --apply-heals", async () => {
+    const project = mkdtempSync(join(tmpdir(), "tw-cli-fix-heals-"));
+    try {
+      expect((await captureCli(["init"], project)).code).toBe(0);
+      writeFileSync(
+        join(project, "flows", "heal.mjs"),
+        `export default {
+          id: "example.fix-heals",
+          input: { safeParse: (v) => ({ success: true, data: v ?? {} }) },
+          async run(ctx, input) {
+            const page = await ctx.web.open(input.url);
+            return ctx.step(
+              "submit",
+              async () => {
+                await page.locator("id=invoice-number").fill(input.invoice);
+                await page.locator("role=button[name='Submit Invoice']").click();
+                return String(await page.locator("id=submission-status").read("text"));
+              },
+              { postCondition: (text) => text.includes(input.invoice) },
+            );
+          },
+        };\n`,
+        "utf8",
+      );
+      const cli = (...args: string[]) => captureCli(args, project);
+      const input = (url: string, invoice: string) => JSON.stringify({ url, invoice });
+      expect(
+        (await cli("run", "flows/heal.mjs", "--input", input(fixture.url, "INV-H0"), "--update-lockfile")).code,
+      ).toBe(0);
+      const lockPath = join(project, "flows", "heal.lock.json");
+      const before = readFileSync(lockPath, "utf8");
+
+      const healed = await cli(
+        "run",
+        "flows/heal.mjs",
+        "--input",
+        input(`${fixture.url}?variant=renamed-id`, "INV-H1"),
+        "--run-id",
+        "heal-1",
+        "--trace",
+      );
+      expect(healed.code, healed.stderr).toBe(0);
+      expect(readFileSync(lockPath, "utf8")).toBe(before); // the run itself never writes the lockfile
+
+      const applied = await cli("fix", "heal-1", "--flow", "flows/heal.mjs", "--apply-heals", "--json");
+      expect(applied.code, applied.stderr).toBe(0);
+      expect(JSON.parse(applied.stdout)).toMatchObject({ applied: ["submit / invoice-number"] });
+      expect(readFileSync(lockPath, "utf8")).toContain('"automationId": "invoice-no"');
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
+  }, 120_000);
+});

@@ -49,6 +49,23 @@ taskwright runs --parent demo-1     # child runs started by demo-1 with ctx.call
 
 Every run records its identity (ADR-007): the project (`name` in `taskwright.config.json`, or the folder name), the environment, the flow id and version, the trigger (`cli` here, `dev` from `taskwright dev`) and the worker.
 
+### `taskwright fix <run-id> [options]`
+
+Helps a person or coding agent repair a failed run (PH1-T11). From the journal and the run's trace bundle (`taskwright run --trace`), it reports:
+
+- the failed step and action;
+- the flow's `file:line:column` that called the action;
+- the failing screen, rebuilt from the trace;
+- the elements the broken selector most likely meant, with suggested selectors. These are ranked by the lockfile fingerprint and healing rungs 1 and 2, and include candidates healing refused, such as one in a step without a `postCondition`.
+
+```bash
+taskwright fix run_01J… --flow flows/invoice.mjs --json   # diagnosis, for a coding agent
+taskwright fix run_01J… --flow flows/invoice.mjs --retry  # after patching the flow: same run id and input; completed steps replay
+taskwright fix run_01J… --flow flows/invoice.mjs --apply-heals  # write the heals the run accepted into the lockfile working copy
+```
+
+`--apply-heals` is the only way a production run's heals reach the lockfile. It writes them to your working copy, for review as a normal git diff (ADR-005 §7). A flow file edited between runs is reloaded. Modules the flow imports are cached until the process restarts.
+
 ### `taskwright dev [options]`
 
 Starts the local all-in-one Taskwright runtime in a single process with no external services (SQLite journal + kernel + local HTTP JSON API on `127.0.0.1:4170`).

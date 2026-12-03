@@ -154,6 +154,32 @@ function score(fingerprint: LockfileFingerprint, c: Candidate): number {
   );
 }
 
+export interface RankedCandidate {
+  readonly node: UiNode;
+  readonly score: number;
+  /** Whether it passes `plausibleTarget`: only plausible candidates can be healed onto automatically. */
+  readonly plausible: boolean;
+}
+
+/**
+ * Every node with the fingerprint's role, best first, with its structural similarity and whether it is plausible.
+ * `taskwright fix` shows these to a person or coding agent, including the ones healing refused (PH1-T11).
+ */
+export function rankByStructure(
+  root: UiNode,
+  fingerprint: LockfileFingerprint,
+  mask: (text: string) => string = (t) => t,
+): RankedCandidate[] {
+  if (!fingerprint.context) return [];
+  return candidates(root, fingerprint.role, mask)
+    .map((c) => ({
+      node: c.node,
+      score: Number(score(fingerprint, c).toFixed(3)),
+      plausible: plausibleTarget(fingerprint, c.node),
+    }))
+    .sort((a, b) => b.score - a.score);
+}
+
 /**
  * The node whose surroundings best match the fingerprint's recorded context, if it scores at least `threshold` and
  * leads the runner-up by at least `margin`. Only plausible candidates compete: same role, a name still close to the
@@ -166,13 +192,13 @@ export function findByStructure(
   mask: (text: string) => string = (t) => t,
 ): StructuralMatch | undefined {
   if (!fingerprint.context) return undefined;
-  const scored = candidates(root, fingerprint.role, mask)
+  // Plausibility first: it is cheap, and scoring (sequence alignment) is not.
+  const [best, second] = candidates(root, fingerprint.role, mask)
     .filter((c) => plausibleTarget(fingerprint, c.node))
-    .map((c) => ({ node: c.node, score: score(fingerprint, c) }))
+    .map((c) => ({ node: c.node, score: Number(score(fingerprint, c).toFixed(3)) }))
     .sort((a, b) => b.score - a.score);
-  const [best, second] = scored;
   if (!best) return undefined;
   const runnerUp = second?.score ?? 0;
   if (best.score < (options.threshold ?? 0.55) || best.score - runnerUp < (options.margin ?? 0.12)) return undefined;
-  return { node: best.node, score: Number(best.score.toFixed(3)), runnerUp: Number(runnerUp.toFixed(3)) };
+  return { node: best.node, score: best.score, runnerUp };
 }

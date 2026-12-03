@@ -23,24 +23,6 @@ on:
       - "packages/trace/**"
       - "fixtures/web/**"
       - ".github/workflows/web-fixtures.yml"
-  push:
-    branches: [main]
-    paths:
-      - "plugins/provider-playwright/**"
-      - "examples/hybrid-web-desktop/**"
-      - "examples/python-plugin/**"
-      - "python/taskwright-plugin/**"
-      - "packages/sdk-ts/**"
-      - "packages/playwright-test/**"
-      - "packages/cli/**"
-      - "packages/mcp/**"
-      - "packages/journal/**"
-      - "packages/locators/**"
-      - "packages/provider-tck/**"
-      - "packages/protocol/**"
-      - "packages/trace/**"
-      - "fixtures/web/**"
-      - ".github/workflows/web-fixtures.yml"
 
 permissions:
   contents: read

@@ -763,6 +763,14 @@ export class Journal implements Disposable {
 
   // ---------------------------------------------------------------- queries
 
+  /** The journaled result of a completed step, e.g. `$input` (a run's input), or `undefined`. */
+  stepResult(runId: string, name: string): Json | undefined {
+    const row = this.db
+      .prepare("SELECT result FROM steps WHERE run_id = ? AND name = ? AND status = 'done'")
+      .get(runId, name) as { result: string | null } | undefined;
+    return row ? parse(row.result) : undefined;
+  }
+
   getRun(runId: string): RunInfo | undefined {
     const row = this.db.prepare("SELECT * FROM runs WHERE id = ?").get(runId) as RunRow | undefined;
     return row && toRunInfo(runId, row);

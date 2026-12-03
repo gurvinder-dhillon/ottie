@@ -21,21 +21,6 @@ on:
       - "tsconfig.base.json"
       - "eslint.config.mjs"
       - ".github/workflows/ci.yml"
-  push:
-    branches: [main]
-    paths:
-      - "packages/**"
-      - "plugins/**"
-      - "examples/**"
-      - "scripts/**"
-      - "docs/reference/**"
-      - "package.json"
-      - "pnpm-workspace.yaml"
-      - "pnpm-lock.yaml"
-      - "turbo.json"
-      - "tsconfig.base.json"
-      - "eslint.config.mjs"
-      - ".github/workflows/ci.yml"
 
 permissions:
   contents: read

@@ -256,5 +256,5 @@ describe("healing rung 2: structural diff against the last good layout (PH1-T04)
     expect(rung1Wrong).toBe(0); // rung 1 runs first in production: it must not pick wrong elements either
     expect(rung1WrongRemoved).toBe(0);
     expect(total.healed / total.cases).toBeGreaterThanOrEqual(0.8);
-  });
+  }, 60_000); // ~1,100 cases with alignment scoring: well under a second locally, a few seconds on hosted runners
 });

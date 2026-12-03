@@ -170,9 +170,15 @@ export function createRuntime(options: RuntimeOptions): Runtime {
 
       const tracer = options.trace ? new RunTracer(options.trace, runId, mask) : undefined;
       const healer = lockfile
-        ? new RunHealer(lockfile, flow.id, mask, async (event) => {
-            await executor.recordEvent(runId, event);
-          })
+        ? new RunHealer(
+            lockfile,
+            flow.id,
+            mask,
+            async (event) => {
+              await executor.recordEvent(runId, event);
+            },
+            (heal) => tracer?.healAccepted(heal),
+          )
         : undefined;
       const traceRoot = options.trace?.root ?? process.cwd();
       const where = (location: string | undefined) => location && relativeLocation(location, traceRoot);

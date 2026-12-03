@@ -20,7 +20,8 @@ If code and docs disagree, stop and raise it; do not silently pick one.
 1. **Test and prove everything.** Every change ships with automated tests. Nothing is "done" without evidence linked in the issue or PR: a CI run, test output, a trace, a screenshot or a recording. A test is only trusted once you have seen it fail for the right reason. Never claim a result you did not observe.
 2. **Work from a GitHub issue.** All work is tracked in GitHub issues (titles start with the roadmap ID, e.g. `PH0-T05: ...`). The issue's acceptance checks are the brief. Do not start untracked work; open an issue first.
 3. **Respect the CI budget** (lowest GitHub plan):
-   - Pull requests and pushes run on `ubuntu-latest` only. Every job sets `timeout-minutes`, cancel-in-progress `concurrency` and `paths` filters.
+   - Pull requests run on `ubuntu-latest` only. Every job sets `timeout-minutes`, cancel-in-progress `concurrency` and `paths` filters. Workflows do not re-run on `main` after a merge (`workflow_dispatch` runs them by hand).
+   - Push once per pull request where possible, after the full local suite has passed: every push re-runs every matching job, and minutes are billed per job, rounded up.
    - **Never** add hosted macOS jobs (10× minutes) or self-hosted runners. macOS desktop tests run **locally** on a developer Mac, with the test report and a screen recording attached as evidence.
    - Hosted Windows jobs (2× minutes) exist only as `workflow_dispatch`, are triggered by a maintainer, and need explicit approval for each run.
 4. **Security.** Follow the threat model. No secrets in code, fixtures, logs, traces, lockfiles or test results. Only permissive dependencies (Apache-2.0, MIT, BSD, ISC) in core; copyleft only as optional out-of-process plugins.

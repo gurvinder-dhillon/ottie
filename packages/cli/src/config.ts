@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Json, Workflow } from "@taskwright/sdk";
@@ -104,8 +104,12 @@ export async function loadWorkflowModule(
   if (!existsSync(absPath)) {
     throw new Error(`Flow file not found: ${absPath}`);
   }
-  // Cache-busting query is omitted so normal ESM resolution works; callers needing reload can pass a fresh path.
-  const mod = (await import(pathToFileURL(absPath).href)) as Record<string, unknown>;
+  // The file's modification time and size version the URL: an unchanged flow stays cached, an edited one (for example
+  // patched by a coding agent before `taskwright fix --retry`, or during `taskwright dev`) is loaded again. Modules the
+  // flow imports are still cached by Node until the process restarts.
+  const { mtimeMs, size } = statSync(absPath);
+  const url = `${pathToFileURL(absPath).href}?v=${Math.trunc(mtimeMs)}-${size}`;
+  const mod = (await import(url)) as Record<string, unknown>;
 
   if (exportName) {
     const candidate = mod[exportName];
