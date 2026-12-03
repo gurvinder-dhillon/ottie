@@ -191,7 +191,12 @@ export function findByStructure(
   options: StructuralOptions = {},
   mask: (text: string) => string = (t) => t,
 ): StructuralMatch | undefined {
-  const [best, second] = rankByStructure(root, fingerprint, mask).filter((c) => c.plausible);
+  if (!fingerprint.context) return undefined;
+  // Plausibility first: it is cheap, and scoring (sequence alignment) is not.
+  const [best, second] = candidates(root, fingerprint.role, mask)
+    .filter((c) => plausibleTarget(fingerprint, c.node))
+    .map((c) => ({ node: c.node, score: Number(score(fingerprint, c).toFixed(3)) }))
+    .sort((a, b) => b.score - a.score);
   if (!best) return undefined;
   const runnerUp = second?.score ?? 0;
   if (best.score < (options.threshold ?? 0.55) || best.score - runnerUp < (options.margin ?? 0.12)) return undefined;
