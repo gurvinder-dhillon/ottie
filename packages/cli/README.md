@@ -49,6 +49,10 @@ taskwright runs --parent demo-1     # child runs started by demo-1 with ctx.call
 
 Every run records its identity (ADR-007): the project (`name` in `taskwright.config.json`, or the folder name), the environment, the flow id and version, the trigger (`cli` here, `dev` from `taskwright dev`) and the worker.
 
+### `taskwright trace <run-id> [--open]`
+
+Writes or refreshes the trace viewer of a run recorded with `--trace`, prints its path, and with `--open` opens it in the default browser. The viewer shows steps, screenshots, tree diffs, heals, actions with code lines, and network side by side. See [Trace Bundle Format](../../docs/reference/trace-bundle.md).
+
 ### `taskwright fix <run-id> [options]`
 
 Helps a person or coding agent repair a failed run (PH1-T11). From the journal and the run's trace bundle (`taskwright run --trace`), it reports:
