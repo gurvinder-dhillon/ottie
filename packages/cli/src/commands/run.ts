@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { TaskwrightKernel } from "@taskwright/core";
-import { createEnvSecretsPlugin } from "@taskwright/secrets-env";
 import { getExecutor } from "@taskwright/journal";
 import { createRuntime, journalExecutorPlugin, newRunId } from "@taskwright/sdk";
 import type { Json, RunEvent, RunEventSummary, RunIdentity, RunOutcome } from "@taskwright/sdk";
-import { loadWorkflowModule, resolveJournalPath, resolveRunScope } from "../config.js";
+import { loadProjectConfig, loadWorkflowModule, resolveJournalPath, resolveRunScope } from "../config.js";
+import { loadConfiguredPlugins } from "../plugins.js";
 
 export interface RunFlowCommandOptions {
   readonly cwd: string;
@@ -35,13 +35,20 @@ export function generateRunId(): string {
 }
 
 /**
- * Creates a local kernel wired with the SQLite journal executor and environment secrets.
+ * Creates a local kernel wired with the SQLite journal executor and all plugins
+ * configured in `taskwright.config.json` (defaulting to environment secrets when omitted).
  */
-export async function createLocalKernel(dbPath: string): Promise<TaskwrightKernel> {
+export async function createLocalKernel(dbPath: string, cwd: string = process.cwd()): Promise<TaskwrightKernel> {
   const kernel = new TaskwrightKernel();
-  await kernel.registerPlugin(journalExecutorPlugin({ path: dbPath }));
-  await kernel.registerPlugin(createEnvSecretsPlugin());
-  return kernel;
+  try {
+    await kernel.registerPlugin(journalExecutorPlugin({ path: dbPath }));
+    const config = loadProjectConfig(cwd);
+    await loadConfiguredPlugins(kernel, cwd, config.plugins);
+    return kernel;
+  } catch (error) {
+    await kernel.dispose();
+    throw error;
+  }
 }
 
 /**
@@ -59,7 +66,7 @@ export async function executeFlow(options: RunFlowCommandOptions): Promise<RunFl
   }
 
   const runId = options.runId ?? generateRunId();
-  const kernel = await createLocalKernel(dbPath);
+  const kernel = await createLocalKernel(dbPath, options.cwd);
   try {
     const runtime = createRuntime({ kernel, ...resolveRunScope(options.cwd, options.environment) });
     const outcome = await runtime.run(flow, input, { runId, trigger: { kind: "cli" } });

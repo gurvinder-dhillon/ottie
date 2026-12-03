@@ -256,6 +256,9 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sdk-ts
     devDependencies:
+      '@taskwright/cli':
+        specifier: workspace:*
+        version: link:../../packages/cli
       '@taskwright/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -299,6 +302,10 @@ importers:
       '@taskwright/secrets-env':
         specifier: workspace:*
         version: link:../../plugins/secrets-env
+    devDependencies:
+      '@taskwright/provider-playwright':
+        specifier: workspace:*
+        version: link:../../plugins/provider-playwright
 
   packages/core:
     dependencies:

@@ -2,7 +2,21 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Json, Workflow } from "@taskwright/sdk";
-import type { z } from "@taskwright/protocol";
+import type { PluginConfigEntry, z } from "@taskwright/protocol";
+
+export interface PackagePluginConfigEntry {
+  readonly package: string;
+  readonly checksum?: string;
+  readonly options?: Record<string, unknown>;
+}
+
+/**
+ * A plugin entry in `taskwright.config.json`:
+ * - shorthand npm/workspace package name (e.g. `"@taskwright/provider-playwright"`),
+ * - package object with optional checksum and options, or
+ * - full ADR-003 `PluginConfigEntry` (in-process or stdio, pinned by version and SHA-256 checksum).
+ */
+export type TaskwrightPluginSpec = string | PackagePluginConfigEntry | PluginConfigEntry;
 
 export interface TaskwrightConfig {
   /** The project name, recorded on every run (ADR-007 §2.4). */
@@ -10,6 +24,8 @@ export interface TaskwrightConfig {
   readonly journal?: string;
   /** The default environment for runs (`dev` when absent; `--env` overrides it). */
   readonly environment?: string;
+  /** Plugins loaded into the kernel for `taskwright run` and `taskwright dev` (PH0-T24). */
+  readonly plugins?: readonly TaskwrightPluginSpec[];
 }
 
 export const DEFAULT_JOURNAL_PATH = ".taskwright/journal.db";
@@ -27,10 +43,12 @@ export function loadProjectConfig(cwd: string): TaskwrightConfig {
     throw new Error(`Invalid taskwright.config.json at ${configPath}: expected a JSON object`);
   }
   const obj = raw as Record<string, unknown>;
+  const plugins = Array.isArray(obj["plugins"]) ? (obj["plugins"] as TaskwrightPluginSpec[]) : undefined;
   return {
     ...(typeof obj["name"] === "string" ? { name: obj["name"] } : {}),
     ...(typeof obj["journal"] === "string" ? { journal: obj["journal"] } : {}),
     ...(typeof obj["environment"] === "string" ? { environment: obj["environment"] } : {}),
+    ...(plugins !== undefined ? { plugins } : {}),
   };
 }
 

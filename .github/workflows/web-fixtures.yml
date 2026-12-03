@@ -13,6 +13,7 @@ on:
       - "examples/python-plugin/**"
       - "python/taskwright-plugin/**"
       - "packages/sdk-ts/**"
+      - "packages/cli/**"
       - "packages/mcp/**"
       - "packages/journal/**"
       - "packages/locators/**"
@@ -28,6 +29,7 @@ on:
       - "examples/python-plugin/**"
       - "python/taskwright-plugin/**"
       - "packages/sdk-ts/**"
+      - "packages/cli/**"
       - "packages/mcp/**"
       - "packages/journal/**"
       - "packages/locators/**"
@@ -98,6 +100,9 @@ jobs:
 
       - name: Run authoring MCP server integration test in a real browser (PH0-T14)
         run: pnpm --filter @taskwright/mcp run test:browser
+
+      - name: Run CLI web flow test from scaffolded config in a real browser (PH0-T24)
+        run: pnpm --filter @taskwright/cli run test:browser
 
       - name: Phase 0 exit suite (PH0-T18; the macOS part runs locally, pending checks are listed as todo)
         env:

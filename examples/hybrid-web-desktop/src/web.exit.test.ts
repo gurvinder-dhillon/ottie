@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runCli } from "@taskwright/cli";
 import { Journal } from "@taskwright/journal";
 import { createRuntime } from "@taskwright/sdk";
 import { hybridInvoice } from "./flow.js";
@@ -114,4 +115,60 @@ describe("Phase 0 exit: web part (Linux CI)", () => {
       await kernel.dispose();
     }
   }, 60_000);
+
+  it("runs the exit flow through `taskwright run` with plugins loaded from taskwright.config.json (PH0-T24)", async () => {
+    const cliDir = join(work, "cli-web-project");
+    mkdirSync(cliDir, { recursive: true });
+    writeFileSync(
+      join(cliDir, "taskwright.config.json"),
+      JSON.stringify(
+        {
+          name: "phase0-exit-cli",
+          journal: "cli.db",
+          plugins: ["@taskwright/secrets-env", "@taskwright/provider-playwright"],
+        },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+
+    const flowDist = resolve(here, "../dist/flow.js");
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const prevSecret = process.env["PORTAL_API_SECRET"];
+    process.env["PORTAL_API_SECRET"] = SECRET;
+    try {
+      const code = await runCli(
+        [
+          "run",
+          flowDist,
+          "--export",
+          "hybridInvoice",
+          "--run-id",
+          "exit-cli-web-1",
+          "--input",
+          JSON.stringify(input("INV-EXIT-CLI-1")),
+          "--json",
+        ],
+        {
+          cwd: cliDir,
+          stdout: (line) => stdout.push(line),
+          stderr: (line) => stderr.push(line),
+        },
+      );
+      expect(code, stderr.join("\n")).toBe(0);
+      const parsed = JSON.parse(stdout.join("\n")) as { status: string; model_calls: number; result: { portal: string } };
+      expect(parsed).toMatchObject({
+        status: "completed",
+        model_calls: 0,
+        result: { portal: expect.stringContaining("INV-EXIT-CLI-1") },
+      });
+      expect(stdout.join("\n")).not.toContain(SECRET);
+      expect(submitted("INV-EXIT-CLI-1")).toBe(1);
+    } finally {
+      if (prevSecret === undefined) delete process.env["PORTAL_API_SECRET"];
+      else process.env["PORTAL_API_SECRET"] = prevSecret;
+    }
+  }, 120_000);
 });

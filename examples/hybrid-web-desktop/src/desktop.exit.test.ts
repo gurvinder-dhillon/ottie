@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runCli } from "@taskwright/cli";
 import { createRuntime } from "@taskwright/sdk";
 import { hybridInvoice } from "./flow.js";
 import { createExitKernel } from "./kernel.js";
@@ -111,6 +112,75 @@ describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → mac
     } finally {
       await kernel.dispose();
       expect(running(app.appName)).toBe(false);
+    }
+  }, 180_000);
+
+  it("runs the hybrid web -> macOS flow through `taskwright run` with plugins loaded from taskwright.config.json (PH0-T24)", async () => {
+    const cliDir = join(work, "cli-hybrid-project");
+    mkdirSync(cliDir, { recursive: true });
+    writeFileSync(
+      join(cliDir, "taskwright.config.json"),
+      JSON.stringify(
+        {
+          name: "phase0-exit-cli-mac",
+          journal: "cli-hybrid.db",
+          plugins: ["@taskwright/secrets-env", "@taskwright/provider-playwright", "@taskwright/provider-agent-desktop"],
+        },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+
+    const flowDist = resolve(here, "../dist/flow.js");
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const prevSecret = process.env["PORTAL_API_SECRET"];
+    process.env["PORTAL_API_SECRET"] = SECRET;
+    try {
+      const code = await runCli(
+        [
+          "run",
+          flowDist,
+          "--export",
+          "hybridInvoice",
+          "--run-id",
+          "exit-cli-hybrid-1",
+          "--input",
+          JSON.stringify({
+            portal: fixture.url,
+            invoice: "INV-HYBRID-CLI-1",
+            amount: 450,
+            desktop: true,
+            desktopApp: app.bundleId,
+          }),
+          "--json",
+        ],
+        {
+          cwd: cliDir,
+          stdout: (line) => stdout.push(line),
+          stderr: (line) => stderr.push(line),
+        },
+      );
+      expect(code, stderr.join("\n")).toBe(0);
+      const parsed = JSON.parse(stdout.join("\n")) as {
+        status: string;
+        model_calls: number;
+        result: { portal: string; desktop: string };
+      };
+      expect(parsed).toMatchObject({
+        status: "completed",
+        model_calls: 0,
+        result: {
+          portal: expect.stringContaining("INV-HYBRID-CLI-1"),
+          desktop: expect.stringContaining("Submitted: INV-HYBRID-CLI-1"),
+        },
+      });
+      expect(stdout.join("\n")).not.toContain(SECRET);
+      expect(running(app.appName)).toBe(false);
+    } finally {
+      if (prevSecret === undefined) delete process.env["PORTAL_API_SECRET"];
+      else process.env["PORTAL_API_SECRET"] = prevSecret;
     }
   }, 180_000);
 });

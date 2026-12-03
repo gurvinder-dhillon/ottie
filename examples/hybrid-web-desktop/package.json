@@ -13,6 +13,7 @@
     "@taskwright/sdk": "workspace:*"
   },
   "devDependencies": {
+    "@taskwright/cli": "workspace:*",
     "@taskwright/protocol": "workspace:*",
     "@taskwright/provider-tck": "workspace:*"
   },

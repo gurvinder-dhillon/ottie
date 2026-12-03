@@ -41,9 +41,13 @@
     "@taskwright/sdk": "workspace:*",
     "@taskwright/secrets-env": "workspace:*"
   },
+  "devDependencies": {
+    "@taskwright/provider-playwright": "workspace:*"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --exclude 'src/**/*.browser.test.ts'",
+    "test:browser": "vitest run src/cli.browser.test.ts"
   }
 }
