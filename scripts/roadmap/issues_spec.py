@@ -1216,6 +1216,24 @@ add(
     deps=["PH0-T19"],
 )
 
+add(
+    "PH1-T39",
+    None,
+    "1",
+    "Authoring MCP server: repair tools for failed runs",
+    "CAP-21 · ADR-005",
+    ["mcp", "healing"],
+    "A coding agent working through the authoring MCP server (`snapshot`, `try_step`, `run`) cannot use `taskwright fix` (PH1-T11) without shelling out to the CLI. The server should offer the same repair loop as tools, within its existing default-deny allow-list.",
+    [
+        "`diagnose_run(run_id, flow?)` returns the same diagnosis as `taskwright fix --json`: failed step and action, the flow's `file:line:column`, the failing screen from the trace, ranked candidates with suggested selectors, skipped heals and hints. It reuses `diagnoseRun`; no second implementation.",
+        "`retry_run(run_id, flow)` re-runs the same run id with its journaled input after the agent patched the flow, under the server's allow-list (only allowed apps and URLs), and returns the outcome.",
+        "Applying heals to the lockfile stays a human-reviewed step (`taskwright fix --apply-heals`, ADR-005 §7): the server does not expose it, and the tool descriptions say so.",
+        "Tests: an MCP client (the official SDK, in memory and over stdio) diagnoses a failed run on a mutated web fixture, patches the selector, and `retry_run` completes it; secrets stay masked in every tool result.",
+    ],
+    "Link the PR, its CI run, and an agent transcript or test output showing the loop.",
+    deps=["PH1-T11", "PH1-T31"],
+)
+
 
 def epic(key, num, phase, title, links, areas, outcome, proof, comment=None):
     add(key, num, phase, title, links, areas, outcome, [], proof, kind="epic", comment=comment)
