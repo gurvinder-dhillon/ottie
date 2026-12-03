@@ -104,9 +104,11 @@ jobs:
       - name: Run CLI web flow test from scaffolded config in a real browser (PH0-T24)
         run: pnpm --filter @taskwright/cli run test:browser
 
-      - name: Phase 0 exit suite (PH0-T18; the macOS part runs locally, pending checks are listed as todo)
+      - name: Phase 0 exit suite (PH0-T18, strict; the macOS part and the agent eval run locally)
         env:
           TASKWRIGHT_EXIT_EVIDENCE_DIR: ${{ runner.temp }}/phase0-exit-evidence
+          # Strict: missing or stale agent-eval evidence fails the job (the macOS-only checks are skipped on Linux).
+          TASKWRIGHT_EXIT_STRICT: "1"
         run: pnpm --filter hybrid-web-desktop run test:exit
 
       - name: Upload Phase 0 exit evidence (event logs, page screenshot; scanned for secrets by the suite)

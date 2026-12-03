@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-03T00:20:57.813Z",
+  "passed": true,
+  "checks": {
+    "flowWritten": true,
+    "usesSecretReference": true,
+    "secretReachedPortal": true,
+    "noSecretInFlow": true,
+    "noSecretInTranscript": true,
+    "bothRunsCompleted": true,
+    "zeroModelCalls": true,
+    "oneSubmissionPerRun": true,
+    "usedMcpTools": true,
+    "fixtureAppClosed": true
+  },
+  "promptSha256": "23a10976bec3db5bc94f681235589210fb42807e66dfea71a3dc3250f7b03ea8",
+  "flowSha256": "0a625eb6146add695c2d6134fc7e0081d531ae64a723b258deed71f311d36f3b",
+  "claudeCode": "2.1.326",
+  "model": "claude-opus-5-5",
+  "session": {
+    "exitCode": 0,
+    "durationMs": 143427,
+    "turns": 34,
+    "isError": false,
+    "toolCalls": {
+      "Glob": 2,
+      "ToolSearch": 1,
+      "Read": 4,
+      "Grep": 4,
+      "mcp__taskwright__snapshot": 5,
+      "mcp__taskwright__try_step": 14,
+      "Write": 1,
+      "mcp__taskwright__run": 2
+    },
+    "mcpServers": [
+      {
+        "name": "taskwright",
+        "status": "connected",
+        "source": "dynamic"
+      }
+    ]
+  },
+  "runs": [
+    {
+      "invoice": "INV-EVAL-1",
+      "exitCode": 0,
+      "status": "completed",
+      "model_calls": 0,
+      "result": {
+        "invoiceNumber": "INV-EVAL-1",
+        "amount": "450.00",
+        "portalConfirmation": "Recorded #3: INV-EVAL-1 (finance)",
+        "desktopConfirmation": "Submitted: INV-EVAL-1 (450.00, pending, secret-set)"
+      },
+      "portalSubmissions": 1
+    },
+    {
+      "invoice": "INV-EVAL-2",
+      "exitCode": 0,
+      "status": "completed",
+      "model_calls": 0,
+      "result": {
+        "invoiceNumber": "INV-EVAL-2",
+        "amount": "450.00",
+        "portalConfirmation": "Recorded #4: INV-EVAL-2 (finance)",
+        "desktopConfirmation": "Submitted: INV-EVAL-2 (450.00, pending, secret-set)"
+      },
+      "portalSubmissions": 1
+    }
+  ]
+}

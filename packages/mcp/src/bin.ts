@@ -16,7 +16,7 @@ const parsed = parseArgs({
 
 const cwd = parsed.values.cwd ?? process.cwd();
 const dbPath = resolveJournalPath(cwd, parsed.values.db);
-const kernel = await createLocalKernel(dbPath);
+const kernel = await createLocalKernel(dbPath, cwd); // plugins come from <cwd>/taskwright.config.json
 
 try {
   const server = createAuthoringMcpServer({
