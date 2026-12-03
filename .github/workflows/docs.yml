@@ -9,6 +9,7 @@ on:
     paths:
       - "docs/**"
       - "scripts/check-docs.mjs"
+      - "**/*.md" # READMEs, AGENTS.md and CONTRIBUTING.md: their links are checked too
       - "package.json"
       - "pnpm-lock.yaml"
       - ".github/workflows/docs.yml"
@@ -17,6 +18,7 @@ on:
     paths:
       - "docs/**"
       - "scripts/check-docs.mjs"
+      - "**/*.md" # READMEs, AGENTS.md and CONTRIBUTING.md: their links are checked too
       - "package.json"
       - "pnpm-lock.yaml"
       - ".github/workflows/docs.yml"

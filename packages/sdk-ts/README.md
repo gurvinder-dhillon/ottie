@@ -37,6 +37,8 @@ const outcome = await createRuntime({ kernel }).run(submitInvoice, { portal, inv
 - **Web and desktop:** `ctx.web.open(url)` and `ctx.desktop.launch(app)` return targets with locators that wait automatically.
   - Locators **throw** `ActionFailedError` when an action fails.
   - Everything the flow opened or launched is closed when the run ends. Desktop flows only act on apps they launched.
+- **Run identity:** every run records the project, environment, flow version, trigger and worker (ADR-007). They come from `createRuntime({ kernel, project, environment })`, `workflow({ version })` and `run(…, { runId, trigger })`. `newRunId()` gives ids unique across machines.
+- **Reading text:** `locator.textContent()` reads an element's text from the snapshot. It works for labels that have no interactive handle, such as macOS static text.
 - **Secrets:** `ctx.secrets.ref(name)` is an opaque reference. Only the driver sees the value, and secret values are masked in every error, journaled reason and run outcome (Threat Model T1).
 
 The full API reference is in [docs/reference/sdk.md](../../docs/reference/sdk.md). It is generated from this package by `pnpm docs:api`.

@@ -4,14 +4,14 @@ Instructions for AI coding agents (and humans) working in this repository. Read 
 
 ## What Taskwright is
 
-Open source (Apache-2.0), code-first, AI-native RPA. Coding agents write automations as plain TypeScript or Python; a deterministic, durable runtime runs them across web, desktop and APIs; AI is used only to author, to heal a broken step, or for steps that genuinely need judgement. Status: **pre-alpha**, Gate complete — starting Phase 0.
+Open source (Apache-2.0), code-first, AI-native RPA. Coding agents write automations as plain TypeScript or Python; a deterministic, durable runtime runs them across web, desktop and APIs; AI is used only to author, to heal a broken step, or for steps that genuinely need judgement. Status: **pre-alpha**. Phase 0 (walking skeleton) is complete, proven by the exit suite in `examples/hybrid-web-desktop`; Phase 1 (developer alpha) is in progress.
 
-The design lives in the HTML docs portal in `docs/` (open `docs/index.html`). The decisions that matter most:
+The design lives in the VitePress docs site in `docs/` (Markdown; `pnpm docs:dev` serves it locally, `pnpm docs:build` builds it). The decisions that matter most:
 
 - `docs/architecture/adr/`: ADR-001 (TypeScript core, Playwright model), ADR-003 (one plugin contract, in-process or stdio), ADR-004 (step execution contract), ADR-005 (lockfile format).
-- `docs/architecture/threat-model.html`: every feature must respect it.
-- `docs/sdlc/testing-and-proof.html`: the Definition of Done and the CI budget.
-- `docs/sdlc/roadmap.html`: phases and task IDs, mirrored 1:1 by GitHub issues.
+- `docs/architecture/threat-model.md`: every feature must respect it.
+- `docs/sdlc/testing-and-proof.md`: the Definition of Done and the CI budget.
+- `docs/sdlc/roadmap.md`: phases and task IDs, mirrored 1:1 by GitHub issues.
 
 If code and docs disagree, stop and raise it; do not silently pick one.
 
@@ -24,7 +24,7 @@ If code and docs disagree, stop and raise it; do not silently pick one.
    - **Never** add hosted macOS jobs (10× minutes) or self-hosted runners. macOS desktop tests run **locally** on a developer Mac, with the test report and a screen recording attached as evidence.
    - Hosted Windows jobs (2× minutes) exist only as `workflow_dispatch`, are triggered by a maintainer, and need explicit approval for each run.
 4. **Security.** Follow the threat model. No secrets in code, fixtures, logs, traces, lockfiles or test results. Only permissive dependencies (Apache-2.0, MIT, BSD, ISC) in core; copyleft only as optional out-of-process plugins.
-5. **Reuse before you build, and respect licences.** Before writing new code, check the issue's **Reference / reuse** section and `docs/architecture/reference-libraries.html`. Each pointer has a level: _depend_, _adapt_ (permissive licences only, verified at the exact version; keep the copyright, add an SPDX header naming the source and a `THIRD_PARTY_NOTICES` entry, and record the source commit in the PR) or _study_ (copyleft or source-available such as AGPL, GPL, SSPL: ideas only, never copy code).
+5. **Reuse before you build, and respect licences.** Before writing new code, check the issue's **Reference / reuse** section and `docs/architecture/reference-libraries.md`. Each pointer has a level: _depend_, _adapt_ (permissive licences only, verified at the exact version; keep the copyright, add an SPDX header naming the source and a `THIRD_PARTY_NOTICES` entry, and record the source commit in the PR) or _study_ (copyleft or source-available such as AGPL, GPL, SSPL: ideas only, never copy code).
 6. **Keep the core small.** Any new third-party runtime dependency in a core package (`packages/`) needs a recorded reason in its PR; a framework-level dependency needs an ADR. Prefer platform features (`node:sqlite`, `AsyncDisposableStack`) and thin adapters over frameworks (ADR-006).
    Every publishable package carries publish metadata (README, description, repository, `files`, `engines`); `pnpm check:packages` enforces it. Examples and templates are `private`.
 7. **Desktop automation safety.** Automation that drives real apps on a developer machine may only act on apps it launched itself (for agent-desktop: `launch --no-attach`), must close them in a `finally` block, and must never write raw snapshots or screenshots of other apps to disk.
@@ -36,7 +36,7 @@ packages/   TypeScript packages: protocol (public contracts), core (kernel, host
             create-taskwright (`npm create` templates for packs and plugins; placeholder `__name__`)
 python/     Python packages, e.g. taskwright-plugin (stdio plugin helper, standard library only)
 examples/   Generated from the create-taskwright templates and tested in CI; never edit by hand (edit the template)
-docs/       HTML documentation portal (hand-written; nav lives in docs/assets/app.js; moving to VitePress in PH0-T20)
+docs/       VitePress documentation site (Markdown; sidebar in docs/.vitepress/config.mts)
 scripts/    Repository tooling: check-docs, check-packages, e2e-create, and roadmap/ (issues and roadmap generator)
 spikes/     Time-boxed, reproducible experiments for gate spikes; not product code (see below)
 .github/    Issue and PR templates, workflows
@@ -77,7 +77,7 @@ node packages/journal/contract/crash-test.mjs <run.mjs> <label> --allow-conserva
 
 ## Docs
 
-- The docs are HTML by choice (multi-audience portal). Reuse the page skeleton and classes of an existing page; add new pages to `NAV_SECTIONS` in `docs/assets/app.js` and to `docs/sdlc/manifest.json`.
+- The docs are a VitePress site in Markdown. Add a new page to the sidebar in `docs/.vitepress/config.mts` and to `docs/sdlc/manifest.json`; reuse the badges and containers of an existing page. Package READMEs, the root README, AGENTS.md and CONTRIBUTING.md are docs too: update them in the same PR as the code they describe, and `node scripts/check-docs.mjs` checks their links.
 - **No time or effort estimates** anywhere in the roadmap (the docs check enforces it).
 - ADRs are append-only: amend or supersede, never rewrite a decision's history. Agents do not mark ADRs Accepted; a maintainer does, after reviewing evidence.
 - Run `node scripts/check-docs.mjs` before committing docs changes.

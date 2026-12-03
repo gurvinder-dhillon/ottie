@@ -1,16 +1,16 @@
 # Contributing to Taskwright
 
-Thank you for your interest in contributing to Taskwright! Read `AGENTS.md` and `docs/sdlc/testing-and-proof.html` before starting work.
+Thank you for your interest in contributing to Taskwright! Read `AGENTS.md` and `docs/sdlc/testing-and-proof.md` before starting work.
 
 ## Core Principles
 
 1. **Work from a GitHub issue.** All work is tracked in GitHub issues titled `<roadmap-id>: <title>` (e.g. `PH0-T02: Protocol package`). Open an issue before starting untracked work.
-2. **Reuse before building — and respect licences.** Check `docs/architecture/reference-libraries.html` and the issue's **Reference / reuse** section first. Only permissive licences (Apache-2.0, MIT, BSD, ISC) are allowed in core; copyleft tools (AGPL, GPL, SSPL) are study-only or optional out-of-process plugins. Any adapted code must retain copyright, include an SPDX header, and add a `THIRD_PARTY_NOTICES.md` entry.
-3. **Follow the threat model.** Never commit secrets, raw screenshots/snapshots of personal apps, or unmasked credentials. See `docs/architecture/threat-model.html`.
+2. **Reuse before building — and respect licences.** Check `docs/architecture/reference-libraries.md` and the issue's **Reference / reuse** section first. Only permissive licences (Apache-2.0, MIT, BSD, ISC) are allowed in core; copyleft tools (AGPL, GPL, SSPL) are study-only or optional out-of-process plugins. Any adapted code must retain copyright, include an SPDX header, and add a `THIRD_PARTY_NOTICES.md` entry.
+3. **Follow the threat model.** Never commit secrets, raw screenshots/snapshots of personal apps, or unmasked credentials. See `docs/architecture/threat-model.md`.
 
 ## Definition of Done
 
-Nothing is done until it is tested, and nothing is claimed until it is proven (`docs/sdlc/testing-and-proof.html`):
+Nothing is done until it is tested, and nothing is claimed until it is proven (`docs/sdlc/testing-and-proof.md`):
 
 1. **Acceptance checks are concrete** before work starts (Given / When / Then, or a named test).
 2. **Automated tests** cover the change (unit tests for logic, integration/TCK tests for providers and runtime).
