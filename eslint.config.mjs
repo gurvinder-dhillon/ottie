@@ -3,7 +3,16 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["**/dist/**", "**/node_modules/**", "docs/**", "spikes/**", "python/**", ".venv/**", ".turbo/**"],
+    ignores: [
+      "**/dist/**",
+      "**/node_modules/**",
+      "docs/**",
+      "spikes/**",
+      "python/**",
+      ".venv/**",
+      ".turbo/**",
+      "examples/hybrid-web-desktop/agent-eval/evidence/**",
+    ],
   },
   eslint.configs.recommended,
   ...tseslint.configs.strict,
@@ -14,6 +23,7 @@ export default tseslint.config(
       "packages/create-taskwright/**/*.mjs",
       "fixtures/**/*.mjs",
       "packages/journal/{contract,test-fixtures}/**/*.mjs",
+      "examples/hybrid-web-desktop/agent-eval/**/*.mjs",
     ],
     languageOptions: {
       globals: {
