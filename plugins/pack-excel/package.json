@@ -1,0 +1,51 @@
+{
+  "name": "@taskwright/pack-excel",
+  "version": "0.0.0",
+  "description": "Excel spreadsheet helpers and activity pack for Taskwright flows (read, write, ranges and formulas), wrapping exceljs",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "plugins/pack-excel"
+  },
+  "keywords": [
+    "taskwright",
+    "taskwright-plugin",
+    "taskwright-pack",
+    "excel",
+    "xlsx",
+    "spreadsheet",
+    "rpa"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@taskwright/protocol": "workspace:*",
+    "exceljs": "4.4.0"
+  },
+  "devDependencies": {
+    "@taskwright/core": "workspace:*",
+    "@taskwright/journal": "workspace:*",
+    "@taskwright/sdk": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}
