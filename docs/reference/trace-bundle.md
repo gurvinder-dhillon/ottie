@@ -1,0 +1,49 @@
+---
+title: "Trace Bundle Format"
+---
+
+<Badge type="info" text="Reference" /> <Badge type="tip" text="PH1-T09" />
+
+# Trace Bundle Format (`taskwright-trace/1`)
+
+A trace bundle is a portable record of one run: a folder you can zip, attach to an issue or open in the trace viewer (PH1-T10). Turn it on with `taskwright run --trace`, or with `createRuntime({ trace: { dir } })` in code.
+
+## Layout
+
+```
+.taskwright/traces/<run id>/
+  manifest.json          format, run identity, attempts, summary
+  events.jsonl           the run's events; actions carry the flow's file:line:column
+  network.jsonl          web requests (metadata only)
+  a1/000-<step>/         one folder per step that ran, per attempt
+    <target>.tree.json   the target's UI tree after the step (no refs)
+    <target>.diff.json   what changed since the previous capture: added, removed, changed
+    <target>.png         screenshot after the step, when it is safe to keep (below)
+```
+
+- **Attempts.** `manifest.json` has one attempt for every time the run started or resumed in a traced process. Each attempt lists the steps whose bodies ran in it, with their status, error, duration, code location and captures. Replayed steps are not listed again.
+- **Child runs** (`ctx.callFlow`) get their own bundle, named after the child's run id (`<parent>_<name>`). Its `identity.trigger` points to the parent.
+- **Model cost:** `model.called` events may carry `input_tokens`, `output_tokens` and `cost_usd`. The summary adds up `cost_usd`, next to `model_calls`.
+
+## What never goes into a bundle (Threat Model T1)
+
+- **Secret values.** Every text file is written through the run's secret masker. Drivers already leave the values of fields that received a secret out of trees.
+- **Screenshots that could show a secret the run typed:**
+  - A target that no secret was typed into is captured as is.
+  - Once a secret was typed into a target, a screenshot is kept only if its driver declares `redactedScreenshots`. Playwright does: it paints a black box over those fields and over password inputs.
+  - For other drivers the screenshot is skipped, and the reason is recorded. agent-desktop is one of them, today.
+- **Request contents.** Network entries carry the method, the origin and path, the query parameter **names** (values become `*`), the status, the resource type and the timing. They never carry headers, cookies or bodies.
+- **Other apps.** Screenshots and trees are only taken of targets the run opened or launched (AGENTS.md §7).
+
+## Why not Playwright's own trace
+
+Playwright's trace (`context.tracing`) records action parameters and request bodies. The value a driver types for `secrets.ref()` would therefore end up in the trace, and the threat model forbids that. The bundle reuses Playwright where it is safe:
+
+- `page.screenshot({ mask })` for redaction;
+- request events for network metadata.
+
+The time-travel viewer is planned to reuse Playwright's ideas (PH1-T10, study only).
+
+## OpenTelemetry
+
+Exporting runs, steps and actions as OpenTelemetry spans is the second half of PH1-T09, through the `trace` service (ADR-006).

@@ -37,6 +37,12 @@ export const RunEventInputSchema = z.object({
   error: z.string().min(1).optional(),
   error_code: z.string().min(1).optional(),
   model: z.string().min(1).optional(),
+  /** Where in the flow's source the action was called, as `file:line:column` (PH1-T09). */
+  location: z.string().min(1).optional(),
+  /** Model usage and cost on `model.called` events, summed in the run summary and the trace bundle (PH1-T09). */
+  input_tokens: z.number().int().nonnegative().optional(),
+  output_tokens: z.number().int().nonnegative().optional(),
+  cost_usd: z.number().finite().nonnegative().optional(),
 });
 
 export type RunEventInput = z.infer<typeof RunEventInputSchema>;
@@ -73,6 +79,8 @@ export const RunEventSummarySchema = z.object({
   actions_completed: z.number().int().nonnegative(),
   actions_failed: z.number().int().nonnegative(),
   model_calls: z.number().int().nonnegative(),
+  /** Sum of `cost_usd` over the run's `model.called` events; absent when no event reported a cost. */
+  cost_usd: z.number().finite().nonnegative().optional(),
   duration_ms: z.number().finite().nonnegative().optional(),
   last_error: z.string().min(1).optional(),
 });
@@ -92,6 +100,7 @@ export function summarizeRunEvents(events: readonly RunEvent[], runId?: string):
   let actionsCompleted = 0;
   let actionsFailed = 0;
   let modelCalls = 0;
+  let costUsd: number | undefined;
   let durationMs: number | undefined;
   let lastError: string | undefined;
 
@@ -141,6 +150,7 @@ export function summarizeRunEvents(events: readonly RunEvent[], runId?: string):
         if (ev.error) lastError = ev.error;
         break;
       case "model.called":
+        if (ev.cost_usd !== undefined) costUsd = (costUsd ?? 0) + ev.cost_usd;
         break;
     }
   }
@@ -156,6 +166,7 @@ export function summarizeRunEvents(events: readonly RunEvent[], runId?: string):
     actions_completed: actionsCompleted,
     actions_failed: actionsFailed,
     model_calls: modelCalls,
+    ...(costUsd !== undefined ? { cost_usd: Number(costUsd.toFixed(6)) } : {}),
     ...(durationMs !== undefined ? { duration_ms: durationMs } : {}),
     ...(lastError !== undefined ? { last_error: lastError } : {}),
   };

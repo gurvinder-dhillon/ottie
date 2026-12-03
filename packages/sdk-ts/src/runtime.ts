@@ -2,9 +2,10 @@
 // Runs flows on the kernel: input validation, the executor service (the journal by default), drivers and secrets.
 
 import { hostname } from "node:os";
+import { performance } from "node:perf_hooks";
 import type { TaskwrightKernel } from "@taskwright/core";
 import { RunIdentitySchema } from "@taskwright/protocol";
-import type { RunEvent, RunEventSummary, RunIdentity, RunTrigger, z } from "@taskwright/protocol";
+import type { DriverProvider, RunEvent, RunEventSummary, RunIdentity, RunTrigger, z } from "@taskwright/protocol";
 import { PauseRequestError, assertJson, getExecutor } from "@taskwright/journal";
 import type {
   Json,
@@ -17,6 +18,11 @@ import type {
 } from "@taskwright/journal";
 import { maskError } from "./locator.js";
 import { launchDesktopApp, openWebPage } from "./targets.js";
+import { callerLocation, markInternal, relativeLocation } from "./location.js";
+import { RunTracer } from "./tracing.js";
+import type { TraceOptions } from "./tracing.js";
+
+markInternal(import.meta.url);
 import type { LocatorActionObserver } from "./locator.js";
 import type { DesktopApp, FlowContext, FlowStepOptions, LaunchOptions, WebPage, Workflow } from "./workflow.js";
 
@@ -80,6 +86,8 @@ export interface RuntimeOptions {
   readonly environment?: string;
   /** This worker, recorded on every run it executes. Defaults to this host and process. */
   readonly worker?: { readonly id: string; readonly host: string };
+  /** Write a trace bundle for every run, under `trace.dir` (PH1-T09). Off by default. */
+  readonly trace?: TraceOptions;
 }
 
 export interface RunOptions {
@@ -155,110 +163,157 @@ export function createRuntime(options: RuntimeOptions): Runtime {
         worker: options.worker ?? defaultWorker,
       });
 
-      return kernel.withRun(runId, (scope) =>
-        executor.run<O>(
-          runId,
-          async (journal: WorkflowContext) => {
-            const recorded = await journal.step(INPUT_STEP, () => data as Json, { readOnly: true });
-            if (canonical(recorded) !== canonical(data as Json)) throw new InputMismatchError(runId);
+      const tracer = options.trace ? new RunTracer(options.trace, runId, mask) : undefined;
+      const traceRoot = options.trace?.root ?? process.cwd();
+      const where = (location: string | undefined) => location && relativeLocation(location, traceRoot);
+      let outcome: RunOutcome<O> | undefined;
+      try {
+        outcome = await runFlow();
+        return outcome;
+      } finally {
+        // The bundle records whatever happened, and writing it never changes the run's outcome.
+        await tracer?.finish(outcome?.status ?? "failed", executor, runId, identity).catch(() => undefined);
+      }
 
-            let activeStep: string | undefined;
-            const observeAction =
-              (targetId: string): LocatorActionObserver =>
-              async (record) => {
-                await executor.recordEvent(runId, {
-                  type: record.ok ? "action.completed" : "action.failed",
-                  ...(activeStep ? { step: activeStep } : {}),
-                  target_id: targetId,
-                  selector: record.selector,
-                  action: record.action,
-                  duration_ms: record.durationMs,
-                  ...(record.error ? { error: record.error } : {}),
-                  ...(record.errorCode ? { error_code: record.errorCode } : {}),
-                });
-              };
+      function runFlow(): Promise<RunOutcome<O>> {
+        return kernel.withRun(runId, (scope) =>
+          executor.run<O>(
+            runId,
+            async (journal: WorkflowContext) => {
+              const recorded = await journal.step(INPUT_STEP, () => data as Json, { readOnly: true });
+              if (canonical(recorded) !== canonical(data as Json)) throw new InputMismatchError(runId);
 
-            const hooks = { mask, observe: observeAction };
-            const ctx: FlowContext = {
-              runId,
-              step: (<T extends Json>(
-                name: string,
-                body: (step: StepContext) => T | Promise<T>,
-                stepOptions: FlowStepOptions<T> = {},
-              ): Promise<T> => {
-                if (name.startsWith("$")) throw new Error(`step names starting with "$" are reserved ("${name}")`);
-                const { postCondition, ...rest } = stepOptions;
-                // Errors are masked before the journal records them (Threat Model T1).
-                const guarded = async (step: StepContext) => {
-                  activeStep = name;
-                  try {
-                    const result = await body(step);
-                    if (postCondition && !(await postCondition(result))) throw new PostConditionError(name);
-                    return result;
-                  } catch (error) {
-                    throw maskError(error, mask);
-                  } finally {
-                    activeStep = undefined;
-                  }
+              let activeStep: string | undefined;
+              const observeAction =
+                (targetId: string): LocatorActionObserver =>
+                async (record) => {
+                  if (record.secret) tracer?.secretTyped(targetId);
+                  await executor.recordEvent(runId, {
+                    type: record.ok ? "action.completed" : "action.failed",
+                    ...(activeStep ? { step: activeStep } : {}),
+                    target_id: targetId,
+                    selector: record.selector,
+                    action: record.action,
+                    duration_ms: record.durationMs,
+                    ...(record.error ? { error: record.error } : {}),
+                    ...(record.errorCode ? { error_code: record.errorCode } : {}),
+                    ...(record.location ? { location: where(record.location) } : {}),
+                  });
                 };
-                return journal.step(name, guarded, rest as StepOptions<T>);
-              }) as FlowContext["step"],
-              callFlow: <CI extends z.ZodType, CO extends Json>(
-                name: string,
-                child: Workflow<CI, CO>,
-                childInput: z.input<CI>,
-              ): Promise<CO> => {
-                const childId = childRunId(runId, name);
-                // The child run is idempotent by its run id, so re-running this step resumes or replays the child.
-                return ctx.step(
-                  name,
-                  async () => {
-                    const outcome = await runtime.run(child, childInput, {
-                      runId: childId,
-                      trigger: { kind: "flow", id: runId },
-                    });
-                    if (outcome.status === "completed") return outcome.result as Json;
-                    if (outcome.status === "paused") {
-                      throw new PauseRequestError(
-                        `child run "${childId}" is paused at step "${outcome.step}": ${outcome.reason}`,
-                      );
+
+              const hooks = { mask, observe: observeAction };
+              /** Closes the target when the run ends, and traces it while it is open. */
+              const traced = <H extends WebPage | DesktopApp>(driver: unknown, handle: H, page?: unknown): H => {
+                const untrack = driver ? tracer?.track(driver as DriverProvider, handle.target, page) : undefined;
+                const close = async () => {
+                  untrack?.();
+                  await handle.close();
+                };
+                scope.defer(close);
+                return { ...handle, close };
+              };
+              const rawPage = (page: WebPage): unknown => {
+                try {
+                  return page.playwright();
+                } catch {
+                  return undefined;
+                }
+              };
+              const ctx: FlowContext = {
+                runId,
+                step: (<T extends Json>(
+                  name: string,
+                  body: (step: StepContext) => T | Promise<T>,
+                  stepOptions: FlowStepOptions<T> = {},
+                ): Promise<T> => {
+                  if (name.startsWith("$")) throw new Error(`step names starting with "$" are reserved ("${name}")`);
+                  const { postCondition, ...rest } = stepOptions;
+                  const location = tracer ? where(callerLocation()) : undefined;
+                  // Errors are masked before the journal records them (Threat Model T1).
+                  const guarded = async (step: StepContext) => {
+                    activeStep = name;
+                    const startedAt = new Date();
+                    const startedPerf = performance.now();
+                    let status: "completed" | "failed" | "paused" = "completed";
+                    let failure: string | undefined;
+                    try {
+                      const result = await body(step);
+                      if (postCondition && !(await postCondition(result))) throw new PostConditionError(name);
+                      return result;
+                    } catch (error) {
+                      status = error instanceof PauseRequestError ? "paused" : "failed";
+                      const masked = maskError(error, mask);
+                      failure = masked instanceof Error ? masked.message : String(masked);
+                      throw masked;
+                    } finally {
+                      activeStep = undefined;
+                      await tracer
+                        ?.stepEnded(name, location, startedAt, startedPerf, status, failure)
+                        .catch(() => undefined);
                     }
-                    throw new ChildRunFailedError(childId, outcome.step, outcome.error);
+                  };
+                  return journal.step(name, guarded, rest as StepOptions<T>);
+                }) as FlowContext["step"],
+                callFlow: <CI extends z.ZodType, CO extends Json>(
+                  name: string,
+                  child: Workflow<CI, CO>,
+                  childInput: z.input<CI>,
+                ): Promise<CO> => {
+                  const childId = childRunId(runId, name);
+                  // The child run is idempotent by its run id, so re-running this step resumes or replays the child.
+                  return ctx.step(
+                    name,
+                    async () => {
+                      const outcome = await runtime.run(child, childInput, {
+                        runId: childId,
+                        trigger: { kind: "flow", id: runId },
+                      });
+                      if (outcome.status === "completed") return outcome.result as Json;
+                      if (outcome.status === "paused") {
+                        throw new PauseRequestError(
+                          `child run "${childId}" is paused at step "${outcome.step}": ${outcome.reason}`,
+                        );
+                      }
+                      throw new ChildRunFailedError(childId, outcome.step, outcome.error);
+                    },
+                    { idempotencyKey: childId },
+                  ) as Promise<CO>;
+                },
+                web: {
+                  async open(url: string): Promise<WebPage> {
+                    const driver = kernel.getDriver(webId);
+                    // When requests are traced, open blank and navigate once listening, so the first request counts.
+                    const listen = tracer?.recordsNetwork === true;
+                    const page = await openWebPage(driver, webId, listen ? "about:blank" : url, hooks);
+                    const handle = traced(driver, page, rawPage(page));
+                    if (listen) await handle.goto(url);
+                    return handle;
                   },
-                  { idempotencyKey: childId },
-                ) as Promise<CO>;
-              },
-              web: {
-                async open(url: string): Promise<WebPage> {
-                  const page = await openWebPage(kernel.getDriver(webId), webId, url, hooks);
-                  scope.defer(page.close);
-                  return page;
                 },
-              },
-              desktop: {
-                async launch(app: string, launchOptions: LaunchOptions = {}): Promise<DesktopApp> {
-                  const desktop = await launchDesktopApp(
-                    kernel.getDriver(desktopId),
-                    desktopId,
-                    app,
-                    launchOptions,
-                    hooks,
-                  );
-                  scope.defer(desktop.close); // AGENTS.md §7: apps the flow launched are always closed
-                  return desktop;
+                desktop: {
+                  async launch(app: string, launchOptions: LaunchOptions = {}): Promise<DesktopApp> {
+                    const desktop: DesktopApp = await launchDesktopApp(
+                      kernel.getDriver(desktopId),
+                      desktopId,
+                      app,
+                      launchOptions,
+                      hooks,
+                    );
+                    return traced(kernel.getDriver(desktopId), desktop); // closed when the run ends (AGENTS.md §7)
+                  },
                 },
-              },
-              secrets: { ref: (name: string) => kernel.secrets.ref(name) },
-            };
-            try {
-              return await flow.run(ctx, data);
-            } catch (error) {
-              throw maskError(error, mask);
-            }
-          },
-          { identity },
-        ),
-      );
+                secrets: { ref: (name: string) => kernel.secrets.ref(name) },
+              };
+              try {
+                return await flow.run(ctx, data);
+              } catch (error) {
+                throw maskError(error, mask);
+              }
+            },
+            { identity },
+          ),
+        );
+      }
     },
 
     async resolvePause(runId: string, resolution: PauseResolution): Promise<void> {

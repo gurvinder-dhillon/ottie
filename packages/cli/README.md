@@ -32,6 +32,7 @@ Options:
 - `--db <path>` — SQLite journal path (default `.taskwright/journal.db`)
 - `--json` — print compact JSON output
 - `--events` — also output the compact JSONL event stream
+- `--trace` — write a trace bundle to `.taskwright/traces/<run id>/`, next to the journal. `--json` reports its path as `trace`. See [Trace Bundle Format](../../docs/reference/trace-bundle.md).
 
 ### `taskwright runs [run-id] [options]`
 

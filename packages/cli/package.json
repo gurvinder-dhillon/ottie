@@ -39,7 +39,8 @@
     "@taskwright/journal": "workspace:*",
     "@taskwright/protocol": "workspace:*",
     "@taskwright/sdk": "workspace:*",
-    "@taskwright/secrets-env": "workspace:*"
+    "@taskwright/secrets-env": "workspace:*",
+    "@taskwright/trace": "workspace:*"
   },
   "devDependencies": {
     "@taskwright/provider-playwright": "workspace:*"

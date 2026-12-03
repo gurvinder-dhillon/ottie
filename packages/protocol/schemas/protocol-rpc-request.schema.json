@@ -669,6 +669,9 @@
               },
               "required": ["x", "y", "w", "h"],
               "additionalProperties": false
+            },
+            "redactSensitive": {
+              "type": "boolean"
             }
           },
           "required": ["targetId"],

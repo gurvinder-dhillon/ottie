@@ -44,6 +44,7 @@ const outcome = await createRuntime({ kernel }).run(submitInvoice, { portal, inv
   - A failed child throws `ChildRunFailedError`.
   - A paused child pauses the parent until `runtime.resolvePause(childRunId, …)`.
   - `runtime.children(runId)` lists a run's children (ADR-004 §12).
+- **Traces:** `createRuntime({ trace: { dir } })` writes a trace bundle for each run. It holds events with the flow's code locations, UI tree diffs after each step, screenshots, and network metadata, all with secrets masked. See [Trace Bundle Format](../../docs/reference/trace-bundle.md).
 - **Secrets:** `ctx.secrets.ref(name)` is an opaque reference. Only the driver sees the value, and secret values are masked in every error, journaled reason and run outcome (Threat Model T1).
 
 ## Library mode: no runtime

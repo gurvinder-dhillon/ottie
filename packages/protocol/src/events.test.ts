@@ -140,3 +140,27 @@ describe("@taskwright/protocol run events (PH0-T11)", () => {
     expect(summary.last_error).toBe("locator still missing");
   });
 });
+
+describe("model cost in run summaries (PH1-T09)", () => {
+  it("sums cost_usd over model.called events, and omits it when no event reported a cost", () => {
+    const base = { run_id: "r", ts: "t" };
+    const events = [
+      { ...base, seq: 1, type: "run.started", model_calls: 0 },
+      {
+        ...base,
+        seq: 2,
+        type: "model.called",
+        model_calls: 1,
+        model: "m",
+        input_tokens: 900,
+        output_tokens: 120,
+        cost_usd: 0.0021,
+      },
+      { ...base, seq: 3, type: "model.called", model_calls: 2, model: "m", cost_usd: 0.0004 },
+      { ...base, seq: 4, type: "action.completed", model_calls: 2, location: "flows/a.ts:3:7" },
+    ].map((e) => RunEventSchema.parse(e));
+    expect(summarizeRunEvents(events)).toMatchObject({ model_calls: 2, cost_usd: 0.0025 });
+    expect(summarizeRunEvents(events.slice(0, 1))).not.toHaveProperty("cost_usd");
+    expect(events[3]?.location).toBe("flows/a.ts:3:7");
+  });
+});

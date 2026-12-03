@@ -37,7 +37,8 @@
     "@taskwright/journal": "workspace:*",
     "@taskwright/locators": "workspace:*",
     "@taskwright/protocol": "workspace:*",
-    "@taskwright/secrets-env": "workspace:*"
+    "@taskwright/secrets-env": "workspace:*",
+    "@taskwright/trace": "workspace:*"
   },
   "devDependencies": {
     "@taskwright/provider-agent-desktop": "workspace:*",
@@ -65,6 +66,6 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --exclude 'src/**/*.browser.test.ts' --exclude 'src/**/*.macos.test.ts'",
     "test:browser": "vitest run browser.test.ts",
-    "test:macos": "vitest run src/library.macos.test.ts"
+    "test:macos": "vitest run macos.test.ts"
   }
 }

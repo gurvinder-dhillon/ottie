@@ -28,6 +28,7 @@ import type {
   PluginHooks,
   PluginManifest,
   Rect,
+  ScreenshotOptions,
   SecretStoreProvider,
   ServiceDefinition,
   ServiceImplementation,
@@ -396,10 +397,15 @@ export class StdioPluginHost implements AsyncDisposable {
     }
 
     if (descriptor.capabilities.screenshots) {
-      provider.captureScreenshot = async (targetId: string, region?: Rect): Promise<Uint8Array> => {
+      provider.captureScreenshot = async (
+        targetId: string,
+        region?: Rect,
+        options?: ScreenshotOptions,
+      ): Promise<Uint8Array> => {
         const raw = await this.call(PROTOCOL_METHODS.DRIVER_CAPTURE_SCREENSHOT, {
           targetId,
           ...(region !== undefined ? { region } : {}),
+          ...(options?.redactSensitive !== undefined ? { redactSensitive: options.redactSensitive } : {}),
         });
         const parsed = DriverCaptureScreenshotResultSchema.parse(raw);
         return Buffer.from(parsed.dataBase64, "base64");

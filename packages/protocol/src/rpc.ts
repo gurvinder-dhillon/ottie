@@ -157,6 +157,8 @@ export const DriverPerformResultSchema = ActionResultSchema;
 export const DriverCaptureScreenshotParamsSchema = z.object({
   targetId: z.string().min(1),
   region: RectSchema.optional(),
+  /** Hide fields that received a secret (drivers declaring `redactedScreenshots`, PH1-T09). */
+  redactSensitive: z.boolean().optional(),
 });
 
 export const DriverCaptureScreenshotResultSchema = z.object({

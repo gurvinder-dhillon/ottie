@@ -23,6 +23,9 @@
         },
         "screenshots": {
           "type": "boolean"
+        },
+        "redactedScreenshots": {
+          "type": "boolean"
         }
       },
       "required": ["backgroundActions", "skeletonDrill", "nativeQueryPushdown", "screenshots"],
