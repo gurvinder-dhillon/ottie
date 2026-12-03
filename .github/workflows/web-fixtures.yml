@@ -10,6 +10,7 @@ on:
     paths:
       - "plugins/provider-playwright/**"
       - "examples/hybrid-web-desktop/**"
+      - "examples/phase1-exit/**"
       - "examples/orchestrators/**"
       - "examples/python-plugin/**"
       - "python/taskwright-plugin/**"
@@ -113,6 +114,9 @@ jobs:
           # Strict: missing or stale agent-eval evidence fails the job (the macOS-only checks are skipped on Linux).
           TASKWRIGHT_EXIT_STRICT: "1"
         run: pnpm --filter hybrid-web-desktop run test:exit
+
+      - name: Phase 1 exit suite (PH1-T22; pending checks are reported and skipped, strict runs prove the phase)
+        run: pnpm --filter phase1-exit run test:exit
 
       - name: Upload Phase 0 exit evidence (event logs, page screenshot; scanned for secrets by the suite)
         if: always()
