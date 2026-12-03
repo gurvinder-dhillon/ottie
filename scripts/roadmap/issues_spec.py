@@ -559,23 +559,6 @@ add(
     deps=["PH0-T19"],
 )
 add(
-    "PH0-T21",
-    None,
-    "0",
-    "Choose and apply the project name",
-    "—",
-    ["infra", "docs"],
-    "The names `taskwright` (npm and PyPI) and the `@taskwright` npm scope belong to other projects, one of them an AI-agent orchestration product, so we cannot publish under them. Choose a name we can own, then rename everything in one pass before the public alpha.",
-    [
-        "A name is chosen by the maintainer, and is free on npm (unscoped name and scope), on PyPI and as a GitHub organisation, with a basic trademark search recorded.",
-        "One scripted rename covers code, packages, environment variables (`TASKWRIGHT_*`), the Python module, docs, templates, examples, lockfiles and schemas; a CI check fails if the old name reappears outside a short history note.",
-        "The GitHub repository is renamed (GitHub keeps redirects), and the issue titles and bodies are updated.",
-        "The full CI suite and the local crash and chaos tests pass after the rename.",
-    ],
-    "Link the rename PR, its CI run, and the output of the old-name check.",
-    deps=["PH0-T20"],
-)
-add(
     "PH0-T22",
     None,
     "0",
@@ -1020,6 +1003,105 @@ add(
     ],
     "Link the PR and its CI run.",
     deps=["PH0-T23", "PH1-T08"],
+)
+
+
+add(
+    "PH1-T26",
+    None,
+    "1",
+    "Choose and apply the project name",
+    "—",
+    ["infra", "docs"],
+    "The names `taskwright` (npm and PyPI) and the `@taskwright` npm scope belong to other projects, one of them an AI-agent orchestration product, so we cannot publish under them. Choose a name we can own, then rename everything in one pass before the public alpha. Moved from Phase 0 (it was PH0-T21) once the Phase 0 exit suite was green: the rename does not block the walking skeleton, but it must land before PH1-T21 (public alpha).",
+    [
+        "A name is chosen by the maintainer, and is free on npm (unscoped name and scope), on PyPI and as a GitHub organisation, with a basic trademark search recorded.",
+        "One scripted rename covers code, packages, environment variables (`TASKWRIGHT_*`), the Python module, docs, templates, examples, lockfiles and schemas; a CI check fails if the old name reappears outside a short history note.",
+        "The GitHub repository is renamed (GitHub keeps redirects), and the issue titles and bodies are updated.",
+        "The full CI suite and the local crash and chaos tests pass after the rename.",
+    ],
+    "Link the rename PR, its CI run, and the output of the old-name check.",
+    deps=["PH0-T20"],
+)
+add(
+    "PH1-T27",
+    None,
+    "1",
+    "Wait for an element's state or text",
+    "CAP-03 · ADR-006",
+    ["sdk"],
+    "The Phase 0 agent eval had to write its own polling loop (`waitForText`) to wait for a confirmation. Add `locator.waitFor({ state, hasText, timeoutMs })` as a thin extension of the existing auto-wait loop; on web it delegates to Playwright's own `locator.waitFor`. Decision: no assertion library of our own (flows use `postCondition` and `waitFor`; tests use Vitest's `expect`).",
+    [
+        "`waitFor({ state: 'visible' | 'hidden' | 'attached' | 'detached', hasText })` on SDK locators, for every driver, with a clear timeout error.",
+        "Web pushes down to Playwright's `locator.waitFor` and text matching where PH1-T30 lands; desktop uses the snapshot loop.",
+        "The exit flow and the agent-eval prompt need no hand-written polling; the agent eval is re-run to show it.",
+    ],
+    "Link the PR, its CI run, and the re-run agent-eval evidence.",
+    deps=["PH0-T16"],
+)
+add(
+    "PH1-T28",
+    None,
+    "1",
+    "Desktop selectors by accessibility identifier",
+    "CAP-07 · ADR-006",
+    ["desktop"],
+    "In the Phase 0 agent eval the desktop snapshot showed no `id` for the fixture's labels, although the app sets accessibility identifiers and our adapter maps `identifier` to `automationId`; the agent fell back to `role=text >> nth(3)`. Make `id=` work on desktop the way `data-testid` does on the web, by wrapping what agent-desktop offers (or reporting it upstream), not by building our own accessibility layer.",
+    [
+        "Find why agent-desktop's snapshot omits the macOS AXIdentifier for these nodes (an option, a version, or an upstream gap); fix it in the adapter or open an upstream issue and record the outcome.",
+        "`id=submission-status` selects the fixture's status label; the authoring MCP snapshot shows `id=` for desktop nodes.",
+        "The exit flow uses `id=` selectors on desktop; the macOS provider TCK and exit suite stay green (local macOS run attached).",
+    ],
+    "Link the PR, a local macOS run of the provider and exit tests, and any upstream issue.",
+    deps=["PH0-T08", "PH0-T15"],
+)
+add(
+    "PH1-T29",
+    None,
+    "1",
+    "Plugin factory contract for configured plugins",
+    "ADR-003 · ADR-006",
+    ["plugins"],
+    "The CLI's plugin loader special-cases our own packages by export name (`createPlaywrightProvider`, `createAgentDesktopProvider`) and treats any plugin whose name contains `secrets` as a secrets plugin, so a community driver cannot receive the secret resolver. Define one factory contract every plugin package can implement.",
+    [
+        "A plugin package may export `createPlugin(context)`, where the context carries the driver secret resolver and the plugin's configured options; first-party plugins implement it.",
+        "The CLI loader uses only the contract (or a default `DefinedPlugin` export): no package names, no name-based secrets detection; secrets providers are recognised by the `secrets` service they declare.",
+        "A community-style driver from the `driver-plugin` template receives the secret resolver and types a secret in a test; the template and docs show the factory.",
+    ],
+    "Link the PR and its CI run.",
+    deps=["PH0-T24"],
+)
+add(
+    "PH1-T30",
+    None,
+    "1",
+    "Web locators push down to Playwright",
+    "CAP-03 · CAP-06 · ADR-006",
+    ["web"],
+    "ADR-006 decided that locators push down to Playwright's own locators on the web, but the web driver reports `nativeQueryPushdown: false` and every web action goes through our snapshot matching. Reuse Playwright's mature locator engine, auto-wait and actionability checks for web targets; keep our snapshot engine for desktop and other drivers.",
+    [
+        "Role, name, text and id selectors on web targets resolve through Playwright locators (`getByRole`, `getByText`, test ids), with Playwright's auto-wait and actionability.",
+        "Selectors behave the same on web and desktop for users (same syntax, same errors); the provider TCK and the Phase 0 exit suite stay green.",
+        "A benchmark compares the time per web action before and after.",
+    ],
+    "Link the PR, its CI run (web-fixtures) and the benchmark numbers.",
+    deps=["PH0-T07", "PH0-T06"],
+)
+add(
+    "PH1-T31",
+    None,
+    "1",
+    "Authoring MCP server on the official MCP TypeScript SDK",
+    "CAP-05 · ADR-006",
+    ["mcp"],
+    "ADR-006 decided to wrap the official MCP TypeScript SDK for our MCP servers, but the authoring server implements the protocol by hand (`initialize`, `tools/list`, JSON-RPC framing). Move it onto the SDK so protocol upgrades, transports and capabilities come from upstream instead of our own code.",
+    [
+        "The server uses `@modelcontextprotocol/sdk` (MIT, pinned), with the reason recorded in the PR; our hand-written protocol code is removed.",
+        "Tools, the allow-list (Threat Model T2) and the untrusted-data framing of snapshots are unchanged; the existing server, browser and macOS tests pass, driven by the SDK's client.",
+        "The Phase 0 agent eval is re-run against the new server and passes.",
+    ],
+    "Link the PR, its CI run, and the re-run agent-eval evidence.",
+    deps=["PH0-T14", "PH0-T15"],
 )
 
 
