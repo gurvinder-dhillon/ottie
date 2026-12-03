@@ -53,7 +53,12 @@ export interface DriverProvider {
   canHandle(target: TargetDescriptor): number | Promise<number>;
   listTargets(): Promise<TargetDescriptor[]>;
   snapshot(targetId: string, opts?: SnapshotOptions): Promise<SnapshotResult>;
-  query?(targetId: string, parsedSelector: ParsedSelector): Promise<UiNode[]>;
+  /**
+   * Resolves a selector natively (for example through Playwright's locators) when the driver reports
+   * `nativeQueryPushdown`. Returning `undefined` means "this selector cannot be pushed down": the locator engine
+   * then matches it against a snapshot instead.
+   */
+  query?(targetId: string, parsedSelector: ParsedSelector): Promise<UiNode[] | undefined>;
   perform(targetId: string, ref: string, action: ActionRequest): Promise<ActionResult>;
   captureScreenshot?(targetId: string, region?: Rect): Promise<Uint8Array>;
   dispose?(): Promise<void> | void;
