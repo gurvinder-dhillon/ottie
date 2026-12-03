@@ -1,0 +1,47 @@
+name: python
+
+# CI budget: Linux runner only, short timeout, superseded runs cancelled. Split out of `ci` so a TypeScript-only change
+# does not pay a billed minute for a ten-second Python job (PH1-T38). See docs/sdlc/testing-and-proof.md.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "python/**"
+      - "scripts/**/*.py"
+      - "examples/**/*.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/python.yml"
+  push:
+    branches: [main]
+    paths:
+      - "python/**"
+      - "scripts/**/*.py"
+      - "examples/**/*.py"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/python.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Sync workspace
+        run: uv sync --all-packages --frozen
+      - name: Lint (Ruff)
+        run: uv run ruff check python scripts examples
+      - name: Unit tests (Pytest)
+        run: uv run pytest

@@ -53,6 +53,10 @@ Each phase in the [Roadmap](roadmap.md) ends with an **exit test**: an automated
 - Hosted **Windows** runners (2× minutes) run only through `workflow_dispatch`, triggered by hand, one batched job per checkpoint. Budget so far: **one run**, in the Gate (G-S01 together with the Windows part of G-S03). Any further Windows run needs explicit approval.
 - Before a Windows run is triggered, the workflow is validated with actionlint and everything that can run on Linux or macOS has already passed, so the one run counts.
 - "Local evidence" is acceptable proof only for OSes without affordable CI, and is labelled as such in the issue.
+- **Minutes are billed per job, rounded up to a whole minute.**
+  - A ten-second job costs a full minute, so small jobs run only when their own files change; for example, Python runs in its own `python` workflow.
+  - Slow external steps run only when needed; for example, web-fixtures calls apt only when `ldd` reports a missing Chromium library.
+  - Measured on 2026-12-02 and 2026-12-03: about 300 billed minutes a day, before PH1-T38.
 :::
 
 - **Linux** (ubuntu-latest, every PR): unit, contract suites, TCK, web fixtures, docs check; Xvfb + AT-SPI desktop fixtures from Phase 1.

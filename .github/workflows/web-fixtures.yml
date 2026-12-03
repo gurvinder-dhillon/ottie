@@ -87,9 +87,19 @@ jobs:
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @taskwright/provider-playwright exec playwright install --with-deps --only-shell chromium
 
-      - name: Install Chromium OS dependencies (cache hit)
+      # The ubuntu-latest image ships Google Chrome, so Chromium's libraries are usually present already. apt is
+      # only run when one is missing: its mirrors are normally quick (~12 s) but sometimes take 3-9 minutes (PH1-T38).
+      - name: Install Chromium OS dependencies only if missing (cache hit)
         if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter @taskwright/provider-playwright exec playwright install-deps chromium
+        run: |
+          shell=$(find "$HOME/.cache/ms-playwright" -type f -name 'chrome-headless-shell' | head -1)
+          missing=$(ldd "$shell" | grep 'not found' || true)
+          if [ -n "$shell" ] && [ -z "$missing" ]; then
+            echo "All Chromium libraries are present; skipping apt."
+          else
+            echo "Missing libraries: ${missing:-headless shell not found}"
+            pnpm --filter @taskwright/provider-playwright exec playwright install-deps chromium
+          fi
 
       - name: Build workspace
         run: pnpm build
