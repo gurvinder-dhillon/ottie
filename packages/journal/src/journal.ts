@@ -137,6 +137,12 @@ export interface RunFilter {
   readonly triggerKind?: string;
   /** The trigger's id; for a child run, its parent's run id. */
   readonly triggerId?: string;
+  /** Inclusive lower bound on `createdAt` (ISO-8601 timestamp). */
+  readonly since?: string;
+  /** Inclusive upper bound on `createdAt` (ISO-8601 timestamp). */
+  readonly until?: string;
+  /** Maximum number of runs to return (non-negative integer). */
+  readonly limit?: number;
 }
 
 /** A run was resumed under a different project, environment or flow from the one it started with. */
@@ -778,7 +784,7 @@ export class Journal implements Disposable {
 
   listRuns(filter: RunFilter = {}): RunInfo[] {
     const where: string[] = [];
-    const args: string[] = [];
+    const args: Array<string | number> = [];
     for (const [column, value] of [
       ["project", filter.project],
       ["environment", filter.environment],
@@ -792,7 +798,31 @@ export class Journal implements Disposable {
         args.push(value);
       }
     }
-    const sql = `SELECT id, * FROM runs ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY created_at, id`;
+    if (filter.since !== undefined) {
+      const ms = Date.parse(filter.since);
+      if (Number.isNaN(ms)) {
+        throw new Error(`invalid "since" timestamp: "${filter.since}"`);
+      }
+      where.push("created_at >= ?");
+      args.push(new Date(ms).toISOString());
+    }
+    if (filter.until !== undefined) {
+      const ms = Date.parse(filter.until);
+      if (Number.isNaN(ms)) {
+        throw new Error(`invalid "until" timestamp: "${filter.until}"`);
+      }
+      where.push("created_at <= ?");
+      args.push(new Date(ms).toISOString());
+    }
+    let limitClause = "";
+    if (filter.limit !== undefined) {
+      if (!Number.isInteger(filter.limit) || filter.limit < 0) {
+        throw new Error(`invalid "limit": expected a non-negative integer, got ${String(filter.limit)}`);
+      }
+      limitClause = " LIMIT ?";
+      args.push(filter.limit);
+    }
+    const sql = `SELECT id, * FROM runs ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY created_at, id${limitClause}`;
     const rows = this.db.prepare(sql).all(...args) as unknown as Array<RunRow & { id: string }>;
     return rows.map((row) => toRunInfo(row.id, row));
   }

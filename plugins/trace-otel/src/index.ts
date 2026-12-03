@@ -10,8 +10,8 @@
 //
 // Events are already masked by the journal (Threat Model T1); nothing else is read.
 
-import { SpanKind, SpanStatusCode, context, trace } from "@opentelemetry/api";
-import type { Attributes, Context, Span, Tracer } from "@opentelemetry/api";
+import { SpanKind, SpanStatusCode, context, metrics, trace } from "@opentelemetry/api";
+import type { Attributes, Context, Counter, Histogram, Meter, Span, Tracer } from "@opentelemetry/api";
 import { definePlugin, defineService } from "@taskwright/protocol";
 import type { DefinedPlugin, RunEvent, ServiceImplementation } from "@taskwright/protocol";
 import { TRACE_CONTRACT_VERSION, TRACE_SERVICE } from "@taskwright/trace";
@@ -20,6 +20,8 @@ import type { TraceService, TracedRun } from "@taskwright/trace";
 export interface OtelTraceOptions {
   /** The tracer to use. Default: `trace.getTracer("taskwright")` from the global tracer provider. */
   readonly tracer?: Tracer;
+  /** The meter to use for run metrics (PH1-T24). Default: `metrics.getMeter("taskwright")` from the global meter provider. */
+  readonly meter?: Meter;
 }
 
 const time = (ts: string): Date => new Date(ts);
@@ -180,11 +182,105 @@ export function exportRunToTracer(tracer: Tracer, run: TracedRun): void {
   root.end(time(last.ts));
 }
 
-/** A `trace` service that exports every run attempt as OpenTelemetry spans. */
+interface RunMetricInstruments {
+  readonly runs: Counter;
+  readonly runsFailed: Counter;
+  readonly runsPaused: Counter;
+  readonly runDuration: Histogram;
+  readonly modelCalls: Counter;
+  readonly modelCost: Counter;
+}
+
+const instrumentCache = new WeakMap<Meter, RunMetricInstruments>();
+
+function instrumentsFor(meter: Meter): RunMetricInstruments {
+  let inst = instrumentCache.get(meter);
+  if (!inst) {
+    inst = {
+      runs: meter.createCounter("taskwright.runs", {
+        unit: "{run}",
+        description: "Total Taskwright run attempts.",
+      }),
+      runsFailed: meter.createCounter("taskwright.runs.failed", {
+        unit: "{run}",
+        description: "Taskwright run attempts that ended in failed status.",
+      }),
+      runsPaused: meter.createCounter("taskwright.runs.paused", {
+        unit: "{run}",
+        description: "Taskwright run attempts that paused for intervention.",
+      }),
+      runDuration: meter.createHistogram("taskwright.run.duration", {
+        unit: "ms",
+        description: "Duration of a Taskwright run attempt in milliseconds.",
+      }),
+      modelCalls: meter.createCounter("taskwright.model.calls", {
+        unit: "{call}",
+        description: "Total model calls recorded during Taskwright runs.",
+      }),
+      modelCost: meter.createCounter("taskwright.model.cost", {
+        unit: "USD",
+        description: "Reported model cost in USD for Taskwright runs.",
+      }),
+    };
+    instrumentCache.set(meter, inst);
+  }
+  return inst;
+}
+
+/** Low-cardinality attributes for run metrics (no run IDs or per-run paths). */
+function metricAttributes(run: TracedRun): Attributes {
+  const id = run.identity;
+  return attrs({
+    "taskwright.project": id?.project,
+    "taskwright.environment": id?.environment,
+    "taskwright.flow.id": id?.flow.id,
+    "taskwright.run.status": run.status,
+    "taskwright.trigger.kind": id?.trigger.kind,
+  });
+}
+
+function durationMsFor(run: TracedRun): number | undefined {
+  if (run.summary.duration_ms !== undefined) return run.summary.duration_ms;
+  const first = run.events[0];
+  const last = run.events.at(-1);
+  if (!first || !last) return undefined;
+  const delta = Date.parse(last.ts) - Date.parse(first.ts);
+  return Number.isFinite(delta) ? Math.max(0, delta) : undefined;
+}
+
+/**
+ * Records OpenTelemetry metrics for one run attempt (PH1-T24):
+ * run count, failure/pause counts, run duration, `model_calls`, and `cost_usd`.
+ */
+export function recordRunMetrics(meter: Meter, run: TracedRun): void {
+  const inst = instrumentsFor(meter);
+  const labels = metricAttributes(run);
+  inst.runs.add(1, labels);
+  if (run.status === "failed") {
+    inst.runsFailed.add(1, labels);
+  } else if (run.status === "paused") {
+    inst.runsPaused.add(1, labels);
+  }
+  const duration = durationMsFor(run);
+  if (duration !== undefined) {
+    inst.runDuration.record(duration, labels);
+  }
+  // `exportRun` is called once per attempt with that attempt's events; count `model.called` events
+  // directly so resuming a run never double-counts cumulative `model_calls` from earlier attempts.
+  const modelCalls =
+    run.events.length > 0 ? run.events.filter((e) => e.type === "model.called").length : run.summary.model_calls;
+  inst.modelCalls.add(modelCalls, labels);
+  if (run.summary.cost_usd !== undefined) {
+    inst.modelCost.add(run.summary.cost_usd, labels);
+  }
+}
+
+/** A `trace` service that exports every run attempt as OpenTelemetry spans and metrics. */
 export function createOtelTraceService(options: OtelTraceOptions = {}): TraceService {
   return {
     async exportRun(run) {
       exportRunToTracer(options.tracer ?? trace.getTracer("taskwright"), run);
+      recordRunMetrics(options.meter ?? metrics.getMeter("taskwright"), run);
     },
   };
 }

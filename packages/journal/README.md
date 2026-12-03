@@ -38,7 +38,7 @@ const outcome = await journal.run("invoice-INV-1", async (ctx) => {
 - the trigger;
 - the worker.
 
-Every event carries the project, environment and flow id. `listRuns({ project, environment, flowId, status })` filters on them.
+Every event carries the project, environment and flow id. `listRuns({ project, environment, flowId, status, triggerKind, triggerId, since, until, limit })` filters on them (ADR-007 §2.3, PH1-T24). Executor plugins can verify their query implementation with the exported `runExecutorQueryConformance(factory)` helper.
 
 A run keeps its project, environment and flow for its whole life: resuming it as anything else throws `RunIdentityMismatchError`. The worker is updated to whoever runs it last.
 
