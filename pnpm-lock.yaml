@@ -430,7 +430,13 @@ importers:
       '@taskwright/protocol':
         specifier: workspace:*
         version: link:../protocol
+      '@taskwright/secrets-env':
+        specifier: workspace:*
+        version: link:../../plugins/secrets-env
     devDependencies:
+      '@taskwright/provider-agent-desktop':
+        specifier: workspace:*
+        version: link:../../plugins/provider-agent-desktop
       '@taskwright/provider-playwright':
         specifier: workspace:*
         version: link:../../plugins/provider-playwright

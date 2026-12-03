@@ -18,3 +18,5 @@ export { journalExecutorPlugin } from "@taskwright/journal";
 export * from "./workflow.js";
 export * from "./locator.js";
 export * from "./runtime.js";
+export { DriverUnavailableError } from "./targets.js";
+export * from "./library.js";

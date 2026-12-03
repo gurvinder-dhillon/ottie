@@ -41,6 +41,21 @@ const outcome = await createRuntime({ kernel }).run(submitInvoice, { portal, inv
 - **Waiting and reading text:** `locator.waitFor({ state, hasText, timeoutMs })` waits for an element to become `"visible"` (default), `"hidden"`, `"attached"`, or `"detached"`, optionally matching a substring or RegExp (`hasText`), with no hand-written polling loop. `locator.textContent()` reads an element's text from the snapshot and works for labels that have no interactive handle, such as macOS static text.
 - **Secrets:** `ctx.secrets.ref(name)` is an opaque reference. Only the driver sees the value, and secret values are masked in every error, journaled reason and run outcome (Threat Model T1).
 
+## Library mode: no runtime
+
+To type into one page or app from your own code (a script, a UiPath workflow, a LangGraph node), skip the kernel and journal:
+
+```ts
+import { desktop, secrets, web } from "@taskwright/sdk";
+
+await using page = await web.open("https://portal.example.com"); // needs @taskwright/provider-playwright and playwright
+await page.locator("id=api-secret").fill(secrets.ref("PORTAL_API_SECRET")); // from the environment by default
+
+await using app = await desktop.launch("com.example.Invoices"); // needs @taskwright/provider-agent-desktop
+```
+
+Nothing is journaled, so an interrupted call starts over. The browser or app closes when the handle is disposed. The driver packages are optional peer dependencies, loaded only when used. See the guide [Use Taskwright as a library, and from UiPath](../../docs/guides/library-mode.md).
+
 The full API reference is in [docs/reference/sdk.md](../../docs/reference/sdk.md). It is generated from this package by `pnpm docs:api`.
 
 Licence: Apache-2.0.

@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: Apache-2.0
+// Library mode (PH1-T35): drive one web page or desktop app from any code (a script, a UiPath "Invoke Process", a
+// LangGraph node) with no kernel, journal or config to set up. Same locators and secret references as a flow, but
+// nothing is journaled: a call that is interrupted is not resumed. Use `workflow()` when you need that.
+
+import { TaskwrightKernel } from "@taskwright/core";
+import { definePlugin } from "@taskwright/protocol";
+import type { DriverProvider, SecretRef, SecretStoreProvider } from "@taskwright/protocol";
+import { createEnvSecretStore } from "@taskwright/secrets-env";
+import { maskError } from "./locator.js";
+import { launchDesktopApp, openWebPage } from "./targets.js";
+import type { DesktopApp, LaunchOptions, WebPage } from "./workflow.js";
+
+export interface LibraryOptions {
+  /** Where `secrets.ref(name)` values come from (default: environment variables). Resolved values are masked. */
+  readonly secrets?: SecretStoreProvider;
+  /**
+   * Creates the driver to use instead of the default one: a `DriverProvider` with `openPage` for web, `launchApp`
+   * for desktop. Pass it the given `secretResolver`, which resolves `secrets.ref()` and masks the values. The driver
+   * is disposed when the page or app closes.
+   */
+  readonly driver?: (context: { readonly secretResolver: SecretStoreProvider }) => DriverProvider;
+}
+
+export interface WebOpenOptions extends LibraryOptions {
+  /** Launch Chromium headless (default true). Ignored when `browser` or `driver` is given. */
+  readonly headless?: boolean;
+  /** An existing Playwright `Browser` to open the page in; it stays open when the page closes. */
+  readonly browser?: unknown;
+}
+
+export interface DesktopLaunchOptions extends LibraryOptions, LaunchOptions {}
+
+/** A web page opened in library mode. Close it, or declare it with `await using`, to close the browser too. */
+export interface LibraryPage extends WebPage, AsyncDisposable {}
+
+/** A desktop app launched in library mode. Close it, or declare it with `await using`, to quit the app. */
+export interface LibraryApp extends DesktopApp, AsyncDisposable {}
+
+const PROVIDERS = {
+  web: { module: "@taskwright/provider-playwright", factory: "createPlaywrightProvider", peer: "playwright" },
+  desktop: { module: "@taskwright/provider-agent-desktop", factory: "createAgentDesktopProvider", peer: "" },
+} as const;
+
+/** A driver package library mode needs is not installed. */
+export class DriverNotInstalledError extends Error {
+  constructor(kind: "web" | "desktop") {
+    const { module, peer } = PROVIDERS[kind];
+    super(`${kind}.${kind === "web" ? "open" : "launch"}() needs ${module}: npm install ${module} ${peer}`.trim());
+    this.name = "DriverNotInstalledError";
+  }
+}
+
+async function defaultDriver(
+  kind: "web" | "desktop",
+  options: Record<string, unknown>,
+  secretResolver: SecretStoreProvider,
+): Promise<DriverProvider> {
+  const { module, factory } = PROVIDERS[kind];
+  let mod: Record<string, unknown>;
+  try {
+    // A variable specifier: the driver packages are optional peer dependencies, loaded only when used.
+    const specifier: string = module;
+    mod = (await import(specifier)) as Record<string, unknown>;
+  } catch (error) {
+    if ((error as { code?: string }).code === "ERR_MODULE_NOT_FOUND") throw new DriverNotInstalledError(kind);
+    throw error;
+  }
+  const create = mod[factory] as (opts: Record<string, unknown>) => DriverProvider;
+  return create({ ...options, secretResolver });
+}
+
+/**
+ * A kernel private to one page or app: a secret store, one driver, and masking. Disposing it disposes the driver
+ * (closing the browser or the agent-desktop session).
+ */
+async function privateKernel(
+  kind: "web" | "desktop",
+  options: LibraryOptions,
+  driverOptions: Record<string, unknown>,
+): Promise<{ kernel: TaskwrightKernel; driver: DriverProvider }> {
+  const kernel = new TaskwrightKernel();
+  try {
+    await kernel.registerPlugin(
+      definePlugin({ id: "library-secrets", provides: { secrets: options.secrets ?? createEnvSecretStore() } }),
+    );
+    const secretResolver = kernel.createDriverSecretResolver();
+    const driver = options.driver
+      ? options.driver({ secretResolver })
+      : await defaultDriver(kind, driverOptions, secretResolver);
+    await kernel.registerPlugin(definePlugin({ id: `library-${kind}`, provides: { driver } }));
+    return { kernel, driver };
+  } catch (error) {
+    await kernel.dispose();
+    throw error;
+  }
+}
+
+function disposable<T extends { close(): Promise<void> }>(handle: T, kernel: TaskwrightKernel): T & AsyncDisposable {
+  let closing: Promise<void> | undefined;
+  const close = () =>
+    (closing ??= (async () => {
+      try {
+        await handle.close();
+      } finally {
+        await kernel.dispose();
+      }
+    })());
+  return Object.assign(Object.create(null) as object, handle, { close, [Symbol.asyncDispose]: close }) as T &
+    AsyncDisposable;
+}
+
+export const web = {
+  /**
+   * Opens `url` in a new browser page, with no kernel, journal or config to set up. Close the page (or use
+   * `await using`) to close the browser.
+   *
+   * @example
+   * await using page = await web.open("https://example.com/login");
+   * await page.locator("role=textbox[name='Password']").fill(secrets.ref("PORTAL_PASSWORD"));
+   */
+  async open(url: string, options: WebOpenOptions = {}): Promise<LibraryPage> {
+    const driverOptions = {
+      ...(options.headless !== undefined ? { headless: options.headless } : {}),
+      ...(options.browser !== undefined ? { browser: options.browser } : {}),
+    };
+    const { kernel, driver } = await privateKernel("web", options, driverOptions);
+    const mask = (text: string) => kernel.masker.maskString(text);
+    try {
+      return disposable(await openWebPage(driver, driver.id, url, { mask }), kernel);
+    } catch (error) {
+      await kernel.dispose();
+      throw maskError(error, mask);
+    }
+  },
+};
+
+export const desktop = {
+  /**
+   * Launches `app` (a bundle id, name or path), never attaching to an instance that is already open (AGENTS.md
+   * §7). Close the app (or use `await using`) to quit it.
+   *
+   * @example
+   * await using app = await desktop.launch("com.example.Invoices");
+   * await app.locator("id=invoice-number").fill("INV-1");
+   */
+  async launch(app: string, options: DesktopLaunchOptions = {}): Promise<LibraryApp> {
+    const { args, env, cwd, timeoutMs } = options;
+    const launchOptions: LaunchOptions = {
+      ...(args !== undefined ? { args } : {}),
+      ...(env !== undefined ? { env } : {}),
+      ...(cwd !== undefined ? { cwd } : {}),
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    };
+    const { kernel, driver } = await privateKernel("desktop", options, {});
+    const mask = (text: string) => kernel.masker.maskString(text);
+    try {
+      return disposable(await launchDesktopApp(driver, driver.id, app, launchOptions, { mask }), kernel);
+    } catch (error) {
+      await kernel.dispose();
+      throw maskError(error, mask);
+    }
+  },
+};
+
+export const secrets = {
+  /** A reference to the secret `name`. The driver resolves it as it types; your code never sees the value. */
+  ref(name: string): SecretRef {
+    if (name.length === 0) throw new Error("a secret name must not be empty");
+    return { $secret: name };
+  },
+};

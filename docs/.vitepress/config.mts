@@ -79,7 +79,10 @@ export default withMermaid({
       },
       {
         text: "Guides",
-        items: [{ text: "From Playwright to Taskwright", link: "/guides/from-playwright" }],
+        items: [
+          { text: "From Playwright to Taskwright", link: "/guides/from-playwright" },
+          { text: "Library mode and UiPath", link: "/guides/library-mode" },
+        ],
       },
       {
         text: "Reference",

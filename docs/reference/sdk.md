@@ -62,6 +62,16 @@ class ActionFailedError extends Error {
 }
 ```
 
+### DriverNotInstalledError
+
+A driver package library mode needs is not installed.
+
+```ts
+class DriverNotInstalledError extends Error {
+  constructor(kind: "web" | "desktop");
+}
+```
+
 ### DriverUnavailableError
 
 The flow needs a driver that is not loaded, or a loaded driver cannot open targets.
@@ -164,6 +174,12 @@ interface DesktopApp {
 }
 ```
 
+### DesktopLaunchOptions
+
+```ts
+interface DesktopLaunchOptions extends LibraryOptions, LaunchOptions {}
+```
+
 ### FlowContext
 
 What a flow's `run` function receives.
@@ -230,6 +246,37 @@ interface LaunchOptions {
 }
 ```
 
+### LibraryApp
+
+A desktop app launched in library mode. Close it, or declare it with `await using`, to quit the app.
+
+```ts
+interface LibraryApp extends DesktopApp, AsyncDisposable {}
+```
+
+### LibraryOptions
+
+```ts
+interface LibraryOptions {
+  /** Where `secrets.ref(name)` values come from (default: environment variables). Resolved values are masked. */
+  readonly secrets?: SecretStoreProvider;
+  /**
+   * Creates the driver to use instead of the default one: a `DriverProvider` with `openPage` for web, `launchApp`
+   * for desktop. Pass it the given `secretResolver`, which resolves `secrets.ref()` and masks the values. The driver
+   * is disposed when the page or app closes.
+   */
+  readonly driver?: (context: { readonly secretResolver: SecretStoreProvider }) => DriverProvider;
+}
+```
+
+### LibraryPage
+
+A web page opened in library mode. Close it, or declare it with `await using`, to close the browser too.
+
+```ts
+interface LibraryPage extends WebPage, AsyncDisposable {}
+```
+
 ### RunOptions
 
 ```ts
@@ -277,6 +324,17 @@ interface RuntimeOptions {
     readonly id: string;
     readonly host: string;
   };
+}
+```
+
+### WebOpenOptions
+
+```ts
+interface WebOpenOptions extends LibraryOptions {
+  /** Launch Chromium headless (default true). Ignored when `browser` or `driver` is given. */
+  readonly headless?: boolean;
+  /** An existing Playwright `Browser` to open the page in; it stays open when the page closes. */
+  readonly browser?: unknown;
 }
 ```
 
@@ -354,12 +412,53 @@ type Widen<T> = T extends string
 
 ## Constants
 
+### desktop
+
+```ts
+const desktop: {
+  /**
+   * Launches `app` (a bundle id, name or path), never attaching to an instance that is already open (AGENTS.md
+   * §7). Close the app (or use `await using`) to quit it.
+   *
+   * @example
+   * await using app = await desktop.launch("com.example.Invoices");
+   * await app.locator("id=invoice-number").fill("INV-1");
+   */
+  launch(app: string, options?: DesktopLaunchOptions): Promise<LibraryApp>;
+};
+```
+
 ### INPUT_STEP
 
 Name of the journaled step that records a run's input. Step names starting with `$` are reserved.
 
 ```ts
 const INPUT_STEP = "$input";
+```
+
+### secrets
+
+```ts
+const secrets: {
+  /** A reference to the secret `name`. The driver resolves it as it types; your code never sees the value. */
+  ref(name: string): SecretRef;
+};
+```
+
+### web
+
+```ts
+const web: {
+  /**
+   * Opens `url` in a new browser page, with no kernel, journal or config to set up. Close the page (or use
+   * `await using`) to close the browser.
+   *
+   * @example
+   * await using page = await web.open("https://example.com/login");
+   * await page.locator("role=textbox[name='Password']").fill(secrets.ref("PORTAL_PASSWORD"));
+   */
+  open(url: string, options?: WebOpenOptions): Promise<LibraryPage>;
+};
 ```
 
 ## Re-exported
