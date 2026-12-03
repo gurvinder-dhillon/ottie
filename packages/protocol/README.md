@@ -6,6 +6,8 @@ The versioned public contracts of Taskwright. Plugins, packs, drivers, SDKs and 
 - **Services and activities:** `defineService`, `defineActivity` and `satisfiesContract`.
 - **Drivers:** the `DriverProvider` contract, the `UiNode` snapshot tree, actions and action results.
 - **The stdio protocol:** JSON-RPC 2.0 messages, including `plugin/handshake` and `service/call`.
+- **Runs:** `RunIdentity` (project, environment, flow version, trigger, worker; ADR-007), `newRunId()` for run ids unique across machines, and the structured run events with their `model_calls` counter.
+- **The journal over RPC:** `journal/runBegin`, `journal/stepBegin`, `journal/stepProbed`, `journal/stepComplete` and `journal/runEnd`, so step bodies can run in Python (ADR-004 §2.6).
 - **JSON Schema:** every contract is published in `schemas/` for plugins written in other languages.
 - **Zod:** re-exported as `z`, so that plugins and Taskwright use the same Zod.
 

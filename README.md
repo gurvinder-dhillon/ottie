@@ -10,7 +10,7 @@ Open source (Apache-2.0), code-first, AI-native RPA. Coding agents write automat
 - to heal a broken step;
 - for steps that genuinely need judgement.
 
-**Status: pre-alpha, Phase 0 (walking skeleton).** The gate is complete. Its spikes and decisions are recorded in the ADRs, and the plugin kernel and service registry are built. Nothing is published yet.
+**Status: pre-alpha.** Phase 0, the walking skeleton, is complete. A coding agent authors a flow across a browser and a macOS app through MCP; the flow runs deterministically with zero model calls, survives a crash without repeating a step, and keeps secrets out of every artifact. The exit suite in `examples/hybrid-web-desktop` proves it. Phase 1, the developer alpha, is in progress. Nothing is published yet.
 
 ## Repository layout
 
@@ -48,12 +48,12 @@ Plugins run in-process (TypeScript) or as a separate process over stdio (Python 
 
 ## Documentation
 
-The docs are a static HTML portal: open [`docs/index.html`](docs/index.html) in a browser. They are moving to VitePress (PH0-T20). Good starting points:
+The docs are a VitePress site built from the Markdown in [`docs/`](docs/index.md): `pnpm docs:dev` serves it locally. Good starting points:
 
-- [Product Vision](docs/strategy/product-vision.html)
-- [System Architecture](docs/architecture/system-architecture.html) and the [ADRs](docs/architecture/adr/)
-- [Phased Roadmap](docs/sdlc/roadmap.html)
-- [Testing & Proof](docs/sdlc/testing-and-proof.html): our Definition of Done
+- [Product Vision](docs/strategy/product-vision.md)
+- [System Architecture](docs/architecture/system-architecture.md) and the [ADRs](docs/architecture/adr/)
+- [Phased Roadmap](docs/sdlc/roadmap.md)
+- [Testing & Proof](docs/sdlc/testing-and-proof.md): our Definition of Done
 
 ## How we work
 

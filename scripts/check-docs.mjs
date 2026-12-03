@@ -11,7 +11,10 @@
 //     and capability/ADR IDs are unique.
 //  5. Every CAP-xx and ADR-xxx mentioned anywhere is defined in the manifest.
 //  6. The roadmap contains no time or effort estimates (project rule).
+//  7. Relative links in the repository's other Markdown files (README, AGENTS, CONTRIBUTING, package and example
+//     READMEs) resolve to existing files, so docs outside docs/ cannot rot silently.
 
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative, dirname, resolve, posix } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -149,6 +152,27 @@ if (!existsSync(roadmapPath)) {
   if (estimate) fail("sdlc/roadmap.md", `contains a time/effort estimate: "${estimate[0].trim()}"`);
 }
 
+// 7: links in Markdown files outside docs/ (tracked by git; skipped when not in a git checkout)
+const REPO = resolve(DOCS, "..");
+let repoMd = [];
+try {
+  repoMd = execFileSync("git", ["ls-files", "*.md"], { cwd: REPO, encoding: "utf8" })
+    .split("\n")
+    .filter((f) => f && !f.startsWith("docs/"));
+} catch {
+  repoMd = [];
+}
+for (const file of repoMd) {
+  const src = stripCodeBlocks(readFileSync(join(REPO, file), "utf8"));
+  for (const m of src.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
+    const ref = m[1].trim();
+    if (/^(https?:|mailto:|#|data:)/.test(ref)) continue;
+    const target = ref.split("#")[0].split("?")[0];
+    if (!target || target.includes("__name__")) continue;
+    if (!existsSync(join(REPO, dirname(file), target))) fail(file, `broken link "${ref}"`);
+  }
+}
+
 if (errors.length) {
   console.error(`docs check FAILED (${errors.length} problem${errors.length === 1 ? "" : "s"}):`);
   for (const e of errors) console.error("  - " + e);
@@ -156,5 +180,5 @@ if (errors.length) {
 }
 console.log(
   `docs check passed: ${mdFiles.length} pages, ${navPaths.length} nav entries, ` +
-    `${capIds.length} capabilities, ${adrIds.length} ADRs`,
+    `${capIds.length} capabilities, ${adrIds.length} ADRs, ${repoMd.length} other Markdown files`,
 );

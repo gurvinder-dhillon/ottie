@@ -1123,6 +1123,41 @@ add(
 )
 
 
+add(
+    "PH1-T33",
+    None,
+    "1",
+    "Playwright interop: existing Playwright code and tests run with Taskwright",
+    "CAP-01 · CAP-06",
+    ["sdk", "web"],
+    "Every Playwright user should be able to adopt Taskwright with almost no effort. Today the SDK does not expose the Playwright `Page`, so existing Playwright code cannot run inside a durable step, and there is no Playwright Test fixture although the usage docs promise one.",
+    [
+        "A step can use the raw Playwright `Page` of a web target (for example `page.playwright()`), so existing Playwright code runs unchanged inside `ctx.step` and becomes durable and resumable; secrets still go through references.",
+        "A Playwright Test fixture gives tests a Taskwright runtime (`test.use`), so QA teams can mix Taskwright desktop steps into existing Playwright tests.",
+        "A migration guide shows a Playwright script and a Playwright test before and after, and states what Taskwright adds (durability, desktop, secrets, identity, healing, MCP authoring) and what stays the same.",
+        "Tests: a stock Playwright snippet runs inside a step and resumes after a crash without repeating; the fixture runs in a sample Playwright Test project in CI.",
+    ],
+    "Link the PR, its CI run (web-fixtures), and the guide.",
+    deps=["PH0-T16", "PH1-T30"],
+)
+add(
+    "PH1-T34",
+    None,
+    "1",
+    "Desktop capability matrix and build plan",
+    "CAP-07 · ADR-006",
+    ["desktop", "docs"],
+    "ADR-006 §11: we depend on agent-desktop (maintained by Vercel) and build what it lacks ourselves; PlatynUI, pyjab, Terminator and cua-driver are references only. Make the gap explicit so each missing capability has an owner.",
+    [
+        "A capability matrix in `docs/architecture/` lists desktop capabilities (one row each: selectors and identifiers, XPath queries, Java Swing, SAP GUI, terminals, Windows UIA edge cases, Linux AT-SPI, background actions, screenshots and grounding, recorder), with agent-desktop's support, the reference project we learn from, our status, and the owning ticket.",
+        "Every gap has a ticket (new ones created from the matrix), each stating what upstream reported and whether we build it in the adapter or as a first-party plugin.",
+        "`docs/architecture/reference-libraries.md` and the issues' reuse pointers match ADR-006 §11 (references, not dependencies).",
+    ],
+    "Link the PR with the matrix and the issues it created.",
+    deps=["PH0-T08"],
+)
+
+
 def epic(key, num, phase, title, links, areas, outcome, proof, comment=None):
     add(key, num, phase, title, links, areas, outcome, [], proof, kind="epic", comment=comment)
 
