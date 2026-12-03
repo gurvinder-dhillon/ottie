@@ -39,6 +39,7 @@ function buildFiles(projectName: string): Record<string, string> {
       {
         name: projectName,
         journal: ".taskwright/journal.db",
+        plugins: ["@taskwright/secrets-env", "@taskwright/provider-playwright"],
       },
       null,
       2,

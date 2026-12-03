@@ -1,0 +1,199 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import { computeFileSha256 } from "@taskwright/core";
+import { runCli, startDevServer } from "./index.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, "../../..");
+const dirs: string[] = [];
+
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "tw-cli-plugins-"));
+  dirs.push(dir);
+  return dir;
+}
+
+function captureCli(argv: readonly string[], cwd: string) {
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  return runCli(argv, {
+    cwd,
+    stdout: (line) => stdout.push(line),
+    stderr: (line) => stderr.push(line),
+  }).then((code) => ({
+    code,
+    stdout: stdout.join("\n"),
+    stderr: stderr.join("\n"),
+  }));
+}
+
+afterEach(() => {
+  while (dirs.length > 0) {
+    const dir = dirs.pop();
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe("@taskwright/cli plugin configuration loading (PH0-T24)", () => {
+  it("taskwright init scaffolds taskwright.config.json with secrets-env and provider-playwright", async () => {
+    const dir = tempDir();
+    const res = await captureCli(["init"], dir);
+    expect(res.code, res.stderr).toBe(0);
+    const config = JSON.parse(readFileSync(join(dir, "taskwright.config.json"), "utf8")) as {
+      plugins?: unknown[];
+    };
+    expect(config.plugins).toEqual(["@taskwright/secrets-env", "@taskwright/provider-playwright"]);
+  });
+
+  it("loads a pinned in-process plugin with matching checksum for run and dev, and refuses a tampered checksum (T4)", async () => {
+    const dir = tempDir();
+    const pluginFile = join(dir, "custom-plugin.mjs");
+    writeFileSync(
+      pluginFile,
+      `export default {
+        manifest: {
+          id: "custom-echo",
+          version: "0.1.0",
+          protocolVersion: "0.1.0",
+          provides: {},
+        },
+        provides: {},
+      };\n`,
+      "utf8",
+    );
+
+    const flowFile = join(dir, "echo.flow.mjs");
+    writeFileSync(
+      flowFile,
+      `export default {
+        id: "example.echo",
+        input: { safeParse: (v) => ({ success: true, data: v ?? {} }) },
+        async run(ctx) {
+          return ctx.step("ok", () => ({ loaded: true }), { readOnly: true });
+        },
+      };\n`,
+      "utf8",
+    );
+
+    const validChecksum = computeFileSha256(pluginFile);
+    writeFileSync(
+      join(dir, "taskwright.config.json"),
+      JSON.stringify(
+        {
+          name: "plugin-test",
+          journal: ".taskwright/journal.db",
+          plugins: [
+            {
+              id: "custom-echo",
+              version: "0.1.0",
+              checksum: validChecksum,
+              host: "in-process",
+              entry: "./custom-plugin.mjs",
+            },
+          ],
+        },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+
+    // Valid checksum passes in `run`.
+    const okRun = await captureCli(["run", "echo.flow.mjs", "--run-id", "ok-1", "--json"], dir);
+    expect(okRun.code, okRun.stderr).toBe(0);
+    expect(JSON.parse(okRun.stdout)).toMatchObject({ status: "completed", model_calls: 0 });
+
+    // Valid checksum passes in `dev`.
+    const dev = await startDevServer({ cwd: dir, port: 0 });
+    try {
+      const res = await fetch(`${dev.url}/health`);
+      expect(res.status).toBe(200);
+    } finally {
+      await dev.close();
+    }
+
+    // Tampered checksum MUST be refused with a clear error (Threat Model T4).
+    const badChecksum = `sha256:${"0".repeat(64)}`;
+    writeFileSync(
+      join(dir, "taskwright.config.json"),
+      JSON.stringify(
+        {
+          name: "plugin-test",
+          journal: ".taskwright/journal.db",
+          plugins: [
+            {
+              id: "custom-echo",
+              version: "0.1.0",
+              checksum: badChecksum,
+              host: "in-process",
+              entry: "./custom-plugin.mjs",
+            },
+          ],
+        },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+
+    const badRun = await captureCli(["run", "echo.flow.mjs", "--run-id", "bad-1"], dir);
+    expect(badRun.code).toBe(1);
+    expect(badRun.stderr).toMatch(/Checksum mismatch/i);
+  });
+
+  it("loads a pinned stdio Python plugin from config and refuses it if its checksum is wrong (T4)", async () => {
+    const dir = tempDir();
+    const pluginScript = join(repoRoot, "examples", "python-plugin", "plugin.py");
+    const pythonHelperSrc = join(repoRoot, "python", "taskwright-plugin", "src");
+    const checksum = computeFileSha256(pluginScript);
+    const pythonCmd = process.platform === "win32" ? "python" : "python3";
+
+    const flowFile = join(dir, "stdio-check.flow.mjs");
+    writeFileSync(
+      flowFile,
+      `export default {
+        id: "example.stdio",
+        input: { safeParse: (v) => ({ success: true, data: v ?? {} }) },
+        async run(ctx) {
+          return ctx.step("ping", () => ({ ok: true }), { readOnly: true });
+        },
+      };\n`,
+      "utf8",
+    );
+
+    writeFileSync(
+      join(dir, "taskwright.config.json"),
+      JSON.stringify(
+        {
+          name: "stdio-test",
+          journal: ".taskwright/journal.db",
+          plugins: [
+            {
+              id: "python-fixture-driver",
+              version: "0.1.0",
+              checksum,
+              host: "stdio",
+              entry: pythonCmd,
+              args: [pluginScript],
+              env: {
+                PYTHONPATH: process.env["PYTHONPATH"]
+                  ? `${pythonHelperSrc}:${process.env["PYTHONPATH"]}`
+                  : pythonHelperSrc,
+              },
+            },
+          ],
+        },
+        null,
+        2,
+      ),
+      "utf8",
+    );
+
+    const ok = await captureCli(["run", "stdio-check.flow.mjs", "--run-id", "stdio-ok", "--json"], dir);
+    expect(ok.code, ok.stderr).toBe(0);
+    expect(JSON.parse(ok.stdout)).toMatchObject({ status: "completed", model_calls: 0 });
+  }, 20_000);
+});

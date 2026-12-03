@@ -52,7 +52,7 @@ export async function startDevServer(options: DevServerOptions): Promise<DevServ
   const requestedPort = options.port ?? 4170;
   const dbPath = resolveJournalPath(options.cwd, options.dbPath);
 
-  const kernel = await createLocalKernel(dbPath);
+  const kernel = await createLocalKernel(dbPath, options.cwd);
   const runtime = createRuntime({ kernel, ...resolveRunScope(options.cwd) });
   const executor = getExecutor(kernel.services);
 

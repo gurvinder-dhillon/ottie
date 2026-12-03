@@ -1,4 +1,5 @@
 export * from "./config.js";
+export * from "./plugins.js";
 export * from "./commands/init.js";
 export * from "./commands/run.js";
 export * from "./commands/runs.js";
