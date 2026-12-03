@@ -1,12 +1,21 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { SpanStatusCode, trace } from "@opentelemetry/api";
+import { SpanStatusCode, metrics, trace } from "@opentelemetry/api";
+import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
+import {
+  AggregationTemporality,
+  InMemoryMetricExporter,
+  MeterProvider,
+  PeriodicExportingMetricReader,
+} from "@opentelemetry/sdk-metrics";
 import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace-base";
 import { TaskwrightKernel } from "@taskwright/core";
-import { getExecutor } from "@taskwright/journal";
+import { PauseRequestError, getExecutor } from "@taskwright/journal";
 import { definePlugin } from "@taskwright/protocol";
 import type { ActionRequest, ActionResult, SecretRef, TargetDescriptor } from "@taskwright/protocol";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "@taskwright/sdk";
@@ -19,6 +28,7 @@ const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
   trace.disable();
+  metrics.disable();
 });
 
 function otel() {
@@ -196,5 +206,131 @@ describe("@taskwright/trace-otel (PH1-T09)", () => {
     } finally {
       await again.kernel.dispose();
     }
+  });
+
+  it("records run, failure, pause, duration, model_calls and cost metrics via @opentelemetry/sdk-metrics (PH1-T24)", async () => {
+    const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
+    const reader = new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 60_000 });
+    const meterProvider = new MeterProvider({ readers: [reader] });
+    const meter = meterProvider.getMeter("taskwright-test");
+    const { tracer } = otel();
+
+    const pauseFlow = workflow({
+      id: "finance.pause",
+      version: "1.0.0",
+      input: z.object({}),
+      async run(ctx) {
+        return ctx.step("approve", () => {
+          throw new PauseRequestError("needs sign-off");
+        });
+      },
+    });
+
+    const { kernel, runtime } = await setup(createOtelTracePlugin({ tracer, meter }));
+    kernelRef = kernel;
+    try {
+      failSecondStep = true;
+      expect(await runtime.run(flow, {}, { runId: "metric-1" })).toMatchObject({ status: "failed" });
+      failSecondStep = false;
+      expect(await runtime.run(flow, {}, { runId: "metric-1" })).toMatchObject({ status: "completed" });
+      expect(await runtime.run(pauseFlow, {}, { runId: "metric-2" })).toMatchObject({ status: "paused" });
+      await meterProvider.forceFlush();
+    } finally {
+      await meterProvider.shutdown();
+      await kernel.dispose();
+    }
+
+    const exported = exporter.getMetrics();
+    const metricMap = new Map(
+      exported.flatMap((rm) => rm.scopeMetrics.flatMap((sm) => sm.metrics.map((m) => [m.descriptor.name, m] as const))),
+    );
+
+    expect([...metricMap.keys()].sort()).toEqual([
+      "taskwright.model.calls",
+      "taskwright.model.cost",
+      "taskwright.run.duration",
+      "taskwright.runs",
+      "taskwright.runs.failed",
+      "taskwright.runs.paused",
+    ]);
+
+    const runsMetric = metricMap.get("taskwright.runs");
+    expect(runsMetric?.dataPoints.reduce((acc, dp) => acc + Number(dp.value), 0)).toBe(3);
+    // Low-cardinality check: run IDs must never appear on metric attributes.
+    for (const dp of runsMetric?.dataPoints ?? []) {
+      expect(dp.attributes["taskwright.run.id"]).toBeUndefined();
+      expect(dp.attributes["taskwright.project"]).toBe("acme");
+      expect(dp.attributes["taskwright.environment"]).toBe("prod");
+    }
+
+    expect(metricMap.get("taskwright.runs.failed")?.dataPoints.reduce((a, dp) => a + Number(dp.value), 0)).toBe(1);
+    expect(metricMap.get("taskwright.runs.paused")?.dataPoints.reduce((a, dp) => a + Number(dp.value), 0)).toBe(1);
+    expect(metricMap.get("taskwright.model.calls")?.dataPoints.reduce((a, dp) => a + Number(dp.value), 0)).toBe(2);
+    expect(metricMap.get("taskwright.model.cost")?.dataPoints.reduce((a, dp) => a + Number(dp.value), 0)).toBeCloseTo(
+      0.0026,
+      6,
+    );
+    expect(JSON.stringify(exported)).not.toContain(SECRET);
+  });
+
+  it("delivers OTLP/HTTP JSON metrics to a local OpenTelemetry collector (PH1-T24)", async () => {
+    const received: Array<{ path: string; body: string }> = [];
+    const server = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => {
+        received.push({ path: req.url ?? "", body: Buffer.concat(chunks).toString("utf8") });
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end("{}");
+      });
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    const otlpExporter = new OTLPMetricExporter({ url: `http://127.0.0.1:${port}/v1/metrics` });
+    const reader = new PeriodicExportingMetricReader({ exporter: otlpExporter, exportIntervalMillis: 60_000 });
+    const meterProvider = new MeterProvider({ readers: [reader] });
+    const meter = meterProvider.getMeter("taskwright-collector-test");
+    const { tracer } = otel();
+
+    const { kernel, runtime } = await setup(createOtelTracePlugin({ tracer, meter }));
+    kernelRef = kernel;
+    try {
+      failSecondStep = true;
+      expect(await runtime.run(flow, {}, { runId: "otlp-1" })).toMatchObject({ status: "failed" });
+      failSecondStep = false;
+      expect(await runtime.run(flow, {}, { runId: "otlp-1" })).toMatchObject({ status: "completed" });
+      await meterProvider.forceFlush();
+    } finally {
+      await meterProvider.shutdown();
+      await kernel.dispose();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+
+    expect(received.length).toBeGreaterThanOrEqual(1);
+    expect(received[0]?.path).toBe("/v1/metrics");
+    const rawBody = received.map((r) => r.body).join("\n");
+    expect(rawBody).not.toContain(SECRET);
+
+    const payload = JSON.parse(received[0]?.body ?? "{}") as {
+      resourceMetrics?: Array<{
+        scopeMetrics?: Array<{
+          metrics?: Array<{ name: string }>;
+        }>;
+      }>;
+    };
+    const metricNames =
+      payload.resourceMetrics?.flatMap(
+        (rm) => rm.scopeMetrics?.flatMap((sm) => sm.metrics?.map((m) => m.name) ?? []) ?? [],
+      ) ?? [];
+    expect(metricNames).toEqual(
+      expect.arrayContaining([
+        "taskwright.runs",
+        "taskwright.runs.failed",
+        "taskwright.run.duration",
+        "taskwright.model.calls",
+        "taskwright.model.cost",
+      ]),
+    );
   });
 });

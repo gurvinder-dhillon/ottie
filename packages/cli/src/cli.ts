@@ -6,7 +6,14 @@ import { formatRunEventsJsonl } from "@taskwright/protocol";
 import { startDevServer } from "./commands/dev.js";
 import { initProject } from "./commands/init.js";
 import { executeFlow, traceDirFor } from "./commands/run.js";
-import { inspectRun, listRuns } from "./commands/runs.js";
+import {
+  formatEventsCsv,
+  formatRunsCsv,
+  formatStepsCsv,
+  inspectRun,
+  listRunDetails,
+  listRuns,
+} from "./commands/runs.js";
 import { applyHeals, diagnoseRun, runInput } from "./commands/fix.js";
 import { safeName, writeTraceViewer } from "@taskwright/trace";
 
@@ -23,7 +30,7 @@ const HELP_TEXT = `taskwright — local CLI for Taskwright automations
 Usage:
   taskwright init [dir] [--force]
   taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--env <name>] [--export <name>] [--db <path>] [--trace] [--update-lockfile] [--json] [--events]
-  taskwright runs [run-id] [--project <name>] [--env <name>] [--status <status>] [--parent <run-id>] [--db <path>] [--json] [--events]
+  taskwright runs [run-id] [--project <name>] [--env <name>] [--flow <id>] [--status <status>] [--parent <run-id>] [--since <iso>] [--until <iso>] [--limit <n>] [--db <path>] [--json | --csv] [--steps | --events]
   taskwright trace <run-id> [--open] [--db <path>]
   taskwright fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]
   taskwright dev [--port <port>] [--host <host>] [--env <name>] [--db <path>]
@@ -277,18 +284,43 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
             db: { type: "string" },
             project: { type: "string" },
             env: { type: "string" },
+            flow: { type: "string" },
             status: { type: "string" },
             parent: { type: "string" },
+            since: { type: "string" },
+            until: { type: "string" },
+            limit: { type: "string" },
             json: { type: "boolean", default: false },
+            csv: { type: "boolean", default: false },
+            steps: { type: "boolean", default: false },
             events: { type: "boolean", default: false },
           },
         });
+
+        if (parsed.values.json && parsed.values.csv) {
+          err("--json and --csv cannot be used together");
+          return 1;
+        }
+        if (parsed.values.steps && parsed.values.events) {
+          err("--steps and --events cannot be used together");
+          return 1;
+        }
 
         const status = parsed.values.status;
         if (status !== undefined && !["running", "completed", "paused", "failed"].includes(status)) {
           err(`--status must be one of running, completed, paused, failed (got "${status}")`);
           return 1;
         }
+
+        let limit: number | undefined;
+        if (parsed.values.limit !== undefined) {
+          if (!/^\d+$/.test(parsed.values.limit)) {
+            err(`--limit must be a non-negative integer (got "${parsed.values.limit}")`);
+            return 1;
+          }
+          limit = Number.parseInt(parsed.values.limit, 10);
+        }
+
         const runId = parsed.positionals[0];
         if (runId) {
           const detail = inspectRun(cwd, runId, parsed.values.db);
@@ -296,7 +328,15 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
             err(`Run "${runId}" not found`);
             return 1;
           }
-          if (parsed.values.json) {
+          if (parsed.values.csv) {
+            if (parsed.values.steps) {
+              out(formatStepsCsv([detail]));
+            } else if (parsed.values.events) {
+              out(formatEventsCsv([detail]));
+            } else {
+              out(formatRunsCsv([{ run: detail.run, summary: detail.summary }]));
+            }
+          } else if (parsed.values.json) {
             out(JSON.stringify(detail));
           } else if (parsed.values.events) {
             out(formatRunEventsJsonl(detail.events));
@@ -317,13 +357,36 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           return 0;
         }
 
-        const entries = listRuns(cwd, parsed.values.db, {
+        const filter = {
           ...(parsed.values.project !== undefined ? { project: parsed.values.project } : {}),
           ...(parsed.values.env !== undefined ? { environment: parsed.values.env } : {}),
+          ...(parsed.values.flow !== undefined ? { flowId: parsed.values.flow } : {}),
           ...(status !== undefined ? { status: status as "running" | "completed" | "paused" | "failed" } : {}),
           // Child runs of a run (ctx.callFlow, PH1-T37) carry the trigger { kind: "flow", id: <parent run id> }.
           ...(parsed.values.parent !== undefined ? { triggerKind: "flow", triggerId: parsed.values.parent } : {}),
-        });
+          ...(parsed.values.since !== undefined ? { since: parsed.values.since } : {}),
+          ...(parsed.values.until !== undefined ? { until: parsed.values.until } : {}),
+          ...(limit !== undefined ? { limit } : {}),
+        };
+
+        if (parsed.values.csv) {
+          if (parsed.values.steps) {
+            out(formatStepsCsv(listRunDetails(cwd, parsed.values.db, filter)));
+          } else if (parsed.values.events) {
+            out(formatEventsCsv(listRunDetails(cwd, parsed.values.db, filter)));
+          } else {
+            out(formatRunsCsv(listRuns(cwd, parsed.values.db, filter)));
+          }
+          return 0;
+        }
+
+        if (parsed.values.events && !parsed.values.json) {
+          const details = listRunDetails(cwd, parsed.values.db, filter);
+          out(formatRunEventsJsonl(details.flatMap((d) => d.events)));
+          return 0;
+        }
+
+        const entries = listRuns(cwd, parsed.values.db, filter);
         if (parsed.values.json) {
           out(
             JSON.stringify(
@@ -332,6 +395,9 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
                 status: e.run.status,
                 ...(e.run.identity ? { identity: e.run.identity } : {}),
                 model_calls: e.summary.model_calls,
+                ...(e.summary.cost_usd !== undefined ? { cost_usd: e.summary.cost_usd } : {}),
+                ...(e.summary.duration_ms !== undefined ? { duration_ms: e.summary.duration_ms } : {}),
+                createdAt: e.run.createdAt,
                 updatedAt: e.run.updatedAt,
               })),
             ),

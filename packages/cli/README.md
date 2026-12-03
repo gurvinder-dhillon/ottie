@@ -37,12 +37,15 @@ Options:
 
 ### `taskwright runs [run-id] [options]`
 
-Lists runs in the local SQLite journal with their status, project, environment and `model_calls`, or inspects a single run's identity, steps and events.
+Lists runs in the local SQLite journal with their status, project, environment and `model_calls`, inspects a single run's identity, steps and events, or exports runs, steps, and events to JSON or RFC-4180 CSV (PH1-T24).
 
 ```bash
 taskwright runs
-taskwright runs --env prod --status failed
-taskwright runs --project acme-finance --json
+taskwright runs --env prod --flow invoice-sync --status failed
+taskwright runs --project acme-finance --since 2026-04-01T00:00:00Z --until 2026-04-08T00:00:00Z --limit 50 --json
+taskwright runs --project acme-finance --csv            # runs CSV
+taskwright runs --project acme-finance --csv --steps    # steps CSV across matched runs
+taskwright runs --project acme-finance --csv --events   # events CSV across matched runs
 taskwright runs demo-1 --events
 taskwright runs --parent demo-1     # child runs started by demo-1 with ctx.callFlow
 ```

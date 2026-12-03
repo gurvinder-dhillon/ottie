@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { TaskwrightKernel } from "@taskwright/core";
 import {
+  EXECUTOR_CONTRACT_VERSION,
   EXECUTOR_SERVICE,
   Journal,
   getExecutor,
@@ -311,7 +312,11 @@ describe("journal executor service (ADR-006)", () => {
     try {
       await kernel.registerPlugin(journalExecutorPlugin({ path }));
       expect(kernel.services.list()).toEqual([
-        expect.objectContaining({ name: EXECUTOR_SERVICE, contractVersion: "0.3.0", pluginId: "journal-executor" }),
+        expect.objectContaining({
+          name: EXECUTOR_SERVICE,
+          contractVersion: EXECUTOR_CONTRACT_VERSION,
+          pluginId: "journal-executor",
+        }),
       ]);
       const executor = getExecutor(kernel.services);
       const outcome = await executor.run("r", async (ctx) => ctx.step("hello", () => "world", { readOnly: true }));
