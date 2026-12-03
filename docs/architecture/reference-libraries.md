@@ -14,6 +14,7 @@ Taskwright stands on the shoulders of the strongest modern open-source projects.
 | --- | --- | --- | --- |
 | **Playwright**<br />`microsoft/playwright` | <Badge type="tip" text="Apache 2.0" /> | Default Web & Electron `DriverProvider` | Industry standard maintained by Microsoft; unmatched CDP, Shadow DOM, auto-wait, and network capture. |
 | **Agent Desktop**<br />`vercel-labs/agent-desktop` | <Badge type="tip" text="Apache 2.0" /> | Default Cross-OS Desktop `DriverProvider` (via CLI) | Rust core across macOS AX, Windows UIA, Linux AT-SPI; skeleton & drill traversal; background-first; isolated behind our `DriverProvider` contract so it remains swappable. <Badge type="tip" text="Confirmed (G-S01)" /> on macOS (11/11) and Windows (14/14); fallbacks remain `cua-driver` and Terminator. |
+| **OpenTelemetry API**<br />`open-telemetry/opentelemetry-js` | <Badge type="tip" text="Apache 2.0" /> | `trace` service export: runs, steps, actions and model calls as spans (`@taskwright/trace-otel`, peer dependency `@opentelemetry/api`) | The vendor-neutral standard for traces. Libraries depend only on the API, and the application picks the SDK, exporter and backend, so we ship no exporter code (PH1-T09). |
 | **Steel Browser** *(Optional Sandbox)*<br />`steel-dev/steel-browser` | <Badge type="tip" text="Apache 2.0" /> | Optional managed browser pool / stealth & persistent sessions | Batteries-included CDP browser sandbox for cloud/Docker fleets without reinventing session persistence. |
 
 ## 2. Selective Cherry-Pick & First-Party Adaptation

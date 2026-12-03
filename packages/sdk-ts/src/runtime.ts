@@ -4,7 +4,8 @@
 import { hostname } from "node:os";
 import { performance } from "node:perf_hooks";
 import type { TaskwrightKernel } from "@taskwright/core";
-import { RunIdentitySchema } from "@taskwright/protocol";
+import { RunIdentitySchema, summarizeRunEvents } from "@taskwright/protocol";
+import { findTraceService, latestAttempt } from "@taskwright/trace";
 import type { DriverProvider, RunEvent, RunEventSummary, RunIdentity, RunTrigger, z } from "@taskwright/protocol";
 import { PauseRequestError, assertJson, getExecutor } from "@taskwright/journal";
 import type {
@@ -171,8 +172,25 @@ export function createRuntime(options: RuntimeOptions): Runtime {
         outcome = await runFlow();
         return outcome;
       } finally {
-        // The bundle records whatever happened, and writing it never changes the run's outcome.
-        await tracer?.finish(outcome?.status ?? "failed", executor, runId, identity).catch(() => undefined);
+        // The bundle and the exporters record whatever happened; neither ever changes the run's outcome.
+        const status = outcome?.status ?? "failed";
+        await tracer?.finish(status, executor, runId, identity).catch(() => undefined);
+        await exportRun(status).catch(() => undefined);
+      }
+
+      /** Hands this attempt to the loaded `trace` service (e.g. OpenTelemetry), if there is one (ADR-006). */
+      async function exportRun(status: "completed" | "paused" | "failed"): Promise<void> {
+        const service = findTraceService(kernel.services);
+        if (!service) return;
+        const events = latestAttempt(await executor.events(runId));
+        await service.exportRun({
+          runId,
+          identity,
+          status,
+          events,
+          summary: summarizeRunEvents(events, runId),
+          ...(tracer ? { bundleDir: tracer.dir } : {}),
+        });
       }
 
       function runFlow(): Promise<RunOutcome<O>> {
