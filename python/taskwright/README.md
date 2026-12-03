@@ -31,6 +31,42 @@ with Runtime(project="acme-finance", cwd="path/to/project") as runtime:
     print(outcome)  # Completed, Paused or Failed; run it again with the same run_id to resume
 ```
 
+## Async
+
+The same flows run on asyncio with `AsyncRuntime`. Flows and step bodies are `async def`, and actions are awaited:
+
+```python
+from taskwright import AsyncRuntime, workflow
+
+@workflow(id="finance.submit-invoice")
+async def submit_invoice(ctx, invoice):
+    page = await ctx.web.open(invoice["portal"])
+
+    async def submit(_step):
+        await page.locator("id=invoice-number").fill(invoice["number"])
+        return await page.locator("id=submission-status").text_content()
+
+    return await ctx.step("submit", submit, retry="never")
+
+async with AsyncRuntime(project="acme-finance") as runtime:
+    outcome = await runtime.run(submit_invoice, {"portal": url, "number": "INV-1"}, run_id="inv-1")
+```
+
+Both APIs share one run loop: it is written once, and `Runtime` drives it without an event loop. Async code passed to `Runtime` is refused with a clear message.
+
+## Inputs and protocol models
+
+- **Inputs:** `@workflow(input=MyModel)` validates and normalises the input with a Pydantic model, then journals it as JSON. Invalid input raises `InputValidationError` before anything is journaled.
+- **Protocol models:** `RunEvent`, `RunIdentity`, `ActionRequest` and the kernel's replies are Pydantic models **generated from the protocol's JSON Schemas** (`src/taskwright/_protocol.py`), so they cannot drift from the TypeScript contracts.
+- **JSON values stay exact:** step results and inputs are plain Python values (an integer stays an integer).
+
+Regenerate the models after changing a contract:
+
+```bash
+pnpm --filter @taskwright/protocol generate:schemas
+uv run python python/taskwright/scripts/generate_protocol.py          # --check: fail if out of date (a test runs it)
+```
+
 ## The kernel
 
 The SDK starts the kernel as a child process, `taskwright kernel --stdio`, and speaks the kernel protocol to it: JSON-RPC 2.0, one message per line. The kernel loads the project's `taskwright.config.json`, the same plugins `taskwright run` uses.
@@ -43,9 +79,8 @@ The SDK looks for the kernel in this order:
 
 ## Status
 
-This is slice 1 of PH1-T01: the sync API, runs and steps, web and desktop targets, locators and secret references. Still to come:
+Slices 1 and 2 of PH1-T01 are done: the sync and async APIs, runs and steps, web and desktop targets, locators, secret references, Pydantic inputs, and protocol models generated from the JSON Schemas. Still to come:
 
-- Pydantic models generated from the protocol schemas, and the async API;
 - library mode in Python;
 - platform wheels that bundle the kernel;
 - the parity test against the TypeScript SDK.

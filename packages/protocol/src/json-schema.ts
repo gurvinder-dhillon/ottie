@@ -8,17 +8,38 @@ import {
   SnapshotResultSchema,
 } from "./driver.js";
 import { PluginConfigEntrySchema, PluginManifestSchema } from "./plugin.js";
-import { JsonRpcMessageSchema, ProtocolRpcRequestSchema } from "./rpc.js";
+import {
+  JournalRunBeginResultSchema,
+  JournalStepDecisionSchema,
+  JsonRpcMessageSchema,
+  ProtocolRpcRequestSchema,
+} from "./rpc.js";
 import { RunIdentitySchema } from "./identity.js";
 import { ActivityDescriptorSchema, ServiceDescriptorSchema } from "./services.js";
 import { ParsedSelectorSchema, TargetDescriptorSchema, UiNodeSchema } from "./ui.js";
 import { PROTOCOL_SCHEMA_BASE_URL, PROTOCOL_VERSION } from "./version.js";
-import { KernelRpcRequestSchema } from "./kernel-rpc.js";
+import { JournalEventsResultSchema, KernelHelloResultSchema, KernelRpcRequestSchema } from "./kernel-rpc.js";
 
 export const PROTOCOL_SCHEMAS = {
   "kernel-rpc-request": {
     title: "KernelRpcRequest",
     schema: KernelRpcRequestSchema,
+  },
+  "kernel-hello-result": {
+    title: "KernelHelloResult",
+    schema: KernelHelloResultSchema,
+  },
+  "journal-run-begin-result": {
+    title: "JournalRunBeginResult",
+    schema: JournalRunBeginResultSchema,
+  },
+  "journal-step-decision": {
+    title: "JournalStepDecision",
+    schema: JournalStepDecisionSchema,
+  },
+  "journal-events-result": {
+    title: "JournalEventsResult",
+    schema: JournalEventsResultSchema,
   },
   "ui-node": {
     title: "UiNode",

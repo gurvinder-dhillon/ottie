@@ -7,6 +7,8 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+  # Regenerates python/taskwright/src/taskwright/_protocol.py from packages/protocol/schemas (dev only).
+  "datamodel-code-generator==0.107.0",
   "pytest>=8.3.0",
   "ruff>=0.11.0",
 ]

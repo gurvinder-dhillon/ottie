@@ -247,10 +247,10 @@ export const JournalStepBeginParamsSchema = z.object({
 
 /** replay: return this result without running; run: run the body; probe: run the check; pause: stop the run. */
 export const JournalStepDecisionSchema = z.discriminatedUnion("decision", [
-  z.object({ decision: z.literal("replay"), result: z.json() }),
-  z.object({ decision: z.literal("run"), attempt: z.number().int().min(1) }),
-  z.object({ decision: z.literal("probe") }),
-  z.object({ decision: z.literal("pause"), reason: z.string() }),
+  z.object({ decision: z.literal("replay"), result: z.json() }).meta({ title: "ReplayDecision" }),
+  z.object({ decision: z.literal("run"), attempt: z.number().int().min(1) }).meta({ title: "RunDecision" }),
+  z.object({ decision: z.literal("probe") }).meta({ title: "ProbeDecision" }),
+  z.object({ decision: z.literal("pause"), reason: z.string() }).meta({ title: "PauseDecision" }),
 ]);
 
 export const JournalStepProbedParamsSchema = z.object({

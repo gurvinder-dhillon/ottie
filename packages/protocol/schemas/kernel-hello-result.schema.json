@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://taskwright.dev/schemas/v0.1.0/kernel-hello-result.schema.json",
+  "title": "KernelHelloResult",
+  "x-protocol-version": "0.1.0",
+  "type": "object",
+  "properties": {
+    "protocolVersion": {
+      "type": "string",
+      "const": "0.1.0"
+    },
+    "kernelVersion": {
+      "type": "string"
+    },
+    "drivers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": ["protocolVersion", "kernelVersion", "drivers"],
+  "additionalProperties": false
+}

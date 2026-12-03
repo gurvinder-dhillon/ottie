@@ -3,10 +3,14 @@
 
 Locators are lazy: nothing is resolved until an action runs. Actions auto-wait and are strict (one element), like
 Playwright, and raise when they fail: a flow must never carry on after a click that did not happen.
+
+One implementation serves both APIs: with the sync transport each method returns its value, with the asyncio
+transport it returns an awaitable (``await page.locator(...).click()``).
 """
 
 from __future__ import annotations
 
+import inspect
 import os
 import re
 import sys
@@ -20,6 +24,17 @@ SecretRef = dict[str, str]
 TextOrSecret = str | SecretRef
 
 _SDK_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def then(value: Any, fn: Callable[[Any], Any]) -> Any:
+    """``fn(value)``, or, when ``value`` is awaitable (the asyncio transport), an awaitable of it."""
+    if inspect.isawaitable(value):
+
+        async def chain() -> Any:
+            return fn(await value)
+
+        return chain()
+    return fn(value)
 
 
 def caller_location() -> str | None:
@@ -88,7 +103,7 @@ class Locator:
 
     def _perform(self, action: dict[str, Any], timeout_ms: int | None) -> Any:
         reply = self._kernel.request("locator/perform", {**self._base(timeout_ms), "action": action})
-        return (reply or {}).get("value")
+        return then(reply, lambda r: (r or {}).get("value"))
 
     # Chaining
     def locator(self, selector: str) -> Locator:
@@ -104,39 +119,39 @@ class Locator:
         return self.nth(0)
 
     # Actions
-    def click(self, *, timeout_ms: int | None = None) -> None:
-        self._perform({"kind": "click"}, timeout_ms)
+    def click(self, *, timeout_ms: int | None = None) -> Any:
+        return self._perform({"kind": "click"}, timeout_ms)
 
-    def fill(self, value: TextOrSecret, *, timeout_ms: int | None = None) -> None:
+    def fill(self, value: TextOrSecret, *, timeout_ms: int | None = None) -> Any:
         """Replaces the element's value. Pass ``secrets.ref(name)`` for secrets: the driver injects the value."""
-        self._perform({"kind": "fill", "value": value, "clear": True}, timeout_ms)
+        return self._perform({"kind": "fill", "value": value, "clear": True}, timeout_ms)
 
-    def type(self, text: TextOrSecret, *, timeout_ms: int | None = None) -> None:
-        self._perform({"kind": "type", "text": text}, timeout_ms)
+    def type(self, text: TextOrSecret, *, timeout_ms: int | None = None) -> Any:
+        return self._perform({"kind": "type", "text": text}, timeout_ms)
 
-    def press(self, key: str, *, timeout_ms: int | None = None) -> None:
-        self._perform({"kind": "press", "key": key}, timeout_ms)
+    def press(self, key: str, *, timeout_ms: int | None = None) -> Any:
+        return self._perform({"kind": "press", "key": key}, timeout_ms)
 
-    def select(self, value: str, *, timeout_ms: int | None = None) -> None:
-        self._perform({"kind": "select", "value": value}, timeout_ms)
+    def select(self, value: str, *, timeout_ms: int | None = None) -> Any:
+        return self._perform({"kind": "select", "value": value}, timeout_ms)
 
-    def check(self, checked: bool = True, *, timeout_ms: int | None = None) -> None:
-        self._perform({"kind": "check", "checked": checked}, timeout_ms)
+    def check(self, checked: bool = True, *, timeout_ms: int | None = None) -> Any:
+        return self._perform({"kind": "check", "checked": checked}, timeout_ms)
 
-    def hover(self, *, timeout_ms: int | None = None) -> None:
-        self._perform({"kind": "hover"}, timeout_ms)
+    def hover(self, *, timeout_ms: int | None = None) -> Any:
+        return self._perform({"kind": "hover"}, timeout_ms)
 
-    def focus(self, *, timeout_ms: int | None = None) -> None:
-        self._perform({"kind": "focus"}, timeout_ms)
+    def focus(self, *, timeout_ms: int | None = None) -> Any:
+        return self._perform({"kind": "focus"}, timeout_ms)
 
     def read(self, prop: str = "text", *, timeout_ms: int | None = None) -> Any:
         """The element's text (default), value, name or checked state."""
         return self._perform({"kind": "read", "property": prop}, timeout_ms)
 
     # Queries
-    def text_content(self, *, timeout_ms: int | None = None) -> str:
+    def text_content(self, *, timeout_ms: int | None = None) -> Any:
         """The element's text as the driver's snapshot shows it (its value, else its name); waits like an action."""
-        return str(self._kernel.request("locator/textContent", self._base(timeout_ms))["text"])
+        return then(self._kernel.request("locator/textContent", self._base(timeout_ms)), lambda r: str(r["text"]))
 
     def wait_for(
         self,
@@ -144,7 +159,7 @@ class Locator:
         state: str | None = None,
         has_text: str | re.Pattern[str] | None = None,
         timeout_ms: int | None = None,
-    ) -> None:
+    ) -> Any:
         """Waits until the element is ``visible`` (default), ``hidden``, ``attached`` or ``detached``, optionally
         with text containing ``has_text`` (a string) or matching it (a compiled pattern, JavaScript syntax)."""
         params = self._base(timeout_ms)
@@ -154,11 +169,15 @@ class Locator:
             params["hasTextPattern"] = has_text.pattern
         elif has_text is not None:
             params["hasText"] = has_text
-        self._kernel.request("locator/waitFor", params)
+        return then(self._kernel.request("locator/waitFor", params), lambda _r: None)
 
-    def count(self) -> int:
+    def count(self) -> Any:
         """How many elements match now (no waiting)."""
-        return int(self._kernel.request("locator/count", self._base(None))["count"])
+        return then(self._kernel.request("locator/count", self._base(None)), lambda r: int(r["count"]))
+
+
+async def _done() -> None:
+    return None
 
 
 class _Target:
@@ -172,11 +191,11 @@ class _Target:
     def locator(self, selector: str, *, timeout_ms: int | None = None) -> Locator:
         return Locator(self._kernel, self.target_id, selector, self._scope, timeout_ms)
 
-    def close(self) -> None:
+    def close(self) -> Any:
         if self._closed:
-            return
+            return _done() if getattr(self._kernel, "is_async", False) else None
         self._closed = True
-        self._kernel.request("target/close", {"targetId": self.target_id})
+        return then(self._kernel.request("target/close", {"targetId": self.target_id}), lambda _r: None)
 
 
 class WebPage(_Target):

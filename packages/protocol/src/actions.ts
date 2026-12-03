@@ -26,55 +26,77 @@ export const TextOrSecretSchema = z.union([z.string(), SecretRefSchema]);
 export type TextOrSecret = z.infer<typeof TextOrSecretSchema>;
 
 export const ActionRequestSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("click"),
-    button: MouseButtonSchema.optional(),
-    clickCount: z.number().int().min(1).max(3).optional(),
-    modifiers: z.array(KeyModifierSchema).optional(),
-  }),
-  z.object({
-    kind: z.literal("fill"),
-    value: TextOrSecretSchema,
-    clear: z.boolean().optional(),
-  }),
-  z.object({
-    kind: z.literal("type"),
-    text: TextOrSecretSchema,
-    delayMs: z.number().finite().nonnegative().optional(),
-  }),
-  z.object({
-    kind: z.literal("press"),
-    key: z.string().min(1),
-    modifiers: z.array(KeyModifierSchema).optional(),
-  }),
-  z.object({
-    kind: z.literal("select"),
-    value: z.string(),
-  }),
-  z.object({
-    kind: z.literal("check"),
-    checked: z.boolean(),
-  }),
-  z.object({
-    kind: z.literal("hover"),
-  }),
-  z.object({
-    kind: z.literal("focus"),
-  }),
-  z.object({
-    kind: z.literal("scroll"),
-    deltaX: z.number().finite().optional(),
-    deltaY: z.number().finite().optional(),
-  }),
-  z.object({
-    kind: z.literal("read"),
-    property: z.enum(["text", "value", "name", "checked"]).optional(),
-  }),
-  z.object({
-    kind: z.literal("custom"),
-    name: z.string().min(1),
-    args: z.record(z.string(), z.unknown()).optional(),
-  }),
+  z
+    .object({
+      kind: z.literal("click"),
+      button: MouseButtonSchema.optional(),
+      clickCount: z.number().int().min(1).max(3).optional(),
+      modifiers: z.array(KeyModifierSchema).optional(),
+    })
+    .meta({ title: "ClickAction" }),
+  z
+    .object({
+      kind: z.literal("fill"),
+      value: TextOrSecretSchema,
+      clear: z.boolean().optional(),
+    })
+    .meta({ title: "FillAction" }),
+  z
+    .object({
+      kind: z.literal("type"),
+      text: TextOrSecretSchema,
+      delayMs: z.number().finite().nonnegative().optional(),
+    })
+    .meta({ title: "TypeAction" }),
+  z
+    .object({
+      kind: z.literal("press"),
+      key: z.string().min(1),
+      modifiers: z.array(KeyModifierSchema).optional(),
+    })
+    .meta({ title: "PressAction" }),
+  z
+    .object({
+      kind: z.literal("select"),
+      value: z.string(),
+    })
+    .meta({ title: "SelectAction" }),
+  z
+    .object({
+      kind: z.literal("check"),
+      checked: z.boolean(),
+    })
+    .meta({ title: "CheckAction" }),
+  z
+    .object({
+      kind: z.literal("hover"),
+    })
+    .meta({ title: "HoverAction" }),
+  z
+    .object({
+      kind: z.literal("focus"),
+    })
+    .meta({ title: "FocusAction" }),
+  z
+    .object({
+      kind: z.literal("scroll"),
+      deltaX: z.number().finite().optional(),
+      deltaY: z.number().finite().optional(),
+    })
+    .meta({ title: "ScrollAction" }),
+  z
+    .object({
+      kind: z.literal("read"),
+      property: z.enum(["text", "value", "name", "checked"]).optional(),
+    })
+    .meta({ title: "ReadAction" }),
+  z
+    .object({
+      kind: z.literal("custom"),
+      name: z.string().min(1),
+      args: z.record(z.string(), z.unknown()).optional(),
+    })
+    .meta({ title: "CustomAction" }),
 ]);
 
 export type ActionRequest = z.infer<typeof ActionRequestSchema>;
