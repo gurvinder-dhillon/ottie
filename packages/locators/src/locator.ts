@@ -5,14 +5,24 @@ import type {
   ParsedSelector,
   TextOrSecret,
   UiNode,
+  WaitForState,
 } from "@taskwright/protocol";
 import { isActionable, matchSelector } from "./matcher.js";
 import { parseSelector } from "./parser.js";
+
+export type { WaitForState };
 
 export interface LocatorOptions {
   timeoutMs?: number;
   pollIntervalMs?: number;
   strict?: boolean;
+}
+
+export interface WaitForOptions extends LocatorOptions {
+  /** Element state to wait for (default: `"visible"`). */
+  state?: WaitForState;
+  /** Substring or RegExp that the element's text (`value ?? name`) must match. */
+  hasText?: string | RegExp;
 }
 
 export class LocatorTimeoutError extends Error {
@@ -40,6 +50,16 @@ export class StrictModeViolationError extends Error {
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function nodeMatchesText(node: UiNode, hasText: string | RegExp): boolean {
+  const candidates = [node.value, node.name].filter((s): s is string => typeof s === "string");
+  return candidates.some((text) => (typeof hasText === "string" ? text.includes(hasText) : hasText.test(text)));
+}
+
+function formatHasText(hasText: string | RegExp | undefined): string {
+  if (hasText === undefined) return "";
+  return ` matching ${typeof hasText === "string" ? JSON.stringify(hasText) : String(hasText)}`;
 }
 
 /**
@@ -104,6 +124,93 @@ export class Locator {
     const matches = await this.queryOnce();
     const first = matches[0];
     return first !== undefined && first.states.visible;
+  }
+
+  /**
+   * Waits until the element reaches `state` (`"visible"` by default, or `"hidden"`, `"attached"`, `"detached"`)
+   * and, when `hasText` is given, matches that substring or RegExp. Delegates to the driver's native `waitFor`
+   * when `nativeQueryPushdown` is enabled; otherwise polls snapshots.
+   */
+  async waitFor(opts: WaitForOptions = {}): Promise<void> {
+    const state: WaitForState = opts.state ?? "visible";
+    const timeoutMs = opts.timeoutMs ?? this.defaultTimeoutMs;
+    const pollIntervalMs = opts.pollIntervalMs ?? this.defaultPollIntervalMs;
+    const strict = opts.strict ?? this.defaultStrict;
+    const hasTextDesc = formatHasText(opts.hasText);
+
+    if (this.driver.capabilities.nativeQueryPushdown && this.driver.waitFor && strict) {
+      try {
+        const handled = await this.driver.waitFor(this.targetId, this.parsed, {
+          state,
+          ...(opts.hasText !== undefined ? { hasText: opts.hasText } : {}),
+          timeoutMs,
+        });
+        if (handled) return;
+      } catch (err) {
+        if (err instanceof LocatorTimeoutError || err instanceof StrictModeViolationError) {
+          throw err;
+        }
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.toLowerCase().includes("strict mode violation")) {
+          const countMatch = /resolved to (\d+) elements/.exec(message);
+          throw new StrictModeViolationError(this.parsed.raw, countMatch?.[1] ? Number(countMatch[1]) : 2);
+        }
+        if (message.toLowerCase().includes("timeout") || (err instanceof Error && err.name === "TimeoutError")) {
+          throw new LocatorTimeoutError(
+            this.parsed.raw,
+            timeoutMs,
+            `waiting for state "${state}"${hasTextDesc} timed out`,
+          );
+        }
+        throw err;
+      }
+    }
+
+    const deadline = Date.now() + timeoutMs;
+    let lastReason = `waiting for state "${state}"${hasTextDesc}`;
+
+    while (true) {
+      const rawMatches = await this.queryOnce();
+      const matches =
+        opts.hasText !== undefined
+          ? rawMatches.filter((n) => nodeMatchesText(n, opts.hasText as string | RegExp))
+          : rawMatches;
+
+      if (state === "detached") {
+        if (matches.length === 0) return;
+        lastReason = `waiting for state "detached"${hasTextDesc}: element "${matches[0]?.ref}" is still attached`;
+      } else if (state === "hidden") {
+        if (matches.length === 0) return;
+        if (matches.length > 1 && strict) {
+          throw new StrictModeViolationError(this.parsed.raw, matches.length);
+        }
+        const candidate = matches[0];
+        if (candidate && !candidate.states.visible) return;
+        lastReason = `waiting for state "hidden"${hasTextDesc}: element "${candidate?.ref}" is still visible`;
+      } else if (state === "attached") {
+        if (matches.length > 1 && strict) {
+          throw new StrictModeViolationError(this.parsed.raw, matches.length);
+        }
+        if (matches.length > 0) return;
+        lastReason = `waiting for state "attached"${hasTextDesc}: no matching element found`;
+      } else {
+        // state === "visible"
+        if (matches.length > 1 && strict) {
+          throw new StrictModeViolationError(this.parsed.raw, matches.length);
+        }
+        const candidate = matches[0];
+        if (candidate && candidate.states.visible) return;
+        lastReason = candidate
+          ? `waiting for state "visible"${hasTextDesc}: element "${candidate.ref}" is not visible`
+          : `waiting for state "visible"${hasTextDesc}: no matching element found`;
+      }
+
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        throw new LocatorTimeoutError(this.parsed.raw, timeoutMs, lastReason);
+      }
+      await delay(Math.min(pollIntervalMs, remaining));
+    }
   }
 
   /**

@@ -113,6 +113,12 @@ class Locator {
   count(): Promise<number>;
   /** Whether a matching element is visible now (no waiting). Useful in `check` and `postCondition`. */
   isVisible(): Promise<boolean>;
+  /**
+   * Waits until the element reaches `state` (`"visible"` by default, or `"hidden"`, `"attached"`, `"detached"`)
+   * and, when `hasText` is given, matches that substring or RegExp. On web targets it delegates to Playwright's
+   * `locator.waitFor`; on desktop drivers it polls snapshots.
+   */
+  waitFor(options?: WaitForOptions): Promise<void>;
   click(options?: LocatorOptions): Promise<void>;
   /** Replaces the element's value. Pass `ctx.secrets.ref(name)` for secrets: the driver injects the value. */
   fill(value: TextOrSecret, options?: LocatorOptions): Promise<void>;
@@ -358,9 +364,9 @@ const INPUT_STEP = "$input";
 
 ## Re-exported
 
-| From                   | Names                                                                                                                                                                                  |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@taskwright/journal`  | `Json`, `PauseResolution`, `RunFilter`, `RunInfo`, `RunOutcome`, `StepContext`, `journalExecutorPlugin`                                                                                |
-| `@taskwright/locators` | `LocatorOptions`                                                                                                                                                                       |
-| `@taskwright/protocol` | `RunEvent`, `RunEventInput`, `RunEventSummary`, `RunIdentity`, `RunTrigger`, `SecretRef`, `TargetDescriptor`, `TextOrSecret`, `formatRunEventsJsonl`, `newRunId`, `summarizeRunEvents` |
-| `zod`                  | `z`                                                                                                                                                                                    |
+| From                   | Names                                                                                                                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@taskwright/journal`  | `Json`, `PauseResolution`, `RunFilter`, `RunInfo`, `RunOutcome`, `StepContext`, `journalExecutorPlugin`                                                                                                |
+| `@taskwright/locators` | `LocatorOptions`, `WaitForOptions`                                                                                                                                                                     |
+| `@taskwright/protocol` | `RunEvent`, `RunEventInput`, `RunEventSummary`, `RunIdentity`, `RunTrigger`, `SecretRef`, `TargetDescriptor`, `TextOrSecret`, `WaitForState`, `formatRunEventsJsonl`, `newRunId`, `summarizeRunEvents` |
+| `zod`                  | `z`                                                                                                                                                                                                    |

@@ -42,6 +42,19 @@ export const CanHandleScoreSchema = z.number().int().min(0).max(100);
 
 export type CanHandleScore = z.infer<typeof CanHandleScoreSchema>;
 
+export const WaitForStateSchema = z.enum(["visible", "hidden", "attached", "detached"]);
+
+export type WaitForState = z.infer<typeof WaitForStateSchema>;
+
+export interface DriverWaitForOptions {
+  /** Element state to wait for (default: `"visible"`). */
+  readonly state?: WaitForState;
+  /** Substring or RegExp the element's text must match. */
+  readonly hasText?: string | RegExp;
+  /** Timeout budget in milliseconds. */
+  readonly timeoutMs?: number;
+}
+
 /**
  * Runtime contract implemented by every Taskwright driver plugin
  * (Playwright, agent-desktop, Java JAB, Vision, or community plugins).
@@ -59,6 +72,12 @@ export interface DriverProvider {
    * then matches it against a snapshot instead.
    */
   query?(targetId: string, parsedSelector: ParsedSelector): Promise<UiNode[] | undefined>;
+  /**
+   * Waits natively for a selector's state/text (for example through Playwright's `locator.waitFor` and
+   * `filter({ hasText })`) when the driver reports `nativeQueryPushdown`. Returning `false` means "this
+   * selector cannot be pushed down": the locator engine then polls snapshots instead.
+   */
+  waitFor?(targetId: string, parsedSelector: ParsedSelector, opts?: DriverWaitForOptions): Promise<boolean>;
   perform(targetId: string, ref: string, action: ActionRequest): Promise<ActionResult>;
   captureScreenshot?(targetId: string, region?: Rect): Promise<Uint8Array>;
   dispose?(): Promise<void> | void;

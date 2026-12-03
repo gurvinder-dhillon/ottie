@@ -6,6 +6,7 @@ import type {
   ActionRequest,
   ActionResult,
   DriverProvider,
+  DriverWaitForOptions,
   Rect,
   SecretStoreProvider,
   SnapshotOptions,
@@ -157,6 +158,20 @@ export function createPlaywrightProvider(opts: PlaywrightProviderOptions = {}): 
       const matches = await describeMatches(locator, () => `@pw-${generation}:q${++queryRefCounter}`);
       for (const { node, sensitive } of matches) if (sensitive) entry.sensitiveRefs.add(node.ref);
       return matches.map((m) => m.node);
+    },
+
+    async waitFor(targetId: string, parsedSelector: ParsedSelector, waitOpts?: DriverWaitForOptions): Promise<boolean> {
+      const entry = pages.get(targetId);
+      if (!entry || entry.page.isClosed()) {
+        throw new Error(`Unknown Playwright target "${targetId}"`);
+      }
+      const base = toPlaywrightLocator(entry.page, parsedSelector);
+      if (!base) return false;
+      const locator = waitOpts?.hasText !== undefined ? base.filter({ hasText: waitOpts.hasText }) : base;
+      const state = waitOpts?.state ?? "visible";
+      const timeout = waitOpts?.timeoutMs ?? 5_000;
+      await locator.waitFor({ state, timeout });
+      return true;
     },
 
     async openPage(url?: string): Promise<TargetDescriptor> {

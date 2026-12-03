@@ -4,10 +4,10 @@
 
 import { performance } from "node:perf_hooks";
 import { createLocator } from "@taskwright/locators";
-import type { Locator as EngineLocator, LocatorOptions } from "@taskwright/locators";
+import type { Locator as EngineLocator, LocatorOptions, WaitForOptions, WaitForState } from "@taskwright/locators";
 import type { ActionError, ActionRequest, ActionResult, DriverProvider, TextOrSecret } from "@taskwright/protocol";
 
-export type { LocatorOptions };
+export type { LocatorOptions, WaitForOptions, WaitForState };
 
 /** @internal */
 export interface LocatorActionRecord {
@@ -76,6 +76,19 @@ export class Locator {
   /** Whether a matching element is visible now (no waiting). Useful in `check` and `postCondition`. */
   isVisible(): Promise<boolean> {
     return this.engine.isVisible();
+  }
+
+  /**
+   * Waits until the element reaches `state` (`"visible"` by default, or `"hidden"`, `"attached"`, `"detached"`)
+   * and, when `hasText` is given, matches that substring or RegExp. On web targets it delegates to Playwright's
+   * `locator.waitFor`; on desktop drivers it polls snapshots.
+   */
+  async waitFor(options?: WaitForOptions): Promise<void> {
+    try {
+      await this.engine.waitFor(options);
+    } catch (error) {
+      throw maskError(error, this.mask);
+    }
   }
 
   async click(options?: LocatorOptions): Promise<void> {

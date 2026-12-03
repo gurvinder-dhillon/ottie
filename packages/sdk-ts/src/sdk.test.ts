@@ -477,4 +477,41 @@ describe("@taskwright/sdk", () => {
     expect(() => workflow({ id: "Bad Id", input: z.object({}), run: async () => null })).toThrow(/lowercase/);
     expect(Object.isFrozen(flow)).toBe(true);
   });
+
+  it("waitFor({ state, hasText, timeoutMs }) waits for element state/text and masks secrets on timeout (PH1-T27)", async () => {
+    const { runtime, kernel } = await setup();
+    await kernel.createDriverSecretResolver().resolve("PORTAL_PIN");
+    const okFlow = workflow({
+      id: "t.waitfor-ok",
+      input: z.object({}),
+      async run(ctx) {
+        const page = await ctx.web.open("https://portal.test/");
+        await page.locator("role=button[name='Submit']").click();
+        await page
+          .locator("role=text[name='Status']")
+          .waitFor({ state: "visible", hasText: "1 submitted", timeoutMs: 500 });
+        await page.locator("role=text[name='Nonexistent']").waitFor({ state: "detached", timeoutMs: 500 });
+        return "ok";
+      },
+    });
+    expect(await runtime.run(okFlow, {}, { runId: "wf-ok" })).toMatchObject({ status: "completed", result: "ok" });
+
+    const timeoutFlow = workflow({
+      id: "t.waitfor-timeout",
+      input: z.object({}),
+      async run(ctx) {
+        const page = await ctx.web.open("https://portal.test/");
+        await page
+          .locator("role=text[name='Status']")
+          .waitFor({ hasText: `Never ${SECRET}`, timeoutMs: 30, pollIntervalMs: 10 });
+        return "unreachable";
+      },
+    });
+    const outcome = await runtime.run(timeoutFlow, {}, { runId: "wf-to" });
+    expect(outcome).toMatchObject({ status: "failed" });
+    if (outcome.status === "failed") {
+      expect(outcome.error).toContain("[REDACTED]");
+      expect(outcome.error).not.toContain(SECRET);
+    }
+  });
 });

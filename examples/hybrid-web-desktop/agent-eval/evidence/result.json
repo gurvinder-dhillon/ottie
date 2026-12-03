@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-03T03:31:34.932Z",
+  "date": "2026-12-03T04:45:53.371Z",
   "passed": true,
   "checks": {
     "flowWritten": true,
@@ -14,22 +14,23 @@
     "fixtureAppClosed": true
   },
   "promptSha256": "23a10976bec3db5bc94f681235589210fb42807e66dfea71a3dc3250f7b03ea8",
-  "flowSha256": "7bf1d6c7f8dd9a847c4ca70ec753c7b6d69337bfcbfd0f5e456e96a576c49a76",
+  "flowSha256": "ac69c9325f89ea439018ba4caf718062efd7257431d6d20181745d64a9857a90",
   "claudeCode": "2.1.326",
   "model": "claude-opus-5-5",
   "session": {
     "exitCode": 0,
-    "durationMs": 145012,
-    "turns": 36,
+    "durationMs": 146915,
+    "turns": 35,
     "isError": false,
     "toolCalls": {
       "ToolSearch": 1,
-      "Glob": 5,
-      "Read": 5,
-      "Grep": 3,
+      "Glob": 3,
+      "Read": 2,
+      "Grep": 6,
       "mcp__taskwright__snapshot": 5,
       "mcp__taskwright__try_step": 13,
       "Write": 1,
+      "Edit": 1,
       "mcp__taskwright__run": 2
     },
     "mcpServers": [
@@ -47,8 +48,6 @@
       "status": "completed",
       "model_calls": 0,
       "result": {
-        "invoiceNumber": "INV-EVAL-1",
-        "amount": "450.00",
         "portalConfirmation": "Recorded #3: INV-EVAL-1 (finance)",
         "desktopConfirmation": "Submitted: INV-EVAL-1 (450.00, pending, secret-set)"
       },
@@ -60,8 +59,6 @@
       "status": "completed",
       "model_calls": 0,
       "result": {
-        "invoiceNumber": "INV-EVAL-2",
-        "amount": "450.00",
         "portalConfirmation": "Recorded #4: INV-EVAL-2 (finance)",
         "desktopConfirmation": "Submitted: INV-EVAL-2 (450.00, pending, secret-set)"
       },

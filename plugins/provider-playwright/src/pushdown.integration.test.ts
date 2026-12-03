@@ -1,6 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { StrictModeViolationError, createLocator } from "@taskwright/locators";
+import { LocatorTimeoutError, StrictModeViolationError, createLocator } from "@taskwright/locators";
 import type { DriverProvider, SnapshotResult } from "@taskwright/protocol";
 import { createPlaywrightProvider } from "./index.js";
 import type { PlaywrightDriverProvider } from "./index.js";
@@ -115,4 +115,37 @@ describe("@taskwright/provider-playwright locator pushdown (PH1-T30)", () => {
     );
     expect(withPushdown).toBeLessThan(withSnapshots);
   }, 120_000);
+
+  it("pushes waitFor({ state, hasText }) down to Playwright's locator.waitFor without taking snapshots (PH1-T27)", async () => {
+    const { driver, snapshots } = counting(pushed);
+    const page = pushed.getPage(pushedTarget);
+    expect(page).toBeDefined();
+
+    // Schedule an async DOM update: text appears after 80ms, then hides after another 80ms.
+    await page?.evaluate(() => {
+      const box = document.createElement("div");
+      box.id = "async-banner";
+      box.textContent = "Working...";
+      document.body.appendChild(box);
+      setTimeout(() => {
+        box.textContent = "Confirmed #99";
+      }, 80);
+      setTimeout(() => {
+        box.hidden = true;
+      }, 250);
+    });
+
+    const banner = createLocator(driver, pushedTarget, "id=async-banner", { timeoutMs: 2_000 });
+    await banner.waitFor({ state: "visible", hasText: /Confirmed #\d+/ });
+    await banner.waitFor({ state: "hidden" });
+    expect(snapshots()).toBe(0);
+
+    await expect(
+      createLocator(driver, pushedTarget, "id=async-banner").waitFor({
+        state: "visible",
+        hasText: "Never arrives",
+        timeoutMs: 120,
+      }),
+    ).rejects.toBeInstanceOf(LocatorTimeoutError);
+  });
 });
