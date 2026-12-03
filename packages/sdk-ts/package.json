@@ -39,7 +39,8 @@
     "@taskwright/protocol": "workspace:*"
   },
   "devDependencies": {
-    "@taskwright/provider-playwright": "workspace:*"
+    "@taskwright/provider-playwright": "workspace:*",
+    "playwright": "1.65.2"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

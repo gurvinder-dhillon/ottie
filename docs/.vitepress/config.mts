@@ -78,6 +78,10 @@ export default withMermaid({
         ],
       },
       {
+        text: "Guides",
+        items: [{ text: "From Playwright to Taskwright", link: "/guides/from-playwright" }],
+      },
+      {
         text: "Reference",
         items: [{ text: "TypeScript SDK API", link: "/reference/sdk" }],
       },

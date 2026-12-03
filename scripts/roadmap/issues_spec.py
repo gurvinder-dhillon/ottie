@@ -1158,6 +1158,41 @@ add(
 )
 
 
+add(
+    "PH1-T35",
+    None,
+    "1",
+    "Library mode: drive an app from one function, without the runtime",
+    "CAP-01 · CAP-07",
+    ["sdk"],
+    "Someone who only wants to type into and read from a desktop or web app inside their own code (a UiPath workflow, a script, a LangGraph node) should not need a kernel, a journal or a config. Today the SDK requires an executor, and using the drivers directly is low-level and undocumented.",
+    [
+        "`@taskwright/sdk` offers `desktop.launch(app)` and `web.open(url)` with no kernel or journal to set up: `await using app = await desktop.launch('…')`, then the same locators (`fill`, `click`, `textContent`, `waitFor`), secrets by reference, and the app closed when disposed (AGENTS.md §7).",
+        "The same in Python (`taskwright.desktop`, `taskwright.web`) once PH1-T01 lands, and from the CLI for tools that can only run a process (`taskwright run … --json`).",
+        'A guide, "Use Taskwright from UiPath" (Invoke Process with the CLI, Invoke Python with the Python SDK), with a tested example.',
+        "Tests: library mode fills and reads the web fixture in CI and the macOS fixture locally, and leaves no app or browser running.",
+    ],
+    "Link the PR, its CI run, a local macOS run, and the guide.",
+    deps=["PH0-T16"],
+)
+add(
+    "PH1-T36",
+    None,
+    "1",
+    "Use Taskwright from your orchestrator: guides and tiny adapters",
+    "CAP-22 · ADR-006 · ADR-007",
+    ["sdk", "docs"],
+    "People build complex workflows in Temporal, Airflow, LangGraph, Google ADK, the Vercel Workflow SDK or UiPath. Taskwright should drop into each as a library inside their nodes, with no adapter to maintain beyond a thin one where it helps. Replacing our executor with Temporal or a Workflow SDK World stays PH4-T01.",
+    [
+        "One tested example and guide each for: a LangGraph node, a Google ADK tool or agent, a Temporal activity, an Airflow task, a Vercel Workflow SDK step, and a UiPath workflow (via PH1-T35), each running a Taskwright flow or a library-mode call against the fixtures.",
+        "Any adapter is thin (ADR-006 §11): it maps the orchestrator's unit of work onto `createRuntime().run()` or library mode and passes run identity (trigger kind and id) through; no re-implemented orchestration.",
+        "The examples run in CI where the orchestrator runs without a server (the others locally, with evidence attached); orchestrator SDKs stay out of core packages.",
+    ],
+    "Link the PR, the CI runs and the guides.",
+    deps=["PH0-T16", "PH0-T23", "PH1-T35"],
+)
+
+
 def epic(key, num, phase, title, links, areas, outcome, proof, comment=None):
     add(key, num, phase, title, links, areas, outcome, [], proof, kind="epic", comment=comment)
 

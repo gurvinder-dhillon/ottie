@@ -1,0 +1,53 @@
+{
+  "name": "@taskwright/playwright-test",
+  "version": "0.0.0",
+  "description": "Use Taskwright inside Playwright Test: a `taskwright` fixture that runs durable flows (web and desktop) from your existing tests",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "packages/playwright-test"
+  },
+  "keywords": [
+    "taskwright",
+    "playwright",
+    "playwright-test",
+    "rpa",
+    "testing"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@taskwright/core": "workspace:*",
+    "@taskwright/protocol": "workspace:*",
+    "@taskwright/provider-playwright": "workspace:*",
+    "@taskwright/sdk": "workspace:*",
+    "@taskwright/secrets-env": "workspace:*"
+  },
+  "peerDependencies": {
+    "@playwright/test": "^1.65.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:browser": "vitest run src/"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

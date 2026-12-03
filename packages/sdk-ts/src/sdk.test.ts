@@ -428,6 +428,23 @@ describe("@taskwright/sdk", () => {
     expect(web.submissions).toHaveLength(0);
   });
 
+  it("page.playwright() explains when the web driver has no Playwright page", async () => {
+    const { runtime } = await setup();
+    const flow = workflow({
+      id: "t.raw-missing",
+      input: z.object({}),
+      async run(ctx) {
+        const page = await ctx.web.open("https://portal.test/");
+        page.playwright();
+        return null;
+      },
+    });
+    expect(await runtime.run(flow, {}, { runId: "rm" })).toMatchObject({
+      status: "failed",
+      error: 'the "playwright" driver does not expose a Playwright page',
+    });
+  });
+
   it("explains a missing driver, a missing executor, reserved step names and bad workflow ids", async () => {
     const kernel = new TaskwrightKernel();
     kernels.push(kernel);

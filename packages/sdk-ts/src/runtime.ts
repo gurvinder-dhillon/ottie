@@ -99,6 +99,7 @@ export interface Runtime {
 export const INPUT_STEP = "$input";
 
 interface WebDriver extends DriverProvider {
+  getPage?(targetId: string): unknown;
   openPage(url?: string): Promise<TargetDescriptor>;
   closePage(targetId: string): Promise<void>;
   navigate(targetId: string, url: string): Promise<void>;
@@ -229,6 +230,11 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                       locatorOn(web, target.id, selector, mask, locatorOptions, onAction),
                     goto: (to) => web.navigate(target.id, to),
                     close,
+                    playwright: <P>() => {
+                      const raw = web.getPage?.(target.id);
+                      if (!raw) throw new Error(`the "${webId}" driver does not expose a Playwright page`);
+                      return raw as P;
+                    },
                   };
                 },
               },

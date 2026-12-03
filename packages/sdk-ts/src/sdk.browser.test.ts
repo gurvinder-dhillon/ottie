@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TaskwrightKernel } from "@taskwright/core";
 import { definePlugin, defineService } from "@taskwright/protocol";
 import { createPlaywrightProvider } from "@taskwright/provider-playwright";
+import type { Page } from "playwright";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 
 /** Scans the journal's database and its WAL files (recent writes live in journal.db-wal). */
@@ -101,6 +102,65 @@ describe("@taskwright/sdk in a real browser (Playwright)", () => {
       expect(summary.model_calls).toBe(0);
       expect(summary.actions_completed).toBe(5);
       expect(JSON.stringify(events)).not.toContain(SECRET);
+    } finally {
+      await kernel.dispose();
+    }
+  }, 60_000);
+
+  it("runs stock Playwright code inside a durable step: replayed on resume, never submitted twice (PH1-T33)", async () => {
+    const kernel = new TaskwrightKernel();
+    try {
+      await kernel.registerPlugin(
+        definePlugin({
+          id: "test-secrets",
+          provides: { services: [defineService("secrets", "1.0.0", { resolve: async () => SECRET })] },
+        }),
+      );
+      const driver = createPlaywrightProvider({ headless: true, secretResolver: kernel.createDriverSecretResolver() });
+      await kernel.registerPlugin(definePlugin({ id: "provider-playwright", provides: { driver } }));
+      await kernel.registerPlugin(journalExecutorPlugin({ path: join(dir, "raw.db") }));
+      const runtime = createRuntime({ kernel });
+      let crash = true;
+      const flow = workflow({
+        id: "t.raw-playwright",
+        input: z.object({ portal: z.string().url(), invoice: z.string() }),
+        async run(ctx, input) {
+          const page = await ctx.web.open(input.portal);
+          const status = await ctx.step(
+            "submit-with-playwright",
+            async () => {
+              const pw = page.playwright<Page>(); // the raw Playwright page: existing code runs unchanged
+              await pw.fill("#invoice-number", input.invoice);
+              await pw.fill("#invoice-amount", "99.00");
+              await page.locator("id=api-secret").fill(ctx.secrets.ref("PORTAL_API_SECRET")); // secrets: by reference
+              await pw.getByRole("button", { name: "Submit Invoice" }).click();
+              return String(await pw.getByTestId("submission-status").textContent());
+            },
+            { retry: "never" },
+          );
+          await ctx.step(
+            "after",
+            () => {
+              if (crash) throw new Error("the worker crashed here");
+              return "ok";
+            },
+            { readOnly: true },
+          );
+          return status;
+        },
+      });
+      const input = { portal: fixture.url, invoice: "INV-RAW-1" };
+      expect(await runtime.run(flow, input, { runId: "raw-1" })).toMatchObject({ status: "failed", step: "after" });
+      crash = false;
+      const resumed = await runtime.run(flow, input, { runId: "raw-1" });
+      expect(resumed).toMatchObject({
+        status: "completed",
+        resumed: true,
+        result: expect.stringContaining("INV-RAW-1"),
+      });
+      expect(fixture.submissions.filter((s) => s.invoiceNumber === "INV-RAW-1")).toHaveLength(1);
+      expect(fixture.submissions.find((s) => s.invoiceNumber === "INV-RAW-1")?.apiSecret).toBe(SECRET);
+      expect(journalContains(join(dir, "raw.db"), SECRET)).toBe(false);
     } finally {
       await kernel.dispose();
     }
