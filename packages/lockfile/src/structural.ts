@@ -103,15 +103,35 @@ function candidates(root: UiNode, role: UiNode["role"], mask: (t: string) => str
 /** The name in a `role:name` signature. */
 const nameOf = (signature: string) => signature.split(":").slice(1).join(":");
 
+/** Words of three letters or more, lowercased: "Invoice No." -> ["invoice"]. */
+function words(text: string): Set<string> {
+  return new Set(text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []);
+}
+
 /**
- * Whether `node` could be the fingerprint's target at all: its name is still close to the recorded one, and it does not
- * look more like one of the target's recorded siblings or anchors than like the target (then it is that other element,
- * and the target is gone). Rung 1's weak clues (anchors, structural path) and rung 2 both require this.
+ * How close `candidate` is to the recorded `name`, as bigram similarity, but 0 unless they share a real word: short
+ * unrelated labels share bigrams by accident ("Amount" and "Discount" share "ount").
  */
-export function plausibleTarget(fingerprint: LockfileFingerprint, node: UiNode): boolean {
-  if (!fingerprint.name || !node.name) return false;
-  const asTarget = textSimilarity(fingerprint.name, node.name);
-  if (asTarget < MIN_NAME_SIMILARITY) return false;
+export function nameSimilarity(name: string | undefined, candidate: string | undefined): number {
+  if (!name || !candidate) return 0;
+  const a = words(name);
+  if (![...words(candidate)].some((w) => a.has(w))) return 0;
+  return textSimilarity(name, candidate);
+}
+
+/**
+ * Whether `node` could be the fingerprint's target at all: its name is still close to the recorded one (at least
+ * `minSimilarity`, sharing a word), and it does not look more like one of the target's recorded siblings or anchors
+ * than like the target (then it is that other element, and the target is gone). Rung 2 uses the default; rung 1's
+ * weak clues (anchors, structural path), which have no structural score behind them, ask for more.
+ */
+export function plausibleTarget(
+  fingerprint: LockfileFingerprint,
+  node: UiNode,
+  minSimilarity = MIN_NAME_SIMILARITY,
+): boolean {
+  const asTarget = nameSimilarity(fingerprint.name, node.name);
+  if (asTarget < minSimilarity) return false;
   const siblings = (fingerprint.context?.siblings ?? []).filter((s) => s !== "*").map(nameOf);
   const others = [...siblings, ...fingerprint.anchors].filter(Boolean);
   return others.every((other) => textSimilarity(other, node.name) < asTarget);
@@ -128,7 +148,7 @@ function score(fingerprint: LockfileFingerprint, c: Candidate): number {
   return (
     WEIGHTS.siblings * sequenceSimilarity(context.siblings, c.siblings) +
     WEIGHTS.ancestors * sequenceSimilarity(context.ancestors, c.ancestors) +
-    WEIGHTS.name * textSimilarity(fingerprint.name, c.node.name) +
+    WEIGHTS.name * nameSimilarity(fingerprint.name, c.node.name) +
     WEIGHTS.id * textSimilarity(fingerprint.automationId, c.node.automationId) +
     WEIGHTS.position * (1 - Math.abs(recordedPosition - c.position))
   );

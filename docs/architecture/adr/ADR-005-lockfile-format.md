@@ -84,7 +84,7 @@ Proof:
   - id, 0.1;
   - relative position, 0.1.
 - **What counts as a match:** the best candidate is used only if it scores at least 0.55 and leads the runner-up by 0.12.
-- **Plausibility gate:** a candidate must keep a name close to the recorded one (similarity 0.45 or more). It must also not look more like one of the target's recorded siblings or anchors, because then it *is* that element, and the target is gone. A name that changed beyond recognition is left to rung 3, the model.
+- **Plausibility gate:** a candidate must keep a name close to the recorded one (similarity 0.45 or more), and the two names must **share a real word**. Short labels share letter pairs by accident: "Amount" and "Discount" share "ount". It must also not look more like one of the target's recorded siblings or anchors, because then it *is* that element, and the target is gone. A name that changed beyond recognition is left to rung 3, the model.
 - **Same rules as rung 1:** the `postCondition`, events, trace and no-writes rules of §6 apply. The strategy is reported as `structural-diff`, with `heal_score`.
 
 **Rung 1 tightened.** The mutation set below showed that rung 1's two weak clues picked the wrong element:
@@ -92,17 +92,17 @@ Proof:
 - **Anchors:** "every recorded anchor is still nearby", which any field in the same section satisfies.
 - **Structural path:** "the same position", which the next field satisfies once the target is removed.
 
-Before the fix that was 47 wrong heals in 503 redesigned cases, and 124 "heals" of removed targets. Both clues now require the same plausibility gate, which brought those counts to 0 and 0. Correct rung-1 heals rose from about 160 to 281, because a refused weak clue no longer ends the search early as "ambiguous". The `postCondition` was always the backstop, but a heal should not rely on it alone.
+Before the fix that was 47 wrong heals in 503 redesigned cases, and 124 "heals" of removed targets. Both clues now require the plausibility gate, with a **stricter name similarity (0.6)**, because they have no structural score behind them. On the final set, rung 1 makes 0 wrong heals and 0 heals of removed targets, and the test asserts both. The `postCondition` was always the backstop, but a heal should not rely on it alone.
 
 **Proof:** `packages/lockfile/src/structural.test.ts` builds a seeded mutation set and prints its rates in CI:
 
-- 40 generated forms, every field a target, 503 cases;
+- 40 generated forms, every field a target, 565 cases. The set is seeded and shuffled with Fisher-Yates, so it is identical on every engine. An earlier `sort(() => random - 0.5)` gave 503 cases on Node 26 and 509 on Node 22;
 - each case applies two or three layout mutations (wrap, reorder, insert, move section, rename heading) and also renames the target's id and rewords its label;
 - every case is repeated with the target removed.
 
 Results:
 
-- **Rung 2 alone:** 80.5% healed, **0 wrong**, and **0 heals of the 503 removed targets**. Without the plausibility gate it makes 8 wrong heals, plus 87 on removed targets.
-- **Rung 1 on the same cases:** 0 wrong, and 0 on removed targets.
+- **Rung 2 alone:** 80.4% healed, **0 wrong**, and **0 heals of the 565 removed targets**. Without the plausibility gate (measured on the 503-case set) it made 8 wrong heals, plus 87 on removed targets.
+- **Rung 1 on the same cases:** 232 matched, 0 wrong, and 0 on removed targets.
 - **The web fixture** (`?variant=redesigned`: wrapped, renamed and reworded) heals by `structural-diff` with a score of 0.843. `?variant=removed` is never healed.
 :::

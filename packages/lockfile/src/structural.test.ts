@@ -19,6 +19,16 @@ function rng(seed: number) {
   };
 }
 
+/** Fisher-Yates with the seeded PRNG: the same order on every engine (`sort(() => random - 0.5)` is not). */
+function shuffle<T>(items: readonly T[], next: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [out[i], out[j]] = [out[j] as T, out[i] as T];
+  }
+  return out;
+}
+
 const LABELS = [
   "Invoice Number",
   "Amount",
@@ -66,7 +76,7 @@ const box = (role: UiNode["role"], name: string, children: UiNode[]): UiNode => 
 const id = (label: string) => label.toLowerCase().replace(/\s+/g, "-");
 
 function generateForm(next: () => number): UiNode {
-  const labels = [...LABELS].sort(() => next() - 0.5);
+  const labels = shuffle(LABELS, next);
   const sections = SECTIONS.slice(0, 2 + Math.floor(next() * 3)).map((title) => {
     const fields = labels.splice(0, 3 + Math.floor(next() * 4)).map((label) => {
       const role = ROLES[Math.floor(next() * ROLES.length)] ?? "textbox";
@@ -179,7 +189,7 @@ describe("healing rung 2: structural diff against the last good layout (PH1-T04)
           driver: "d",
         });
         // Two or three layout mutations at once, as a redesign would bring.
-        const kinds = [...KINDS].sort(() => next() - 0.5).slice(0, 2 + Math.floor(next() * 2));
+        const kinds = shuffle(KINDS, next).slice(0, 2 + Math.floor(next() * 2));
         const label = kinds.join("+");
         const changed = clone(original);
         for (const kind of kinds) mutate(changed, target.ref, kind, next);
@@ -203,6 +213,14 @@ describe("healing rung 2: structural diff against the last good layout (PH1-T04)
         const ghost = findByStructure(removed, fingerprint);
         const r1Removed = findByFingerprint(removed, fingerprint);
         if (r1Removed) {
+          console.log(
+            "[PH1-T04 rung 1 wrong on removed target]",
+            kinds.join("+"),
+            JSON.stringify(fingerprint.name),
+            "->",
+            JSON.stringify(r1Removed.node.name),
+            r1Removed.strategy,
+          );
           rung1WrongRemoved++;
           byStrategy[`removed/${r1Removed.strategy}`] = (byStrategy[`removed/${r1Removed.strategy}`] ?? 0) + 1;
         }
@@ -235,6 +253,8 @@ describe("healing rung 2: structural diff against the last good layout (PH1-T04)
     expect(total.cases).toBeGreaterThan(300);
     expect(total.wrong).toBe(0); // a wrong heal acts on the wrong element: never acceptable
     expect(removed?.wrong).toBe(0);
+    expect(rung1Wrong).toBe(0); // rung 1 runs first in production: it must not pick wrong elements either
+    expect(rung1WrongRemoved).toBe(0);
     expect(total.healed / total.cases).toBeGreaterThanOrEqual(0.8);
   });
 });

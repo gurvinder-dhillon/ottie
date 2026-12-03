@@ -55,6 +55,9 @@ function nearbyText(placed: Placed): Set<string> {
   return near;
 }
 
+/** Anchors and position are weak clues: they need a name at least this close (shared word, PH1-T04). */
+const WEAK_CLUE_SIMILARITY = 0.6;
+
 const same = (a: string | undefined, b: string | undefined) =>
   a !== undefined && b !== undefined && a.trim() === b.trim();
 
@@ -90,7 +93,10 @@ export function matchFingerprint(root: UiNode, fingerprint: LockfileFingerprint)
       fingerprint.anchors.length > 0
         ? (p) => {
             const near = nearbyText(p);
-            return fingerprint.anchors.every((a) => near.has(a.trim())) && plausibleTarget(fingerprint, p.node);
+            return (
+              fingerprint.anchors.every((a) => near.has(a.trim())) &&
+              plausibleTarget(fingerprint, p.node, WEAK_CLUE_SIMILARITY)
+            );
           }
         : undefined,
     ],
@@ -100,7 +106,7 @@ export function matchFingerprint(root: UiNode, fingerprint: LockfileFingerprint)
         ? (p) =>
             p.path.length === fingerprint.structuralPath.length &&
             p.path.every((s, i) => s === fingerprint.structuralPath[i]) &&
-            plausibleTarget(fingerprint, p.node)
+            plausibleTarget(fingerprint, p.node, WEAK_CLUE_SIMILARITY)
         : undefined,
     ],
   ];
