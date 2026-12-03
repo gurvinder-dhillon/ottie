@@ -67,12 +67,11 @@ export const hybridInvoice = workflow({
     // Unprotected and state-changing: if this is ever interrupted, the run pauses for a person (ADR-004 §2.5).
     const app = await ctx.desktop.launch(input.desktopApp);
     const desktop = await ctx.step("enter-in-desktop-app", async () => {
-      await app.locator("role=textbox[name='Invoice Number']").fill(input.invoice);
-      await app.locator("role=textbox[name='Amount']").fill(input.amount.toFixed(2));
-      await app.locator("role=textbox[name='API Secret']").fill(ctx.secrets.ref("PORTAL_API_SECRET"));
-      await app.locator("role=button[name='Submit Invoice']").click();
-      // On macOS a label's accessible name is its text, so wait for the confirmation text via waitFor.
-      const status = app.locator("role=text[name~='Submitted:']");
+      await app.locator("id=invoice-number").fill(input.invoice);
+      await app.locator("id=invoice-amount").fill(input.amount.toFixed(2));
+      await app.locator("id=api-secret").fill(ctx.secrets.ref("PORTAL_API_SECRET"));
+      await app.locator("id=submit-invoice").click();
+      const status = app.locator("id=submission-status");
       await status.waitFor({ hasText: input.invoice });
       return status.textContent();
     });

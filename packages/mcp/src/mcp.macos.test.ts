@@ -124,14 +124,16 @@ describe.skipIf(process.platform !== "darwin")("@taskwright/mcp desktop targets 
       const fullText = String(structured(fullSnap)["snapshot"]);
       expect(fullText).toContain("Invoice Number");
       expect(fullText).toContain("Submit Invoice");
+      expect(fullText).toContain('id="invoice-number"');
+      expect(fullText).toContain('id="submission-status"');
 
-      // 3. Drive fill, click, and read via try_step (must not journal).
+      // 3. Drive fill, click, and read via try_step using id= selectors (must not journal).
       const fillRes = await client.callTool({
         name: "try_step",
         arguments: {
           targetId,
           action: "fill",
-          selector: "role=textbox[name='Invoice Number']",
+          selector: "id=invoice-number",
           value: "INV-MCP-MAC-1",
         },
       });
