@@ -72,7 +72,11 @@ export class TaskwrightKernel implements AsyncDisposable {
   private readonly hooksList: PluginHooks[] = [];
   private readonly secretStores = new Map<string, SecretStoreProvider>();
   private readonly unloaders = new Map<string, () => Promise<void>>();
-  private readonly bindings = { services: this.services, events: this.events };
+  private readonly bindings = {
+    services: this.services,
+    events: this.events,
+    secretResolver: this.createDriverSecretResolver(),
+  };
 
   get plugins(): ReadonlyMap<string, LoadedPlugin> {
     return this.loadedPlugins;

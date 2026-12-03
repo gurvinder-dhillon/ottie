@@ -17,6 +17,7 @@ Rules a driver must follow (the Provider TCK, PH0-T03, will check them):
 - A ref from an old snapshot returns `STALE_REF` (retryable), never acts on the wrong element.
 - Unsupported actions return `UNSUPPORTED_ACTION`; errors are results, not exceptions.
 - Resources you open are released in `dispose()` or through `setup(ctx)` with `ctx.defer(...)`.
+- Export `createPlugin(context)` so the CLI and kernel can pass the masking `secretResolver` (for blind `{ $secret }` injection) and configured plugin `options` from `taskwright.config.json`.
 
 A driver that needs native or Python libraries can run out of process instead: see the `taskwright_plugin` Python helper.
 

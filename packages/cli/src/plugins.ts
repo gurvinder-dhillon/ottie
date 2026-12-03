@@ -3,19 +3,13 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { computeFileSha256, PluginChecksumError } from "@taskwright/core";
 import type { TaskwrightKernel } from "@taskwright/core";
-import { definePlugin, PluginConfigEntrySchema } from "@taskwright/protocol";
-import type { DefinedPlugin, DriverProvider, PluginConfigEntry } from "@taskwright/protocol";
+import { PluginConfigEntrySchema } from "@taskwright/protocol";
+import type { DefinedPlugin, PluginConfigEntry, PluginFactory } from "@taskwright/protocol";
 import { createEnvSecretsPlugin } from "@taskwright/secrets-env";
 import type { TaskwrightPluginSpec } from "./config.js";
 
 function isPinnedPluginEntry(spec: TaskwrightPluginSpec): spec is PluginConfigEntry {
   return typeof spec === "object" && spec !== null && "host" in spec && "entry" in spec;
-}
-
-function isSecretsSpec(spec: TaskwrightPluginSpec): boolean {
-  if (typeof spec === "string") return spec.includes("secrets");
-  if ("package" in spec) return spec.package.includes("secrets");
-  return spec.id.includes("secrets");
 }
 
 function extractEsmEntry(pkg: { main?: string; exports?: unknown }): string | undefined {
@@ -94,42 +88,18 @@ async function loadPackagePlugin(
 
   const mod = (await import(pathToFileURL(resolvedPath).href)) as Record<string, unknown>;
 
-  if (typeof mod["createEnvSecretsPlugin"] === "function") {
-    const createSecrets = mod["createEnvSecretsPlugin"] as (opts?: Record<string, unknown>) => DefinedPlugin;
-    await kernel.registerPlugin(createSecrets(options));
-    return;
-  }
-
-  if (typeof mod["createPlaywrightProvider"] === "function") {
-    const createPw = mod["createPlaywrightProvider"] as (opts?: Record<string, unknown>) => DriverProvider;
-    const driver = createPw({
-      headless: true,
-      ...(options ?? {}),
+  if (typeof mod["createPlugin"] === "function") {
+    const factory = mod["createPlugin"] as PluginFactory;
+    const plugin = await factory({
       secretResolver: kernel.createDriverSecretResolver(),
+      options: options ?? {},
     });
-    await kernel.registerPlugin(
-      definePlugin({
-        id: "provider-playwright",
-        version: "0.1.0",
-        provides: { driver },
-      }),
-    );
-    return;
-  }
-
-  if (typeof mod["createAgentDesktopProvider"] === "function") {
-    const createDesktop = mod["createAgentDesktopProvider"] as (opts?: Record<string, unknown>) => DriverProvider;
-    const driver = createDesktop({
-      ...(options ?? {}),
-      secretResolver: kernel.createDriverSecretResolver(),
-    });
-    await kernel.registerPlugin(
-      definePlugin({
-        id: "provider-agent-desktop",
-        version: "0.1.0",
-        provides: { driver },
-      }),
-    );
+    if (!isDefinedPlugin(plugin)) {
+      throw new Error(
+        `Package "${pkgName}" (${resolvedPath}) createPlugin(context) did not return a valid DefinedPlugin`,
+      );
+    }
+    await kernel.registerPlugin(plugin);
     return;
   }
 
@@ -138,15 +108,21 @@ async function loadPackagePlugin(
     return;
   }
 
-  throw new Error(`Package "${pkgName}" (${resolvedPath}) does not export a valid Taskwright plugin`);
+  throw new Error(
+    `Package "${pkgName}" (${resolvedPath}) must export createPlugin(context) or a default DefinedPlugin`,
+  );
 }
 
 /**
  * Loads plugins declared in `taskwright.config.json` into `kernel`:
- * - Secrets plugins load first so drivers can wire `kernel.createDriverSecretResolver()`.
- * - Pinned ADR-003 entries (`PluginConfigEntry`) verify SHA-256 checksums via `kernel.loadPluginFromConfig`.
- * - In-process package entries resolve from `cwd` (or CLI fallback) and verify optional checksums.
- * - Falls back to `createEnvSecretsPlugin()` if no secrets plugin was configured.
+ * - Every package plugin uses the standard `createPlugin(context)` factory
+ *   (receiving the kernel's lazy masking `secretResolver` and configured
+ *   `options`) or a default `DefinedPlugin` export.
+ * - Pinned ADR-003 entries (`PluginConfigEntry`) verify SHA-256 checksums via
+ *   `kernel.loadPluginFromConfig`.
+ * - Secrets providers are recognised by the `"secrets"` service they declare
+ *   (ADR-006); if none was declared after loading configured plugins, falls
+ *   back to `createEnvSecretsPlugin()`.
  */
 export async function loadConfiguredPlugins(
   kernel: TaskwrightKernel,
@@ -154,13 +130,8 @@ export async function loadConfiguredPlugins(
   plugins: readonly TaskwrightPluginSpec[] | undefined,
 ): Promise<void> {
   const list = plugins ?? [];
-  const ordered = [...list.filter(isSecretsSpec), ...list.filter((p) => !isSecretsSpec(p))];
 
-  // Load secrets plugins first, then ensure a default env secrets provider exists before drivers load.
-  const secretSpecs = ordered.filter(isSecretsSpec);
-  const otherSpecs = ordered.filter((p) => !isSecretsSpec(p));
-
-  const loadOne = async (spec: TaskwrightPluginSpec): Promise<void> => {
+  for (const spec of list) {
     if (typeof spec === "string") {
       await loadPackagePlugin(kernel, cwd, spec);
     } else if (isPinnedPluginEntry(spec)) {
@@ -169,17 +140,9 @@ export async function loadConfiguredPlugins(
     } else {
       await loadPackagePlugin(kernel, cwd, spec.package, spec.checksum, spec.options);
     }
-  };
-
-  for (const spec of secretSpecs) {
-    await loadOne(spec);
   }
 
-  if (!kernel.services.has("secrets") && !kernel.plugins.has("secrets-env")) {
+  if (!kernel.services.has("secrets")) {
     await kernel.registerPlugin(createEnvSecretsPlugin());
-  }
-
-  for (const spec of otherSpecs) {
-    await loadOne(spec);
   }
 }

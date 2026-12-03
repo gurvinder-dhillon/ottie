@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { SnapshotResultSchema, definePlugin } from "@taskwright/protocol";
+import { SnapshotResultSchema, definePlugin, defineService } from "@taskwright/protocol";
 import type { UiNode } from "@taskwright/protocol";
 import { TaskwrightKernel } from "@taskwright/core";
-import { createDriver } from "./index.js";
+import { createPlugin } from "./index.js";
 
 let kernel: TaskwrightKernel | undefined;
 afterEach(async () => {
@@ -17,11 +17,16 @@ function must<T>(value: T | undefined, what: string): T {
 
 async function setup() {
   kernel = new TaskwrightKernel();
-  await kernel.registerPlugin(definePlugin({ id: "__name__", version: "0.1.0", provides: { driver: createDriver() } }));
+  await kernel.registerPlugin(
+    createPlugin({
+      secretResolver: kernel.createDriverSecretResolver(),
+      options: {},
+    }),
+  );
   const driver = must(kernel.getDriver("__name__"), "the driver to be registered");
   const target = must((await driver.listTargets())[0], "one target");
   const match = await kernel.routeTarget(target);
-  return { driver: match.provider, target };
+  return { kernel, driver: match.provider, target };
 }
 
 async function elements(driver: Awaited<ReturnType<typeof setup>>["driver"], targetId: string) {
@@ -70,5 +75,35 @@ describe("__name__ driver", () => {
       ok: false,
       error: { code: "UNSUPPORTED_ACTION" },
     });
+  });
+
+  it("receives the kernel secret resolver via createPlugin(context) and types a secret", async () => {
+    const { kernel: k, driver, target } = await setup();
+    const secretValue = "s3cr3t-note-token-42";
+    await k.registerPlugin(
+      definePlugin({
+        id: "test-vault",
+        provides: {
+          services: [
+            defineService("secrets", "1.0.0", {
+              resolve: async (name: string) => {
+                if (name !== "NOTE_TOKEN") throw new Error(`unknown secret ${name}`);
+                return secretValue;
+              },
+            }),
+          ],
+        },
+      }),
+    );
+
+    const { note, save } = await elements(driver, target.id);
+    expect(await driver.perform(target.id, note.ref, { kind: "fill", value: { $secret: "NOTE_TOKEN" } })).toEqual({
+      ok: true,
+    });
+    expect(await driver.perform(target.id, save.ref, { kind: "click" })).toEqual({ ok: true });
+
+    const after = await elements(driver, target.id);
+    expect(after.children.map((node) => node.name)).toContain(`Saved: ${secretValue}`);
+    expect(k.masker.maskString(`Saved: ${secretValue}`)).toBe("Saved: [REDACTED]");
   });
 });

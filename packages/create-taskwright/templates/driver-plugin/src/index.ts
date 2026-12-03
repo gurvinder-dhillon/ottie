@@ -6,7 +6,11 @@ import { definePlugin } from "@taskwright/protocol";
 import type {
   ActionRequest,
   ActionResult,
+  DefinedPlugin,
   DriverProvider,
+  PluginFactoryContext,
+  SecretRef,
+  SecretStoreProvider,
   SnapshotResult,
   TargetDescriptor,
   UiNode,
@@ -15,6 +19,11 @@ import type {
 const DRIVER_ID = "__name__";
 const TARGET: TargetDescriptor = { id: "__name__-app", kind: "custom", appName: "__name__", title: "Notes" };
 
+export interface DriverOptions {
+  /** Secret store for blind injection of `SecretRef` values (Threat Model T1). */
+  readonly secretResolver?: SecretStoreProvider;
+}
+
 /** Stand-in for the application this driver automates. */
 class App {
   note = "";
@@ -22,11 +31,20 @@ class App {
   generation = 0; // changes whenever the UI changes, so old refs become stale
 }
 
+function isSecretRef(value: unknown): value is SecretRef {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "$secret" in value &&
+    typeof (value as { $secret?: unknown }).$secret === "string"
+  );
+}
+
 function fail(code: "STALE_REF" | "UNSUPPORTED_ACTION" | "TARGET_NOT_FOUND", message: string): ActionResult {
   return { ok: false, error: { code, message, retryable: code === "STALE_REF" } };
 }
 
-export function createDriver(app = new App()): DriverProvider {
+export function createDriver(app = new App(), opts: DriverOptions = {}): DriverProvider {
   const ref = (name: string) => `@${app.generation}:${name}`;
   const states = { enabled: true, visible: true, focused: false };
 
@@ -56,9 +74,18 @@ export function createDriver(app = new App()): DriverProvider {
       if (!nodeRef.startsWith(`@${app.generation}:`))
         return fail("STALE_REF", `ref ${nodeRef} is from an old snapshot`);
       const element = nodeRef.split(":")[1];
-      if (element === "note" && action.kind === "fill" && typeof action.value === "string") {
-        app.note = action.value;
-        return { ok: true };
+      if (element === "note" && action.kind === "fill") {
+        if (typeof action.value === "string") {
+          app.note = action.value;
+          return { ok: true };
+        }
+        if (isSecretRef(action.value)) {
+          if (!opts.secretResolver) {
+            return fail("UNSUPPORTED_ACTION", "no secretResolver was configured for this driver");
+          }
+          app.note = await opts.secretResolver.resolve(action.value.$secret);
+          return { ok: true };
+        }
       }
       if (element === "save" && action.kind === "click") {
         app.saved = app.note;
@@ -70,8 +97,22 @@ export function createDriver(app = new App()): DriverProvider {
   };
 }
 
-export default definePlugin({
-  id: "__name__",
-  version: "0.1.0",
-  provides: { driver: createDriver() },
-});
+/**
+ * Standard plugin factory called by the CLI and kernel when this package is
+ * listed in `taskwright.config.json`. Receives the kernel's masking
+ * `secretResolver` and any configured plugin `options`.
+ */
+export function createPlugin(context?: PluginFactoryContext): DefinedPlugin {
+  return definePlugin({
+    id: "__name__",
+    version: "0.1.0",
+    provides: {
+      driver: createDriver(
+        new App(),
+        context?.secretResolver !== undefined ? { secretResolver: context.secretResolver } : {},
+      ),
+    },
+  });
+}
+
+export default createPlugin();
