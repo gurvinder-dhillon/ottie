@@ -12,7 +12,6 @@ on:
       - "packages/**"
       - "plugins/**"
       - "examples/**"
-      - "python/**"
       - "scripts/**"
       - "docs/reference/**"
       - "package.json"
@@ -21,8 +20,6 @@ on:
       - "turbo.json"
       - "tsconfig.base.json"
       - "eslint.config.mjs"
-      - "pyproject.toml"
-      - "uv.lock"
       - ".github/workflows/ci.yml"
   push:
     branches: [main]
@@ -30,7 +27,6 @@ on:
       - "packages/**"
       - "plugins/**"
       - "examples/**"
-      - "python/**"
       - "scripts/**"
       - "docs/reference/**"
       - "package.json"
@@ -39,8 +35,6 @@ on:
       - "turbo.json"
       - "tsconfig.base.json"
       - "eslint.config.mjs"
-      - "pyproject.toml"
-      - "uv.lock"
       - ".github/workflows/ci.yml"
 
 permissions:
@@ -83,18 +77,3 @@ jobs:
         run: pnpm check:packages --pack
       - name: create-taskwright end to end (generate, install offline from tarballs, test, build)
         run: pnpm test:e2e-create
-
-  python:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with:
-          enable-cache: true
-      - name: Sync workspace
-        run: uv sync --all-packages --frozen
-      - name: Lint (Ruff)
-        run: uv run ruff check python scripts
-      - name: Unit tests (Pytest)
-        run: uv run pytest

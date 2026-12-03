@@ -1199,6 +1199,23 @@ add(
     deps=["PH0-T05", "PH0-T16", "PH0-T22", "PH0-T23"],
 )
 
+add(
+    "PH1-T38",
+    None,
+    "1",
+    "Keep CI within the lowest plan's minutes",
+    "AGENTS.md rule 3",
+    ["infra"],
+    "On 2026-12-02 and 2026-12-03, CI used about 300 billed minutes a day, which uses up a 2,000-minute month in about a week. Two causes need no loss of coverage: the web-fixtures job's apt step (normally 12 s, with a tail of 3 to 9 minutes on slow mirrors, once hitting the job timeout), and the Python job (about 10 s, billed as a full minute) running on every TypeScript change.",
+    [
+        "web-fixtures installs Chromium's OS packages only when `ldd` reports a missing library, so a slow apt mirror no longer costs minutes.",
+        "The Python lint and tests run in their own workflow, only when Python files, `pyproject.toml` or `uv.lock` change.",
+        "The billed minutes per job before and after are recorded in the PR (job durations rounded up to a minute), and the remaining options (for example skipping re-runs on main after a merge) are listed for a maintainer to decide.",
+    ],
+    "Link the PR, a web-fixtures run showing the apt step skipped, and the before and after minutes.",
+    deps=["PH0-T19"],
+)
+
 
 def epic(key, num, phase, title, links, areas, outcome, proof, comment=None):
     add(key, num, phase, title, links, areas, outcome, [], proof, kind="epic", comment=comment)
