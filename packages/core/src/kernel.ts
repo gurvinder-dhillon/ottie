@@ -18,6 +18,7 @@ import { DisposalStack } from "./disposal.js";
 import type { DeferrableResource } from "./disposal.js";
 import { EventBus } from "./event-bus.js";
 import { InProcessPluginHost } from "./in-process-host.js";
+import { terminateProcessTree } from "./process-tree.js";
 import { TargetRouter } from "./router.js";
 import type { RouteMatch } from "./router.js";
 import { SecretMasker, createMaskingSecretResolver, createSecretsContext } from "./secrets.js";
@@ -72,6 +73,9 @@ export class TaskwrightKernel implements AsyncDisposable {
   private readonly hooksList: PluginHooks[] = [];
   private readonly secretStores = new Map<string, SecretStoreProvider>();
   private readonly unloaders = new Map<string, () => Promise<void>>();
+  private readonly inflightStdioPids = new Set<number>();
+  private readonly disposeAbort = new AbortController();
+  private disposed = false;
   private readonly bindings = {
     services: this.services,
     events: this.events,
@@ -83,6 +87,9 @@ export class TaskwrightKernel implements AsyncDisposable {
   }
 
   async loadPluginFromConfig(rawEntry: PluginConfigEntry, opts: LoadPluginOptions = {}): Promise<LoadedPlugin> {
+    if (this.disposed) {
+      throw new Error("Cannot load plugin into a disposed TaskwrightKernel");
+    }
     const entry = PluginConfigEntrySchema.parse(rawEntry);
     if (this.loadedPlugins.has(entry.id)) {
       throw new Error(`Plugin "${entry.id}" is already loaded`);
@@ -91,13 +98,32 @@ export class TaskwrightKernel implements AsyncDisposable {
     const baseDir = opts.baseDir ?? process.cwd();
     const verifiedPath = verifyPluginChecksum(entry, baseDir);
 
-    const host =
-      entry.host === "in-process"
-        ? await InProcessPluginHost.loadModule(verifiedPath, entry, this.bindings)
-        : await StdioPluginHost.spawn(entry, {
-            ...opts,
-            cwd: opts.cwd ?? baseDir,
-          });
+    let spawnedPid: number | undefined;
+    let host: InProcessPluginHost | StdioPluginHost;
+    try {
+      host =
+        entry.host === "in-process"
+          ? await InProcessPluginHost.loadModule(verifiedPath, entry, this.bindings)
+          : await StdioPluginHost.spawn(entry, {
+              ...opts,
+              cwd: opts.cwd ?? baseDir,
+              signal: opts.signal ? AbortSignal.any([opts.signal, this.disposeAbort.signal]) : this.disposeAbort.signal,
+              onSpawn: (pid) => {
+                spawnedPid = pid;
+                this.inflightStdioPids.add(pid);
+                opts.onSpawn?.(pid);
+              },
+            });
+    } finally {
+      if (spawnedPid !== undefined) {
+        this.inflightStdioPids.delete(spawnedPid);
+      }
+    }
+
+    if (this.disposed) {
+      await host.dispose();
+      throw new Error(`TaskwrightKernel was disposed while loading plugin "${entry.id}"`);
+    }
 
     return this.attachHost(host);
   }
@@ -289,7 +315,10 @@ export class TaskwrightKernel implements AsyncDisposable {
   }
 
   async dispose(): Promise<void> {
-    await this.kernelStack.dispose();
+    this.disposed = true;
+    this.disposeAbort.abort();
+    const inflight = [...this.inflightStdioPids];
+    await Promise.all([this.kernelStack.dispose(), ...inflight.map((pid) => terminateProcessTree(pid))]);
   }
 
   async [Symbol.asyncDispose](): Promise<void> {

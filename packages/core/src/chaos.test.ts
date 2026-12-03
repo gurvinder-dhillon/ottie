@@ -78,14 +78,6 @@ const grandchild = spawn(process.execPath, ["-e", "setInterval(() => {}, 60000);
   stdio: "ignore",
 });
 
-if (pidsFile) {
-  writeFileSync(
-    pidsFile,
-    JSON.stringify({ pluginPid: process.pid, grandchildPid: grandchild.pid }),
-    "utf8",
-  );
-}
-
 function cleanupAndExit() {
   try {
     if (grandchild.pid) process.kill(grandchild.pid, "SIGKILL");
@@ -97,6 +89,14 @@ process.on("SIGTERM", cleanupAndExit);
 process.on("SIGINT", cleanupAndExit);
 process.stdin.on("end", cleanupAndExit);
 process.stdin.on("close", cleanupAndExit);
+
+if (pidsFile) {
+  writeFileSync(
+    pidsFile,
+    JSON.stringify({ pluginPid: process.pid, grandchildPid: grandchild.pid }),
+    "utf8",
+  );
+}
 
 const manifest = {
   id: "chaos-plugin",
@@ -232,4 +232,114 @@ while (true) {
       expect(listProcessTreePids(pluginPid)).toEqual([]);
     }
   }, 30_000);
+
+  it("kills a stdio plugin and its grandchild if SIGTERM/dispose lands during handshake (PH1-T32)", async () => {
+    const dir = makeTempDir();
+    const pluginPath = join(dir, "slow-handshake-plugin.mjs");
+    const workerPath = join(dir, "slow-handshake-worker.mjs");
+    const pidsFile = join(dir, "pids-handshake.json");
+
+    // Deliberately delays plugin/handshake by 500ms and does NOT self-exit on stdin EOF,
+    // pinning the exact window between child spawn and attachHost().
+    writeFileSync(
+      pluginPath,
+      `
+import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+
+const grandchild = spawn(process.execPath, ["-e", "setInterval(() => {}, 60000);"], {
+  stdio: "ignore",
+});
+
+writeFileSync(
+  process.env.CHAOS_PIDS_FILE,
+  JSON.stringify({ pluginPid: process.pid, grandchildPid: grandchild.pid }),
+  "utf8",
+);
+
+const manifest = {
+  id: "slow-handshake-plugin",
+  version: "0.1.0",
+  protocolVersion: ${JSON.stringify(PROTOCOL_VERSION)},
+  host: "stdio",
+  provides: {},
+};
+
+const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+rl.on("line", (line) => {
+  const trimmed = line.trim();
+  if (!trimmed) return;
+  const req = JSON.parse(trimmed);
+  if (req.method === "plugin/handshake") {
+    setTimeout(() => {
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: req.id, result: { manifest } }) + "\\n");
+    }, 500);
+  }
+});
+`,
+      "utf8",
+    );
+
+    const checksum = computeFileSha256(pluginPath);
+
+    writeFileSync(
+      workerPath,
+      `
+const { TaskwrightKernel } = await import(${JSON.stringify(coreDistEntry)});
+const kernel = new TaskwrightKernel();
+
+process.on("SIGTERM", async () => {
+  await kernel.dispose();
+  process.exit(0);
+});
+
+try {
+  await kernel.loadPluginFromConfig(
+    {
+      id: "slow-handshake-plugin",
+      version: "0.1.0",
+      checksum: ${JSON.stringify(checksum)},
+      host: "stdio",
+      entry: process.execPath,
+      args: ["slow-handshake-plugin.mjs"],
+      env: { CHAOS_PIDS_FILE: process.env.CHAOS_PIDS_FILE ?? "" },
+    },
+    { baseDir: ${JSON.stringify(dir)} },
+  );
+} catch {
+  // Expected when dispose() aborts the in-flight handshake.
+}
+`,
+      "utf8",
+    );
+
+    const worker = spawn(process.execPath, [workerPath], {
+      env: { ...process.env, CHAOS_PIDS_FILE: pidsFile },
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    expect(worker.pid).toBeDefined();
+    const workerPid = worker.pid ?? -1;
+
+    const rawPids = await waitForFile(pidsFile, 5_000);
+    expect(rawPids).toBeDefined();
+    const { pluginPid, grandchildPid } = JSON.parse(rawPids ?? "{}") as {
+      pluginPid: number;
+      grandchildPid: number;
+    };
+
+    // Send SIGTERM while loadPluginFromConfig is mid-handshake (well inside the 500ms delay).
+    await delay(50);
+    process.kill(workerPid, "SIGTERM");
+
+    await new Promise<void>((resolveExit) => {
+      worker.once("exit", () => resolveExit());
+      setTimeout(resolveExit, 3_000);
+    });
+
+    const survivors = await waitForPidsToExit([workerPid, pluginPid, grandchildPid], 3_000);
+    expect(survivors).toEqual([]);
+    expect(listProcessTreePids(workerPid)).toEqual([]);
+    expect(listProcessTreePids(pluginPid)).toEqual([]);
+  }, 15_000);
 });
