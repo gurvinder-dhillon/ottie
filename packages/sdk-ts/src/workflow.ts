@@ -80,6 +80,15 @@ export interface FlowContext {
     body: (step: StepContext) => T | Promise<T>,
     options?: FlowStepOptions<NoInfer<Widen<T>>>,
   ): Promise<Widen<T>>;
+  /**
+   * Runs `flow` as a child run and returns its result (PH1-T37). The child is its own run, with its own journal
+   * and history, under the id `<this run id>/<name>`, and its trigger is `{ kind: "flow", id: <this run id> }`.
+   * The call is a step of this run: once the child has completed, a resume returns its journaled result and never
+   * runs it again; if this run was interrupted while the child ran, the same child resumes. A failed child fails
+   * this step (`ChildRunFailedError`); a paused child pauses this run until the child's pause is resolved with
+   * `runtime.resolvePause`, which also releases this run.
+   */
+  callFlow<I extends z.ZodType, O extends Json>(name: string, flow: Workflow<I, O>, input: z.input<I>): Promise<O>;
   readonly web: {
     /** Opens a page in the web driver (Playwright by default). */
     open(url: string): Promise<WebPage>;

@@ -39,6 +39,11 @@ const outcome = await createRuntime({ kernel }).run(submitInvoice, { portal, inv
   - Everything the flow opened or launched is closed when the run ends. Desktop flows only act on apps they launched.
 - **Run identity:** every run records the project, environment, flow version, trigger and worker (ADR-007). They come from `createRuntime({ kernel, project, environment })`, `workflow({ version })` and `run(…, { runId, trigger })`. `newRunId()` gives ids unique across machines.
 - **Waiting and reading text:** `locator.waitFor({ state, hasText, timeoutMs })` waits for an element to become `"visible"` (default), `"hidden"`, `"attached"`, or `"detached"`, optionally matching a substring or RegExp (`hasText`), with no hand-written polling loop. `locator.textContent()` reads an element's text from the snapshot and works for labels that have no interactive handle, such as macOS static text.
+- **Child runs:** `ctx.callFlow(name, flow, input)` runs another flow as its own durable run (id `<run id>/<name>`) and returns its typed result.
+  - A completed child never runs again.
+  - A failed child throws `ChildRunFailedError`.
+  - A paused child pauses the parent until `runtime.resolvePause(childRunId, …)`.
+  - `runtime.children(runId)` lists a run's children (ADR-004 §12).
 - **Secrets:** `ctx.secrets.ref(name)` is an opaque reference. Only the driver sees the value, and secret values are masked in every error, journaled reason and run outcome (Threat Model T1).
 
 ## Library mode: no runtime

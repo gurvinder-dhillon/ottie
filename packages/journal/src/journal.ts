@@ -133,6 +133,10 @@ export interface RunFilter {
   readonly environment?: string;
   readonly flowId?: string;
   readonly status?: RunStatus;
+  /** What started the run, e.g. `"flow"` for child runs (PH1-T37). */
+  readonly triggerKind?: string;
+  /** The trigger's id; for a child run, its parent's run id. */
+  readonly triggerId?: string;
 }
 
 /** A run was resumed under a different project, environment or flow from the one it started with. */
@@ -150,6 +154,17 @@ export class LeaseLostError extends Error {
   constructor(readonly runId: string) {
     super(`this worker no longer owns run "${runId}": its lease expired and another worker took it over`);
     this.name = "LeaseLostError";
+  }
+}
+
+/**
+ * Thrown by a step body to pause the run at that step instead of failing it, for example because a child run it
+ * waits on is paused (PH1-T37). The step stays unfinished; a person resolves the pause like any other.
+ */
+export class PauseRequestError extends Error {
+  constructor(readonly reason: string) {
+    super(reason);
+    this.name = "PauseRequestError";
   }
 }
 
@@ -455,6 +470,10 @@ export class Journal implements Disposable {
             ...(rest.idempotencyKey ? { idempotencyKey: rest.idempotencyKey } : {}),
           });
         } catch (error) {
+          if (error instanceof PauseRequestError) {
+            this.pause(runId, name, error.reason);
+            throw new PausedError(name, error.reason);
+          }
           this.recordStepError(runId, name, error instanceof Error ? error.message : String(error));
           throw error;
         }
@@ -757,6 +776,8 @@ export class Journal implements Disposable {
       ["environment", filter.environment],
       ["flow_id", filter.flowId],
       ["status", filter.status],
+      ["trigger_kind", filter.triggerKind],
+      ["trigger_id", filter.triggerId],
     ] as const) {
       if (value !== undefined) {
         where.push(`${column} = ?`);

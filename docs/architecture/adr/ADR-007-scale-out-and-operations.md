@@ -122,3 +122,7 @@ PH3-T02 (triggers) and PH3-T03 (queues) are amended to implement the contracts i
 
 - PH0-T22 is merged: several processes per journal and a lease per run, with multi-process tests in CI. Done in #112.
 - A maintainer reviews this ADR and the roadmap changes in section 3, and the issues are created from it. Accepted by the maintainer on 2026-12-02, after the proposal was slimmed to one new contract.
+
+## Amendment: Child Runs on One Machine (PH1-T37, 2026-12-03)
+
+Section 2.2 places child runs (`callFlow`) in PH3-T01. Child runs **on one machine** landed early, in PH1-T37 (ADR-004 §12): `ctx.callFlow(name, flow, input)`, with the trigger `{ kind: "flow", id: <parent run id> }` recorded in the run identity of section 2.4. Dispatching child runs to other workers remains PH3-T01.

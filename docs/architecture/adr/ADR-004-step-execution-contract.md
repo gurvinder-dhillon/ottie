@@ -128,3 +128,27 @@ A local experiment found two problems. Four processes sharing one journal file a
 This is the base for remote dispatch across machines (PH3-T01). Schema version 3 adds the lease columns, and older journals are upgraded in place.
 :::
 
+
+## 12. Child Runs (PH1-T37, 2026-12-03)
+
+::: tip One flow calls another durably
+`ctx.callFlow(name, flow, input)` in the SDK runs another flow as a **child run** and returns its result:
+
+- **Its own run.** The child has its own journal entries, events and identity, under the run id `<parent run id>/<name>`. Its trigger is `{ kind: "flow", id: <parent run id> }`.
+- **A step of the parent.** The call is journaled in the parent as a step whose idempotency key is the child's run id. Re-running the step resumes the child, or replays its result if it already completed. A completed child never runs again.
+- **Failure and pause propagate.**
+  - A failed child fails the calling step with `ChildRunFailedError`; flow code can catch it. Running the parent again retries the child.
+  - A paused child pauses the parent at the calling step. `runtime.resolvePause(<child run id>, …)` resolves the child and releases every parent waiting on it, so running the top-level run again continues the chain.
+- **Executor contract 0.3.0** adds what this needs, and nothing else:
+  - A step body may throw `PauseRequestError` to pause the run at that step instead of failing it.
+  - `listRuns` filters by trigger kind and id, so a run's children can be listed (`taskwright runs --parent <run id>`).
+
+Proof:
+
+- `packages/sdk-ts/src/callflow.crash.test.ts` uses the method of section 6. It SIGKILLs a parent and child pair at every fault point of every step (24 cases), restarts it, and checks the external system. Check-protected effects happen once, idempotent effects carry one key, and the unprotected child step pauses the parent instead of repeating. The case is resolved by a person on the child.
+- The same suite fails when the calling step loses its idempotency key.
+
+`postCondition` (section 10 says it arrives with PH1-T02) shipped in PH0-T16. PH1-T02 was folded into PH1-T03.
+
+Child runs execute in the same process as their parent. Running them on other workers (remote dispatch) stays in PH3-T01, and queues stay in PH3-T03.
+:::

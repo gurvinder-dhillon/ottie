@@ -267,4 +267,34 @@ describe("@taskwright/cli (PH0-T12)", () => {
     const invalid = await captureCli(["run", "flows/hello.mjs", "--env", "Prod EU"], dir);
     expect(invalid.code).not.toBe(0);
   });
+  it("runs a flow that calls another with ctx.callFlow, and lists its child runs with --parent (PH1-T37)", async () => {
+    const root = tempDir();
+    expect((await captureCli(["init", "acme"], root)).code).toBe(0);
+    const dir = join(root, "acme");
+    writeFileSync(
+      join(dir, "flows", "parent.mjs"),
+      `const any = { safeParse: (v) => ({ success: true, data: v ?? {} }) };
+      const child = { id: "child", input: any, run: (ctx, input) => ctx.step("double", () => input.n * 2) };
+      export default {
+        id: "parent",
+        input: any,
+        async run(ctx) {
+          const a = await ctx.callFlow("first", child, { n: 2 });
+          const b = await ctx.callFlow("second", child, { n: 5 });
+          return a + b;
+        },
+      };\n`,
+      "utf8",
+    );
+    const run = await captureCli(["run", "flows/parent.mjs", "--run-id", "p-1", "--json"], dir);
+    expect(run.code, run.stderr).toBe(0);
+    expect(JSON.parse(run.stdout)).toMatchObject({ status: "completed", result: 14 });
+
+    const children = await captureCli(["runs", "--parent", "p-1", "--json"], dir);
+    const listed = JSON.parse(children.stdout) as Array<{ runId: string; identity: { trigger: unknown } }>;
+    expect(listed.map((r) => r.runId)).toEqual(["p-1/first", "p-1/second"]);
+    expect(listed[0]?.identity.trigger).toEqual({ kind: "flow", id: "p-1" });
+    const shown = await captureCli(["runs", "p-1/first"], dir);
+    expect(shown.stdout).toContain("trigger: flow (p-1)");
+  });
 });

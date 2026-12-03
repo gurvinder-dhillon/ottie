@@ -130,6 +130,8 @@ interface ExecutorService {
 }
 ```
 
+> **As built (PH1-T37):** the SDK provides `ctx.callFlow(name, flow, input)`. It takes the flow object, which is typed end to end, and a step name, which makes the child run id deterministic. It is built on the executor's `run` and `PauseRequestError` (ADR-004 §12), so every executor that passes the contract suite supports it. An executor with native child workflows (Temporal) may map it later.
+
 ### Pattern B: External DAG Caller
 
 For **batch DAG schedulers** (**Airflow**, Dagster, Prefect, Kestra, n8n, GitHub Actions):

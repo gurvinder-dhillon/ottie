@@ -30,6 +30,14 @@ export const submitInvoice = workflow({
 
 ## Functions
 
+### childRunId
+
+The run id `ctx.callFlow(name, …)` gives the child of `parentRunId`.
+
+```ts
+function childRunId(parentRunId: string, name: string): string;
+```
+
 ### createRuntime
 
 Creates a runtime that runs flows on `kernel`. The kernel must have an executor loaded (`journalExecutorPlugin`
@@ -59,6 +67,19 @@ class ActionFailedError extends Error {
   readonly action: ActionRequest["kind"];
   readonly code: ActionError["code"];
   readonly retryable: boolean;
+}
+```
+
+### ChildRunFailedError
+
+A child run started with `ctx.callFlow` failed; the calling step fails with it.
+
+```ts
+class ChildRunFailedError extends Error {
+  readonly childRunId: string;
+  readonly childStep: string | undefined;
+  readonly childError: string;
+  constructor(childRunId: string, childStep: string | undefined, childError: string);
 }
 ```
 
@@ -198,6 +219,15 @@ interface FlowContext {
     body: (step: StepContext) => T | Promise<T>,
     options?: FlowStepOptions<NoInfer<Widen<T>>>,
   ): Promise<Widen<T>>;
+  /**
+   * Runs `flow` as a child run and returns its result (PH1-T37). The child is its own run, with its own journal
+   * and history, under the id `<this run id>/<name>`, and its trigger is `{ kind: "flow", id: <this run id> }`.
+   * The call is a step of this run: once the child has completed, a resume returns its journaled result and never
+   * runs it again; if this run was interrupted while the child ran, the same child resumes. A failed child fails
+   * this step (`ChildRunFailedError`); a paused child pauses this run until the child's pause is resolved with
+   * `runtime.resolvePause`, which also releases this run.
+   */
+  callFlow<I extends z.ZodType, O extends Json>(name: string, flow: Workflow<I, O>, input: z.input<I>): Promise<O>;
   readonly web: {
     /** Opens a page in the web driver (Playwright by default). */
     open(url: string): Promise<WebPage>;
@@ -298,6 +328,14 @@ interface Runtime {
     input: z.input<I>,
     options: RunOptions,
   ): Promise<RunOutcome<O>>;
+  /**
+   * Resolves a paused run: confirm the paused step happened (with its result), or allow it to run again. If the run
+   * is a child (`ctx.callFlow`) whose parent is paused waiting on it, the parent is released too, so running the
+   * parent again continues the child and then the parent. Then run the top-level run again with `run`.
+   */
+  resolvePause(runId: string, resolution: PauseResolution): Promise<void>;
+  /** The child runs a run started with `ctx.callFlow`. */
+  children(runId: string): Promise<RunInfo[]>;
   /** Returns all structured run, step and action events recorded for `runId`. */
   events(runId: string): Promise<RunEvent[]>;
   /** Returns a compact summary of the events for `runId`, including `model_calls`. */
