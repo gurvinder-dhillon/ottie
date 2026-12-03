@@ -1,0 +1,56 @@
+{
+  "name": "@taskwright/pack-email",
+  "version": "0.0.0",
+  "description": "Email helpers and activity pack for Taskwright flows (SMTP/IMAP via nodemailer + imapflow, and Microsoft Graph)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "plugins/pack-email"
+  },
+  "keywords": [
+    "taskwright",
+    "taskwright-plugin",
+    "taskwright-pack",
+    "email",
+    "smtp",
+    "imap",
+    "microsoft-graph",
+    "rpa"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@taskwright/protocol": "workspace:*",
+    "imapflow": "2.12.2",
+    "mailparser": "3.15.2",
+    "nodemailer": "10.6.3"
+  },
+  "devDependencies": {
+    "@taskwright/core": "workspace:*",
+    "@taskwright/journal": "workspace:*",
+    "@taskwright/sdk": "workspace:*",
+    "@types/smtp-server": "3.5.13",
+    "smtp-server": "3.21.9"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}
