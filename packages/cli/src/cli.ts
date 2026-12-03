@@ -26,7 +26,7 @@ Usage:
   taskwright runs [run-id] [--project <name>] [--env <name>] [--status <status>] [--parent <run-id>] [--db <path>] [--json] [--events]
   taskwright trace <run-id> [--open] [--db <path>]
   taskwright fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]
-  taskwright dev [--port <port>] [--host <host>] [--db <path>]
+  taskwright dev [--port <port>] [--host <host>] [--env <name>] [--db <path>]
 `;
 
 export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<number> {
@@ -358,6 +358,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           options: {
             port: { type: "string", short: "p" },
             host: { type: "string" },
+            env: { type: "string" },
             db: { type: "string" },
           },
         });
@@ -371,6 +372,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           cwd,
           port,
           ...(parsed.values.host !== undefined ? { host: parsed.values.host } : {}),
+          ...(parsed.values.env !== undefined ? { environment: parsed.values.env } : {}),
           ...(parsed.values.db !== undefined ? { dbPath: parsed.values.db } : {}),
         });
         out(`Taskwright dev server listening at ${handle.url}`);

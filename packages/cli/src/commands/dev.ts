@@ -11,6 +11,7 @@ export interface DevServerOptions {
   readonly host?: string;
   readonly port?: number;
   readonly dbPath?: string;
+  readonly environment?: string;
 }
 
 export interface DevServerHandle {
@@ -50,10 +51,10 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
 export async function startDevServer(options: DevServerOptions): Promise<DevServerHandle> {
   const host = options.host ?? "127.0.0.1";
   const requestedPort = options.port ?? 4170;
-  const dbPath = resolveJournalPath(options.cwd, options.dbPath);
+  const dbPath = resolveJournalPath(options.cwd, options.dbPath, options.environment);
 
-  const kernel = await createLocalKernel(dbPath, options.cwd);
-  const runtime = createRuntime({ kernel, ...resolveRunScope(options.cwd) });
+  const kernel = await createLocalKernel(dbPath, options.cwd, options.environment);
+  const runtime = createRuntime({ kernel, ...resolveRunScope(options.cwd, options.environment) });
   const executor = getExecutor(kernel.services);
 
   const server: Server = createServer((req, res) => {
