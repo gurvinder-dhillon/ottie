@@ -1234,6 +1234,40 @@ add(
     deps=["PH1-T11", "PH1-T31"],
 )
 
+add(
+    "PH1-T40",
+    None,
+    "1",
+    "Desktop native query and wait pushdown (agent-desktop find / wait)",
+    "CAP-07 · ADR-006",
+    ["desktop"],
+    "`agent-desktop@1.4.0` already exposes native `find` (`--native-id`, `--role`, `--name`, `--value`, `--text`, `--state`, `--root`) and `wait` (`--element`, `--wait-for`, `--wait-for-gone`). Wire them into `@taskwright/provider-agent-desktop` (`DriverProvider.query` and `waitFor`) so desktop locators avoid full snapshots on every poll.",
+    [
+        "`@taskwright/provider-agent-desktop` implements `DriverProvider.query` (`agent-desktop find`) and `DriverProvider.waitFor` (`agent-desktop wait` / `--wait-for`) for supported selectors, falling back to snapshot matching when a selector has no native equivalent.",
+        "Unit tests with the mock runner prove pushdown calls `find` / `wait` without taking a snapshot, and falls back cleanly on unsupported selectors.",
+        "Local macOS integration test against `TaskwrightFixture.app` proves `id=submission-status` and `waitFor` run through native pushdown with zero snapshots, with before/after latency recorded.",
+    ],
+    "Link the PR, its CI run, and local macOS integration + benchmark output.",
+    deps=["PH1-T28", "PH1-T34"],
+)
+
+add(
+    "PH1-T41",
+    None,
+    "1",
+    "Desktop secondary surfaces, scroll/context actions, and headless refusal handling",
+    "CAP-07 · ADR-006",
+    ["desktop"],
+    "`agent-desktop@1.4.0` is headless-first by default, requires `--surface <name>` for secondary surfaces (`sheet`, `popover`, `menu`, `menubar`, `alert`), and returns structured `POLICY_DENIED` refusals when an action needs `--headed`. Surface these cleanly in `@taskwright/provider-agent-desktop` without ever auto-escalating to `--headed`.",
+    [
+        "`@taskwright/provider-agent-desktop` forwards optional `surface` on `snapshot` and maps `scroll`, `right-click`, and `double-click` actions.",
+        "Headless refusals (`POLICY_DENIED` / `headed_required`) return structured results explaining that explicit opt-in `--headed` is required; the adapter never auto-switches to `--headed`.",
+        "Unit tests and a local macOS fixture test verify secondary surface snapshotting and headless refusal reporting with zero focus theft on default actions.",
+    ],
+    "Link the PR, its CI run, and local macOS test output.",
+    deps=["PH0-T08", "PH1-T34"],
+)
+
 
 def epic(key, num, phase, title, links, areas, outcome, proof, comment=None):
     add(key, num, phase, title, links, areas, outcome, [], proof, kind="epic", comment=comment)
@@ -1570,7 +1604,7 @@ _cua = (
     "trycua/cua, `libs/cua-driver`",
     "MIT",
     "study",
-    "fallback desktop driver; element tokens with screenshots, background actions",
+    "reference only (ADR-006 §11, not a runtime dependency): element tokens with screenshots, background actions",
 )
 _notte = (
     "nottelabs/notte",
@@ -1646,7 +1680,10 @@ REFS = {
     "PH1-T03": _healing,
     "PH1-T04": _healing,
     "PH1-T05": [_agent_desktop, _terminator],
+    "PH1-T06": [_agent_desktop, _platyn_ns],
     "PH1-T07": [_cua],
+    "PH1-T40": [_agent_desktop, _terminator],
+    "PH1-T41": [_agent_desktop, _cua],
     "PH1-T09": [
         ("microsoft/playwright, trace viewer", "Apache-2.0", "study", "trace bundle format and time-travel viewer")
     ],
