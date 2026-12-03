@@ -44,6 +44,10 @@ export interface StdioHostOptions {
   cwd?: string;
   requestTimeoutMs?: number;
   shutdownGraceMs?: number;
+  /** Optional abort signal to cancel an in-flight spawn/handshake cleanly. */
+  signal?: AbortSignal;
+  /** Optional callback invoked immediately after the child process is spawned (before handshake). */
+  onSpawn?: (pid: number) => void;
 }
 
 interface PendingRpc {
@@ -94,6 +98,7 @@ export class StdioPluginHost implements AsyncDisposable {
     pending: Map<number, PendingRpc>,
     stderrChunks: string[],
     rl: ReturnType<typeof createInterface>,
+    exitHandler: () => void,
   ) {
     this.child = child;
     this.pid = child.pid ?? -1;
@@ -102,14 +107,7 @@ export class StdioPluginHost implements AsyncDisposable {
     this.stderrChunks = stderrChunks;
     this.requestTimeoutMs = opts.requestTimeoutMs ?? 15_000;
     this.shutdownGraceMs = opts.shutdownGraceMs ?? 1_500;
-
-    // Last-resort synchronous cleanup if the host process exits abruptly.
-    this.exitHandler = () => {
-      if (this.pid > 0) {
-        terminateProcessTreeSync(this.pid);
-      }
-    };
-    process.on("exit", this.exitHandler);
+    this.exitHandler = exitHandler;
 
     this.stack.defer(() => {
       rl.close();
@@ -158,6 +156,21 @@ export class StdioPluginHost implements AsyncDisposable {
 
     if (!child.pid) {
       throw new StdioPluginError(entry.id, "Failed to spawn child process");
+    }
+
+    const childPid = child.pid;
+    // Register last-resort cleanup immediately on spawn so an exit during handshake
+    // never orphans the detached process group (PH1-T32).
+    const exitHandler = (): void => {
+      terminateProcessTreeSync(childPid);
+    };
+    process.on("exit", exitHandler);
+    opts.onSpawn?.(childPid);
+
+    if (opts.signal?.aborted) {
+      await terminateProcessTree(childPid, opts.shutdownGraceMs ?? 1_500);
+      process.off("exit", exitHandler);
+      throw new StdioPluginError(entry.id, "Spawn aborted before handshake");
     }
 
     const stderrChunks: string[] = [];
@@ -236,6 +249,7 @@ export class StdioPluginHost implements AsyncDisposable {
     });
 
     let manifest: PluginManifest;
+    let onAbort: (() => void) | undefined;
     try {
       const handshakeRaw = await new Promise<unknown>((resolve, reject) => {
         const id = 0;
@@ -245,6 +259,22 @@ export class StdioPluginHost implements AsyncDisposable {
         }, requestTimeoutMs);
 
         pending.set(id, { resolve, reject, timer });
+
+        if (opts.signal) {
+          onAbort = () => {
+            const inflight = pending.get(id);
+            if (inflight) {
+              pending.delete(id);
+              clearTimeout(inflight.timer);
+              inflight.reject(new StdioPluginError(entry.id, "Handshake aborted"));
+            }
+          };
+          if (opts.signal.aborted) {
+            onAbort();
+            return;
+          }
+          opts.signal.addEventListener("abort", onAbort, { once: true });
+        }
 
         const payload = JSON.stringify({
           jsonrpc: JSON_RPC_VERSION,
@@ -266,11 +296,16 @@ export class StdioPluginHost implements AsyncDisposable {
       }
     } catch (err) {
       rl.close();
-      await terminateProcessTree(child.pid, opts.shutdownGraceMs ?? 1_500);
+      await terminateProcessTree(childPid, opts.shutdownGraceMs ?? 1_500);
+      process.off("exit", exitHandler);
       throw err;
+    } finally {
+      if (opts.signal && onAbort) {
+        opts.signal.removeEventListener("abort", onAbort);
+      }
     }
 
-    return new StdioPluginHost(entry.id, child, manifest, opts, pending, stderrChunks, rl);
+    return new StdioPluginHost(entry.id, child, manifest, opts, pending, stderrChunks, rl, exitHandler);
   }
 
   get stderr(): string {

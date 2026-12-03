@@ -15,6 +15,23 @@ export function isProcessAlive(pid: number): boolean {
 }
 
 /**
+ * Checks whether any member of POSIX process group `pgid` is still alive
+ * (including grandchildren reparented to PID 1 after the group leader exited).
+ */
+export function isProcessGroupAlive(pgid: number): boolean {
+  if (process.platform === "win32" || !Number.isInteger(pgid) || pgid <= 0) {
+    return false;
+  }
+  try {
+    process.kill(-pgid, 0);
+    return true;
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    return code === "EPERM";
+  }
+}
+
+/**
  * Queries the OS process table for direct and transitive descendant PIDs
  * of `rootPid` on POSIX systems.
  */
@@ -117,7 +134,7 @@ export async function terminateProcessTree(pid: number, graceMs = 1500): Promise
   }
 
   const aliveBefore = listProcessTreePids(pid);
-  if (aliveBefore.length === 0 && !isProcessAlive(pid)) {
+  if (aliveBefore.length === 0 && !isProcessAlive(pid) && !isProcessGroupAlive(pid)) {
     return;
   }
 
@@ -125,7 +142,7 @@ export async function terminateProcessTree(pid: number, graceMs = 1500): Promise
 
   const deadline = Date.now() + graceMs;
   while (Date.now() < deadline) {
-    if (!isProcessAlive(pid) && listProcessTreePids(pid).length === 0) {
+    if (!isProcessAlive(pid) && !isProcessGroupAlive(pid) && listProcessTreePids(pid).length === 0) {
       return;
     }
     await delay(25);
@@ -143,7 +160,7 @@ export async function terminateProcessTree(pid: number, graceMs = 1500): Promise
 
   const killDeadline = Date.now() + 1000;
   while (Date.now() < killDeadline) {
-    if (!isProcessAlive(pid) && listProcessTreePids(pid).length === 0) {
+    if (!isProcessAlive(pid) && !isProcessGroupAlive(pid) && listProcessTreePids(pid).length === 0) {
       return;
     }
     await delay(25);
