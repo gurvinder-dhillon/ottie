@@ -52,6 +52,9 @@
     ],
     "research": [
       "research/code-first-rpa-blueprint.md"
+    ],
+    "guides": [
+      "guides/from-playwright.md"
     ]
   },
   "capabilities": [
