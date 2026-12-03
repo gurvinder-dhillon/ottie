@@ -1105,6 +1105,24 @@ add(
 )
 
 
+add(
+    "PH1-T32",
+    None,
+    "1",
+    "Chaos test: a plugin process outlived its run once under load",
+    "CAP-09 · ADR-003",
+    ["plugins", "testing"],
+    "During the full local suite for PH1-T30 (31 packages testing in parallel, with browsers), the PH0-T04 chaos test failed once: a tracked process (`[36445]`) was still alive 3 s after its run was killed. It passed 11 of 11 times afterwards, isolated and under browser load. A flaky chaos test could hide a real orphan race, so find out which it is.",
+    [
+        "Reproduce under sustained load (a loop with parallel CPU and process load), and record which process survived (worker, plugin or grandchild) and for how long.",
+        "If it is a real race (for example a kill landing between spawn and registration of the cleanup), fix it in the host and add a test that pins the window; if it is reaping latency, size the grace period from measurements and document why.",
+        "The chaos test passes 100 runs in a row under load.",
+    ],
+    "Link the PR, the reproduction notes and the 100-run log.",
+    deps=["PH0-T04"],
+)
+
+
 def epic(key, num, phase, title, links, areas, outcome, proof, comment=None):
     add(key, num, phase, title, links, areas, outcome, [], proof, kind="epic", comment=comment)
 

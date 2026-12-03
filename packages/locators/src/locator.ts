@@ -88,7 +88,8 @@ export class Locator {
 
   private async queryOnce(): Promise<UiNode[]> {
     if (this.driver.capabilities.nativeQueryPushdown && this.driver.query) {
-      return this.driver.query(this.targetId, this.parsed);
+      const pushed = await this.driver.query(this.targetId, this.parsed);
+      if (pushed !== undefined) return pushed; // otherwise: no native equivalent, match a snapshot below
     }
     const snap = await this.driver.snapshot(this.targetId);
     return matchSelector(snap.root, this.parsed);

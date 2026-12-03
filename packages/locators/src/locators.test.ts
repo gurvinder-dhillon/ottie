@@ -347,4 +347,41 @@ describe("@taskwright/locators", () => {
       ).toBe(false);
     });
   });
+
+  describe("native query pushdown (PH1-T30)", () => {
+    const root = node("@m:root", "window", {
+      children: [node("@m:ok", "button", { name: "OK" }), node("@m:status", "text", { name: "Ready" })],
+    });
+    function pushdownDriver(answer: (selector: string) => UiNode[] | undefined) {
+      const calls = { query: 0, snapshot: 0 };
+      const driver: DriverProvider = {
+        id: "pushdown-mock",
+        capabilities: { backgroundActions: true, skeletonDrill: false, nativeQueryPushdown: true, screenshots: false },
+        canHandle: () => 100,
+        listTargets: async () => [],
+        snapshot: async () => (calls.snapshot++, { snapshotId: "s", root }),
+        query: async (_t, parsed) => (calls.query++, answer(parsed.raw)),
+        perform: async (): Promise<ActionResult> => ({ ok: true }),
+      };
+      return { driver, calls };
+    }
+
+    it("uses the driver's native query, and takes no snapshot, when the driver can answer", async () => {
+      const { driver, calls } = pushdownDriver(() => [node("@m:native", "button", { name: "OK" })]);
+      expect(await createLocator(driver, "t", "role=button[name='OK']").count()).toBe(1);
+      expect(calls).toEqual({ query: 1, snapshot: 0 });
+    });
+
+    it("falls back to snapshot matching when the driver returns undefined", async () => {
+      const { driver, calls } = pushdownDriver(() => undefined);
+      expect(await createLocator(driver, "t", "role=text[name='Ready']").count()).toBe(1);
+      expect(calls).toEqual({ query: 1, snapshot: 1 });
+    });
+
+    it("treats an empty native answer as no match, not as a fallback", async () => {
+      const { driver, calls } = pushdownDriver(() => []);
+      expect(await createLocator(driver, "t", "role=button[name='Missing']").count()).toBe(0);
+      expect(calls.snapshot).toBe(0);
+    });
+  });
 });

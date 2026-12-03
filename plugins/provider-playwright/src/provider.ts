@@ -12,8 +12,10 @@ import type {
   SnapshotResult,
   TargetDescriptor,
   UiNode,
+  ParsedSelector,
 } from "@taskwright/protocol";
 import { isSecretRef, redactActionForEvent, scoreWebTarget } from "./normalise.js";
+import { describeMatches, toPlaywrightLocator } from "./pushdown.js";
 
 export interface PlaywrightDriverEvent {
   readonly timestamp: string;
@@ -34,6 +36,11 @@ export interface PlaywrightProviderOptions {
   secretResolver?: SecretStoreProvider;
   /** Optional observer receiving redacted action events. */
   onEvent?: (event: PlaywrightDriverEvent) => void;
+  /**
+   * Resolve selectors through Playwright's own locator engine (default true, ADR-006 §3). Selectors without a
+   * Playwright equivalent fall back to snapshot matching either way.
+   */
+  pushdown?: boolean;
 }
 
 interface PageEntry {
@@ -73,6 +80,7 @@ export function createPlaywrightProvider(opts: PlaywrightProviderOptions = {}): 
   let ownedBrowser: Browser | undefined;
   let sharedContext: BrowserContext | undefined;
   let pageCounter = 0;
+  let queryRefCounter = 0;
   let disposed = false;
 
   const pages = new Map<string, PageEntry>();
@@ -126,7 +134,7 @@ export function createPlaywrightProvider(opts: PlaywrightProviderOptions = {}): 
     capabilities: {
       backgroundActions: true,
       skeletonDrill: false,
-      nativeQueryPushdown: false,
+      nativeQueryPushdown: opts.pushdown ?? true,
       screenshots: true,
     },
 
@@ -136,6 +144,19 @@ export function createPlaywrightProvider(opts: PlaywrightProviderOptions = {}): 
 
     canHandle(target: TargetDescriptor): number {
       return scoreWebTarget(target);
+    },
+
+    async query(targetId: string, parsedSelector: ParsedSelector): Promise<UiNode[] | undefined> {
+      const entry = pages.get(targetId);
+      if (!entry || entry.page.isClosed()) {
+        throw new Error(`Unknown Playwright target "${targetId}"`);
+      }
+      const locator = toPlaywrightLocator(entry.page, parsedSelector);
+      if (!locator) return undefined; // no Playwright equivalent: the locator engine uses the snapshot instead
+      const generation = entry.generation;
+      const matches = await describeMatches(locator, () => `@pw-${generation}:q${++queryRefCounter}`);
+      for (const { node, sensitive } of matches) if (sensitive) entry.sensitiveRefs.add(node.ref);
+      return matches.map((m) => m.node);
     },
 
     async openPage(url?: string): Promise<TargetDescriptor> {
