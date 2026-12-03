@@ -27,7 +27,7 @@ Options:
 - `--input, -i <json>` — JSON input object (default `{}`)
 - `--input-file <path>` — path to a JSON input file
 - `--run-id <id>` — explicit run ID (pass an existing ID to resume). New runs get an id that is unique across machines.
-- `--env <name>` — environment recorded on the run (default: `environment` in `taskwright.config.json`, or `dev`)
+- `--env <name>` — environment profile selected from `environments` in `taskwright.config.json` (and recorded on the run; default: config `environment` or `dev`)
 - `--export <name>` — named export to run (defaults to `default`, `flow`, or `workflow`)
 - `--db <path>` — SQLite journal path (default `.taskwright/journal.db`)
 - `--json` — print compact JSON output
@@ -84,3 +84,28 @@ Endpoints:
 - `GET /runs` — list runs with status and `eventSummary`
 - `GET /runs/:id` — run details, steps, summary, and structured events
 - `POST /runs` — run a flow (`{ "flow": "flows/hello.mjs", "input": {}, "runId": "..." }`)
+
+## Environment profiles (`taskwright.config.json`)
+
+Define named environments in `taskwright.config.json` (ADR-007 §2.5, PH1-T25) so the same flow runs on a laptop with `.env` secrets and in production with a vault, without code changes:
+
+```json
+{
+  "name": "acme-finance",
+  "environment": "dev",
+  "plugins": ["@taskwright/provider-playwright"],
+  "environments": {
+    "dev": {
+      "secrets": { "package": "@taskwright/secrets-env", "options": { "prefix": "DEV_" } },
+      "settings": { "portalUrl": "http://127.0.0.1:4100" }
+    },
+    "prod": {
+      "journal": ".taskwright/prod.db",
+      "secrets": "@acme/secrets-vault",
+      "settings": { "portalUrl": "https://portal.acme.example" }
+    }
+  }
+}
+```
+
+Select a profile with `taskwright run flows/invoice.mjs --env prod`. Configuration must never contain literal secret values (Threat Model T1); use `{ "$secret": "NAME" }` references or a secrets plugin instead.

@@ -4,7 +4,7 @@ import { TaskwrightKernel } from "@taskwright/core";
 import { getExecutor } from "@taskwright/journal";
 import { createRuntime, journalExecutorPlugin, newRunId } from "@taskwright/sdk";
 import type { Json, RunEvent, RunEventSummary, RunIdentity, RunOutcome } from "@taskwright/sdk";
-import { loadProjectConfig, loadWorkflowModule, resolveJournalPath, resolveRunScope } from "../config.js";
+import { loadWorkflowModule, resolveEnvironmentProfile, resolveJournalPath } from "../config.js";
 import { safeName } from "@taskwright/trace";
 import { loadConfiguredPlugins } from "../plugins.js";
 
@@ -46,14 +46,19 @@ export function generateRunId(): string {
 
 /**
  * Creates a local kernel wired with the SQLite journal executor and all plugins
- * configured in `taskwright.config.json` (defaulting to environment secrets when omitted).
+ * configured in `taskwright.config.json` for `environment` (defaulting to
+ * environment secrets when omitted).
  */
-export async function createLocalKernel(dbPath: string, cwd: string = process.cwd()): Promise<TaskwrightKernel> {
+export async function createLocalKernel(
+  dbPath: string,
+  cwd: string = process.cwd(),
+  environment?: string,
+): Promise<TaskwrightKernel> {
   const kernel = new TaskwrightKernel();
   try {
     await kernel.registerPlugin(journalExecutorPlugin({ path: dbPath }));
-    const config = loadProjectConfig(cwd);
-    await loadConfiguredPlugins(kernel, cwd, config.plugins);
+    const profile = resolveEnvironmentProfile(cwd, environment);
+    await loadConfiguredPlugins(kernel, cwd, profile.plugins);
     return kernel;
   } catch (error) {
     await kernel.dispose();
@@ -66,7 +71,8 @@ export async function createLocalKernel(dbPath: string, cwd: string = process.cw
  * and returns the outcome plus its persisted structured run events and summary.
  */
 export async function executeFlow(options: RunFlowCommandOptions): Promise<RunFlowCommandResult> {
-  const dbPath = resolveJournalPath(options.cwd, options.dbPath);
+  const profile = resolveEnvironmentProfile(options.cwd, options.environment);
+  const dbPath = resolveJournalPath(options.cwd, options.dbPath, options.environment);
   const flow = await loadWorkflowModule(options.cwd, options.flowFile, options.exportName);
 
   let input: unknown = options.input ?? {};
@@ -76,11 +82,12 @@ export async function executeFlow(options: RunFlowCommandOptions): Promise<RunFl
   }
 
   const runId = options.runId ?? generateRunId();
-  const kernel = await createLocalKernel(dbPath, options.cwd);
+  const kernel = await createLocalKernel(dbPath, options.cwd, options.environment);
   try {
     const runtime = createRuntime({
       kernel,
-      ...resolveRunScope(options.cwd, options.environment),
+      project: profile.project,
+      environment: profile.environment,
       ...(options.traceDir ? { trace: { dir: options.traceDir, root: options.cwd } } : {}),
     });
     const outcome = await runtime.run(flow, input, {
@@ -89,7 +96,7 @@ export async function executeFlow(options: RunFlowCommandOptions): Promise<RunFl
       // The flow's lockfile sits next to it (ADR-005 §2.1); healing reads it, and only --update-lockfile writes it.
       lockfile: {
         flowPath: resolve(options.cwd, options.flowFile),
-        ...(options.environment ? { environment: options.environment } : {}),
+        environment: profile.environment,
         ...(options.updateLockfile ? { update: true } : {}),
       },
     });
