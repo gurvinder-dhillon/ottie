@@ -39,6 +39,16 @@ function listFixturePids(appName: string): number[] {
 }
 
 describe.skipIf(process.platform !== "darwin")("@taskwright/mcp desktop targets on macOS (PH0-T15)", () => {
+  // One desktop and one fixture app for every checkout and agent on this Mac: wait for any other macOS test run.
+  let releaseDesktop: (() => void) | undefined;
+  beforeAll(async () => {
+    const lock = (await import(pathToFileURL(resolve(here, "../../../fixtures/macos-app/lock.mjs")).href)) as {
+      acquireDesktopLock(opts: { label: string }): Promise<() => void>;
+    };
+    releaseDesktop = await lock.acquireDesktopLock({ label: "packages/mcp/src/mcp.macos.test.ts" });
+  }, 11 * 60_000);
+  afterAll(() => releaseDesktop?.());
+
   let fixture: BuiltFixture;
   let dir: string;
 

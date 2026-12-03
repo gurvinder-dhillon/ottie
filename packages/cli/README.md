@@ -52,6 +52,15 @@ taskwright runs --parent demo-1     # child runs started by demo-1 with ctx.call
 
 Every run records its identity (ADR-007): the project (`name` in `taskwright.config.json`, or the folder name), the environment, the flow id and version, the trigger (`cli` here, `dev` from `taskwright dev`) and the worker.
 
+### `taskwright kernel --stdio`
+
+Runs the kernel as a server for SDK clients in other languages, starting with the Python SDK (PH1-T01), which starts it for you.
+
+- **The protocol:** JSON-RPC 2.0, one message per line on stdin and stdout (the kernel protocol in `@taskwright/protocol`).
+- **Who does what:** the client runs the flow's own code and the kernel journals each step. The kernel drives pages and apps through the project's configured plugins.
+- **Secrets:** the client sends `{ "$secret": name }`, and secret values never leave the kernel; everything it sends back is masked.
+- **Shutdown:** when stdin closes, every page and app is closed.
+
 ### `taskwright trace <run-id> [--open]`
 
 Writes or refreshes the trace viewer of a run recorded with `--trace`, prints its path, and with `--open` opens it in the default browser. The viewer shows steps, screenshots, tree diffs, heals, actions with code lines, and network side by side. See [Trace Bundle Format](../../docs/reference/trace-bundle.md).

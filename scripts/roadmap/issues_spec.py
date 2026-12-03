@@ -1269,6 +1269,24 @@ add(
     deps=["PH0-T08", "PH1-T34"],
 )
 
+add(
+    "PH1-T42",
+    None,
+    "1",
+    "One-call local runtime in the SDK (`createLocalRuntime`)",
+    "CAP-01 · ADR-006",
+    ["sdk"],
+    "To run a flow from code today a developer imports `TaskwrightKernel` from `@taskwright/core`, registers the journal, a secret store and the drivers by hand, then calls `createRuntime({ kernel })`. Found by the Phase 1 exit suite (PH1-T22): its clean-install smoke test needs a second package import before the first flow can run. The quickstart (PH1-T20) should need one import and one call.",
+    [
+        "`@taskwright/sdk` offers `createLocalRuntime({ journal?, secrets?, drivers?, project?, environment?, trace?, plugins? })`: a kernel with the journal (default `.taskwright/journal.db`), environment secrets, and the web and desktop drivers loaded on first use (optional peer dependencies, as library mode does), returning a runtime with `run`, `resolvePause`, `children`, `events` and `dispose` (and `await using`).",
+        "It reuses `taskwright.config.json` plugin and profile loading where it applies (PH0-T24, PH1-T25), so a flow behaves the same from code and from `taskwright run`; no second plugin loader.",
+        "`createRuntime({ kernel })` stays for full control; the README, the SDK reference and the quickstart lead with `createLocalRuntime`.",
+        "Tests: a flow runs end to end with only `@taskwright/sdk` imported (web flow in CI, desktop on a Mac), and the Phase 1 exit suite's clean-install smoke test drops its `@taskwright/core` import.",
+    ],
+    "Link the PR, its CI run and the updated quickstart snippet.",
+    deps=["PH0-T16", "PH1-T35", "PH1-T22"],
+)
+
 
 def epic(key, num, phase, title, links, areas, outcome, proof, comment=None):
     add(key, num, phase, title, links, areas, outcome, [], proof, kind="epic", comment=comment)

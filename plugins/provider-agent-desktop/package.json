@@ -46,7 +46,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run src/provider.test.ts",
+    "test": "vitest run src/provider.test.ts src/desktop-lock.test.ts",
     "test:macos": "vitest run src/macos.integration.test.ts"
   }
 }

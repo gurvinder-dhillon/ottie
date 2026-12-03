@@ -39,6 +39,12 @@
       "title": "JsonRpcMessage"
     },
     {
+      "name": "kernel-rpc-request",
+      "file": "kernel-rpc-request.schema.json",
+      "id": "https://taskwright.dev/schemas/v0.1.0/kernel-rpc-request.schema.json",
+      "title": "KernelRpcRequest"
+    },
+    {
       "name": "parsed-selector",
       "file": "parsed-selector.schema.json",
       "id": "https://taskwright.dev/schemas/v0.1.0/parsed-selector.schema.json",

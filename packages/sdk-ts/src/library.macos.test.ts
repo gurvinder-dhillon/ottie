@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { desktop, secrets } from "./index.js";
 
 // PH1-T35 library mode on macOS, run locally on a developer Mac (AGENTS.md rule 3): launch the fixture app with no
@@ -24,6 +24,16 @@ function fixturePids(appName: string): number[] {
 }
 
 describe.skipIf(process.platform !== "darwin")("@taskwright/sdk library mode on macOS (PH1-T35)", () => {
+  // One desktop and one fixture app for every checkout and agent on this Mac: wait for any other macOS test run.
+  let releaseDesktop: (() => void) | undefined;
+  beforeAll(async () => {
+    const lock = (await import(pathToFileURL(resolve(here, "../../../fixtures/macos-app/lock.mjs")).href)) as {
+      acquireDesktopLock(opts: { label: string }): Promise<() => void>;
+    };
+    releaseDesktop = await lock.acquireDesktopLock({ label: "packages/sdk-ts/src/library.macos.test.ts" });
+  }, 11 * 60_000);
+  afterAll(() => releaseDesktop?.());
+
   let fixture: BuiltFixture;
 
   beforeAll(async () => {
