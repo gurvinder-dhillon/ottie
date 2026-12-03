@@ -655,6 +655,7 @@ P1 = [
             "Client and Pydantic models generated from the protocol schemas; sync and async APIs.",
             "Kernel bundled in platform wheels (per G-S03).",
             "Parity test runs the same reference flows through the TypeScript and Python SDKs.",
+            "Library mode in Python (`taskwright.web.open`, `taskwright.desktop.launch`, `taskwright.secrets.ref`), matching the TypeScript one (PH1-T35), with the UiPath guide extended for Invoke Python and tested.",
         ],
         ["G-S03", "PH0-T18"],
         "Re-scoped: the TypeScript SDK is now the core (Phase 0); this issue is the Python SDK, the second first-class SDK.",
@@ -1168,8 +1169,8 @@ add(
     "Someone who only wants to type into and read from a desktop or web app inside their own code (a UiPath workflow, a script, a LangGraph node) should not need a kernel, a journal or a config. Today the SDK requires an executor, and using the drivers directly is low-level and undocumented.",
     [
         "`@taskwright/sdk` offers `desktop.launch(app)` and `web.open(url)` with no kernel or journal to set up: `await using app = await desktop.launch('…')`, then the same locators (`fill`, `click`, `textContent`, `waitFor`), secrets by reference, and the app closed when disposed (AGENTS.md §7).",
-        "The same in Python (`taskwright.desktop`, `taskwright.web`) once PH1-T01 lands, and from the CLI for tools that can only run a process (`taskwright run … --json`).",
-        'A guide, "Use Taskwright from UiPath" (Invoke Process with the CLI, Invoke Python with the Python SDK), with a tested example.',
+        "From the CLI and from a script for tools that can only run a process (`taskwright run … --json`, or a library-mode script printing JSON). The Python version (`taskwright.web`, `taskwright.desktop`) moved to PH1-T01.",
+        'A guide, "Use Taskwright from UiPath" (start a process running the CLI or a library-mode script), with a tested example.',
         "Tests: library mode fills and reads the web fixture in CI and the macOS fixture locally, and leaves no app or browser running.",
     ],
     "Link the PR, its CI run, a local macOS run, and the guide.",
@@ -1190,6 +1191,25 @@ add(
     ],
     "Link the PR, the CI runs and the guides.",
     deps=["PH0-T16", "PH0-T23", "PH1-T35"],
+)
+
+add(
+    "PH1-T37",
+    None,
+    "1",
+    "Child runs: one flow calls another durably (`ctx.callFlow`)",
+    "CAP-16 · ADR-004 · ADR-007",
+    ["sdk", "journal"],
+    "A flow cannot start another flow and depend on its result durably. Calling the other flow's code inline loses its own run, history and identity; chaining through the CLI or an outside orchestrator loses resume. ADR-007 already says fan-out is expressed as child runs; this brings the single-machine part forward from PH3-T01. Queues stay PH3-T03, remote dispatch stays PH3-T01.",
+    [
+        "`ctx.callFlow(name, flow, input)` starts the child as its own run, with a run id derived from the parent run and the step name, and returns its typed result. The call is journaled in the parent like a step.",
+        "Resume: a parent killed while the child runs resumes the same child (not a new one); a completed child is never re-run; added as cases to the ADR-004 contract suite (crash test) with no duplicate side effects.",
+        "A failed or paused child surfaces in the parent as a structured step error or a pause; resolving the child and resuming the parent continues from there.",
+        "Run identity: the child records trigger `{ kind: \"flow\", id: <parent run id> }`; `listRuns` and `taskwright runs` can show a parent's children.",
+        "ADR-004 amended (by a maintainer) for child runs; the SDK reference and a guide section document `callFlow`.",
+    ],
+    "Link the PR, its CI run and the crash-test output.",
+    deps=["PH0-T05", "PH0-T16", "PH0-T22", "PH0-T23"],
 )
 
 
