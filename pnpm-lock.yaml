@@ -372,6 +372,28 @@ importers:
         specifier: workspace:*
         version: link:../../plugins/provider-playwright
 
+  packages/playwright-test:
+    dependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../core
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@taskwright/provider-playwright':
+        specifier: workspace:*
+        version: link:../../plugins/provider-playwright
+      '@taskwright/sdk':
+        specifier: workspace:*
+        version: link:../sdk-ts
+      '@taskwright/secrets-env':
+        specifier: workspace:*
+        version: link:../../plugins/secrets-env
+    devDependencies:
+      '@playwright/test':
+        specifier: 1.65.2
+        version: 1.65.2
+
   packages/protocol:
     dependencies:
       zod:
@@ -409,6 +431,9 @@ importers:
       '@taskwright/provider-playwright':
         specifier: workspace:*
         version: link:../../plugins/provider-playwright
+      playwright:
+        specifier: 1.65.2
+        version: 1.65.2
 
   plugins/provider-agent-desktop:
     dependencies:
@@ -963,6 +988,11 @@ packages:
   '@nodelib/fs.walk@1.2.8':
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
+
+  '@playwright/test@1.65.2':
+    resolution: {integrity: sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   '@rollup/rollup-android-arm-eabi@4.69.1':
     resolution: {integrity: sha512-sCxEAuzIiiqKvOqniRjG7hA5XdxnjGI75fizhb8WoycNP+HIKtO/BQGtVCxtlWZD8+xI+WvtHYXKDiwlf8skDg==}
@@ -2986,6 +3016,10 @@ snapshots:
     dependencies:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
+
+  '@playwright/test@1.65.2':
+    dependencies:
+      playwright: 1.65.2
 
   '@rollup/rollup-android-arm-eabi@4.69.1':
     optional: true
