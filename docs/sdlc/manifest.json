@@ -57,7 +57,8 @@
     ],
     "guides": [
       "guides/from-playwright.md",
-      "guides/library-mode.md"
+      "guides/library-mode.md",
+      "guides/orchestrators.md"
     ]
   },
   "capabilities": [

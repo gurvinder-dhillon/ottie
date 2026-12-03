@@ -285,6 +285,27 @@ importers:
         specifier: 3.2.2
         version: 3.2.2(@types/node@22.20.7)(supports-color@7.2.0)
 
+  examples/orchestrators:
+    dependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@taskwright/journal':
+        specifier: workspace:*
+        version: link:../../packages/journal
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@taskwright/provider-playwright':
+        specifier: workspace:*
+        version: link:../../plugins/provider-playwright
+      '@taskwright/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk-ts
+      '@taskwright/secrets-env':
+        specifier: workspace:*
+        version: link:../../plugins/secrets-env
+
   packages/cli:
     dependencies:
       '@taskwright/core':
