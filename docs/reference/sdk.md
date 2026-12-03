@@ -47,6 +47,14 @@ for the built-in journal) and the drivers the flows use (Playwright for `ctx.web
 function createRuntime(options: RuntimeOptions): Runtime;
 ```
 
+### targetName
+
+The target name of a selector (ADR-005 §2.2): its last segment's name, automation id or text, else the selector.
+
+```ts
+function targetName(selector: string): string;
+```
+
 ### workflow
 
 Defines a flow with a Zod-typed input.
