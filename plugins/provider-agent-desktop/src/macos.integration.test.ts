@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createLocator } from "@taskwright/locators";
 import { formatTckReport, runProviderTck } from "@taskwright/provider-tck";
 import type { TckAdapter, TckReport } from "@taskwright/provider-tck";
@@ -58,6 +58,18 @@ function listFixturePids(appName: string): number[] {
 describe.skipIf(process.platform !== "darwin")(
   "@taskwright/provider-agent-desktop macOS integration & TCK (PH0-T08)",
   () => {
+    // One desktop and one fixture app for every checkout and agent on this Mac: wait for any other macOS test run.
+    let releaseDesktop: (() => void) | undefined;
+    beforeAll(async () => {
+      const lock = (await import(pathToFileURL(resolve(here, "../../../fixtures/macos-app/lock.mjs")).href)) as {
+        acquireDesktopLock(opts: { label: string }): Promise<() => void>;
+      };
+      releaseDesktop = await lock.acquireDesktopLock({
+        label: "plugins/provider-agent-desktop/src/macos.integration.test.ts",
+      });
+    }, 11 * 60_000);
+    afterAll(() => releaseDesktop?.());
+
     let fixture: BuiltFixture;
     let tckReport: TckReport | undefined;
 

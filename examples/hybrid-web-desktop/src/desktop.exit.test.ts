@@ -35,6 +35,16 @@ function running(appName: string): boolean {
 }
 
 describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → macOS flow (local macOS run)", () => {
+  // One desktop and one fixture app for every checkout and agent on this Mac: wait for any other macOS test run.
+  let releaseDesktop: (() => void) | undefined;
+  beforeAll(async () => {
+    const lock = (await import(pathToFileURL(resolve(here, "../../../fixtures/macos-app/lock.mjs")).href)) as {
+      acquireDesktopLock(opts: { label: string }): Promise<() => void>;
+    };
+    releaseDesktop = await lock.acquireDesktopLock({ label: "examples/hybrid-web-desktop/src/desktop.exit.test.ts" });
+  }, 11 * 60_000);
+  afterAll(() => releaseDesktop?.());
+
   beforeAll(async () => {
     const web = (await import(pathToFileURL(resolve(here, "../../../fixtures/web/server.mjs")).href)) as {
       startWebFixtureServer(): Promise<Fixture>;

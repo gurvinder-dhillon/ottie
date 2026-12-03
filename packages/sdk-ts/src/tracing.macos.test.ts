@@ -31,6 +31,16 @@ const fixturePids = (name: string): string[] => {
 };
 
 describe.skipIf(process.platform !== "darwin")("trace bundles for a desktop flow on macOS (PH1-T09)", () => {
+  // One desktop and one fixture app for every checkout and agent on this Mac: wait for any other macOS test run.
+  let releaseDesktop: (() => void) | undefined;
+  beforeAll(async () => {
+    const lock = (await import(pathToFileURL(resolve(here, "../../../fixtures/macos-app/lock.mjs")).href)) as {
+      acquireDesktopLock(opts: { label: string }): Promise<() => void>;
+    };
+    releaseDesktop = await lock.acquireDesktopLock({ label: "packages/sdk-ts/src/tracing.macos.test.ts" });
+  }, 11 * 60_000);
+  afterAll(() => releaseDesktop?.());
+
   let fixture: { appName: string; bundleId: string };
   let dir: string;
 

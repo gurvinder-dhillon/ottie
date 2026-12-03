@@ -11,6 +11,7 @@ export default tseslint.config(
       "python/**",
       ".venv/**",
       ".turbo/**",
+      ".claude/**",
       "examples/hybrid-web-desktop/agent-eval/evidence/**",
     ],
   },
