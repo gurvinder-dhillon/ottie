@@ -89,7 +89,7 @@ taskwright doctor
   ✓ Playwright Chromium: headless Chromium starts
   ✓ Desktop driver: @taskwright/provider-agent-desktop found
   ✓ macOS Accessibility permission: granted
-  ! macOS Screen Recording permission: denied (only for desktop screenshots in traces)
+  ! macOS Screen Recording permission: denied (only for desktop screenshots: in traces and screenshot())
       fix: System Settings > Privacy & Security > Screen Recording: allow it, then restart that app
   - Python SDK: not installed (only needed for flows written in Python)
       fix: pip install taskwright  (the name is provisional until the alpha)

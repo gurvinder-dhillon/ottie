@@ -185,7 +185,7 @@ export async function runDoctor(p: DoctorProbes): Promise<DoctorCheck[]> {
       status: screen ? "ok" : "warn",
       detail: screen
         ? "granted"
-        : `${permissions?.screenRecording ?? "unknown"} (only for desktop screenshots in traces)`,
+        : `${permissions?.screenRecording ?? "unknown"} (only for desktop screenshots: in traces and screenshot())`,
       ...(screen
         ? {}
         : { fix: "System Settings > Privacy & Security > Screen Recording: allow it, then restart that app" }),
