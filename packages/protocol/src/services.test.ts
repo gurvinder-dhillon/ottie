@@ -34,6 +34,15 @@ describe("services and activities (ADR-006)", () => {
       run: ({ path }) => ({ text: path }),
     });
     expect(activity.descriptor).toEqual({ id: "pdf.parse", description: "Parse a PDF" });
+    expect(
+      defineActivity({
+        id: "pdf.toMarkdown",
+        description: "Markdown",
+        input: z.string(),
+        output: z.string(),
+        run: (s) => s,
+      }).descriptor.id,
+    ).toBe("pdf.toMarkdown");
     expect(() =>
       defineActivity({ id: "parse", description: "x", input: z.string(), output: z.string(), run: (s) => s }),
     ).toThrow(/two lowercase segments/);

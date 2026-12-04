@@ -4,6 +4,7 @@ export * from "./actions.js";
 export * from "./events.js";
 export * from "./driver.js";
 export * from "./services.js";
+export * from "./documents.js";
 export * from "./llm.js";
 export * from "./plugin.js";
 export * from "./rpc.js";

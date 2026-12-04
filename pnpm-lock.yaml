@@ -544,6 +544,25 @@ importers:
         specifier: workspace:*
         version: link:../protocol
 
+  plugins/documents-liteparse:
+    dependencies:
+      '@llamaindex/liteparse':
+        specifier: 2.21.5
+        version: 2.21.5
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+    devDependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@taskwright/journal':
+        specifier: workspace:*
+        version: link:../../packages/journal
+      '@taskwright/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk-ts
+
   plugins/llm-agent-cli:
     dependencies:
       '@taskwright/protocol':
@@ -593,6 +612,25 @@ importers:
       '@taskwright/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@taskwright/journal':
+        specifier: workspace:*
+        version: link:../../packages/journal
+      '@taskwright/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk-ts
+
+  plugins/pack-documents:
+    dependencies:
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+    devDependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@taskwright/documents-liteparse':
+        specifier: workspace:*
+        version: link:../documents-liteparse
       '@taskwright/journal':
         specifier: workspace:*
         version: link:../../packages/journal
@@ -1493,6 +1531,49 @@ packages:
 
   '@langchain/protocol@0.0.21':
     resolution: {integrity: sha512-HJS8Cd5GJ437MIrCnbrPHx0FJcluyOk5HdZzD081ap4SBzfWpAj/6AtI7fqpNSMo6VZEoEdaN9fIts8R0XR1AQ==}
+
+  '@llamaindex/liteparse-darwin-arm64@2.21.5':
+    resolution: {integrity: sha512-D9Ga6taqwa/6251TzJMJhMvRoG1u0ZuJZcOuuES+IxLqqO7FjpkxHNEhrz2mIj9iONlFZnabEccITFrTizItlA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@llamaindex/liteparse-darwin-x64@2.21.5':
+    resolution: {integrity: sha512-W9TGEH8iiYpyjZanZEN6+Jsi7AIqAzKbvDZDss8ZBUYLiUUXpzsOX57uSOsOzY8Ips6J5KeFPyyA4QEZrQOKDw==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@llamaindex/liteparse-linux-arm64-gnu@2.21.5':
+    resolution: {integrity: sha512-mXvd0qdd+dTJuABWXwIHacxU0hMJCaUgQCbjgjOrD87RQTlyrrLZPYXWBbkJKYYDbdfyoqGK17aZj8eXkPibTA==}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@llamaindex/liteparse-linux-x64-gnu@2.21.5':
+    resolution: {integrity: sha512-UfHTtIpzCaaERvm/mt+lMX5vQS38WKEl6xSgRPdzySWvgZPSw5SYDXlyu8XIMJvgcHIn7WxGLF9B3+g0IVjZvw==}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@llamaindex/liteparse-linux-x64-musl@2.21.5':
+    resolution: {integrity: sha512-BdWcZfs5RxSiMmgU2k+obTxbkoYyo0bvejDJi8Nv/wVPZJbqbmQYCksUoMV6sUGfGiN15eKMJSS4KBP18i+1+w==}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@llamaindex/liteparse-win32-arm64-msvc@2.21.5':
+    resolution: {integrity: sha512-XbjikEZzVXCrLs6IWdPoldE7v3xUYr1F/wFU/HSuzvW0wbL65HqeruNi8mdav5c84zcH6EZy2dxl61D36UxxcQ==}
+    cpu: [arm64]
+    os: [win32]
+
+  '@llamaindex/liteparse-win32-x64-msvc@2.21.5':
+    resolution: {integrity: sha512-JXyFxrh79DSpJa5HTYqJPPw7jsriOa8GwwLd7VXn2R8n170g1EcCKwLGjJZ9RvfFL13jetjR8o0bsBKvT2b4GQ==}
+    cpu: [x64]
+    os: [win32]
+
+  '@llamaindex/liteparse@2.21.5':
+    resolution: {integrity: sha512-omv7ZqWkaE02BL9kSUrM3kCR00G61gHJj4P7m+KEj87eldEhBg0ArHUu5u/8Ri81DyKaOmtGShX3c02pomfBvg==}
+    engines: {node: '>=18.0.0'}
+    hasBin: true
 
   '@mermaid-js/mermaid-mindmap@9.3.0':
     resolution: {integrity: sha512-IhtYSVBBRYviH1Ehu8gk69pMDF8DSRqXBRDMWrEfHoaMruHeaP2DXA3PBnuwsMaCdPQhlUUcy/7DBLAEIXvCAw==}
@@ -2659,6 +2740,10 @@ packages:
 
   comma-separated-tokens@2.0.3:
     resolution: {integrity: sha512-Fu4hJdvzeylCfQPp9SGWidpzrMs7tTrlu6Vb8XGaRGck8QSNZJJp538Wrb60Lax4fPwR64ViY468OIUTbRlGZg==}
+
+  commander@12.1.0:
+    resolution: {integrity: sha512-Vw8qHK3bZM9y/P10u3Vib8o/DdkvA2OtPtZvD871QKjy74Wj1WSKFILMPRPSdUSx5RFK1arlJzEtA4PkFgnbuA==}
+    engines: {node: '>=18'}
 
   commander@7.2.0:
     resolution: {integrity: sha512-QrWXB+ZQSVPmIWIhtEO9H+gwHaMGYiF5ChvoJ+K9ZGHG/sVsa6yiesAD1GC/x46sET00Xlwo1u49RVVVzvcSkw==}
@@ -5718,6 +5803,39 @@ snapshots:
 
   '@langchain/protocol@0.0.21': {}
 
+  '@llamaindex/liteparse-darwin-arm64@2.21.5':
+    optional: true
+
+  '@llamaindex/liteparse-darwin-x64@2.21.5':
+    optional: true
+
+  '@llamaindex/liteparse-linux-arm64-gnu@2.21.5':
+    optional: true
+
+  '@llamaindex/liteparse-linux-x64-gnu@2.21.5':
+    optional: true
+
+  '@llamaindex/liteparse-linux-x64-musl@2.21.5':
+    optional: true
+
+  '@llamaindex/liteparse-win32-arm64-msvc@2.21.5':
+    optional: true
+
+  '@llamaindex/liteparse-win32-x64-msvc@2.21.5':
+    optional: true
+
+  '@llamaindex/liteparse@2.21.5':
+    dependencies:
+      commander: 12.1.0
+    optionalDependencies:
+      '@llamaindex/liteparse-darwin-arm64': 2.21.5
+      '@llamaindex/liteparse-darwin-x64': 2.21.5
+      '@llamaindex/liteparse-linux-arm64-gnu': 2.21.5
+      '@llamaindex/liteparse-linux-x64-gnu': 2.21.5
+      '@llamaindex/liteparse-linux-x64-musl': 2.21.5
+      '@llamaindex/liteparse-win32-arm64-msvc': 2.21.5
+      '@llamaindex/liteparse-win32-x64-msvc': 2.21.5
+
   '@mermaid-js/mermaid-mindmap@9.3.0':
     dependencies:
       '@braintree/sanitize-url': 6.0.4
@@ -7012,6 +7130,8 @@ snapshots:
       color-string: 2.1.4
 
   comma-separated-tokens@2.0.3: {}
+
+  commander@12.1.0: {}
 
   commander@7.2.0: {}
 

@@ -1,0 +1,51 @@
+{
+  "name": "@taskwright/pack-documents",
+  "version": "0.0.0",
+  "description": "Document activity pack (pdf.parse, pdf.toMarkdown, pdf.needsOcr, pdf.screenshot) built on Taskwright's replaceable documents service",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "plugins/pack-documents"
+  },
+  "keywords": [
+    "taskwright",
+    "taskwright-plugin",
+    "taskwright-pack",
+    "documents",
+    "pdf",
+    "ocr",
+    "rpa"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@taskwright/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@taskwright/core": "workspace:*",
+    "@taskwright/documents-liteparse": "workspace:*",
+    "@taskwright/journal": "workspace:*",
+    "@taskwright/sdk": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}
