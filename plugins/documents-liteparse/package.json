@@ -1,0 +1,51 @@
+{
+  "name": "@taskwright/documents-liteparse",
+  "version": "0.0.0",
+  "description": "Local document parser provider for Taskwright's documents service, wrapping @llamaindex/liteparse (Apache-2.0) with worker-pool isolation and hard timeouts",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "plugins/documents-liteparse"
+  },
+  "keywords": [
+    "taskwright",
+    "taskwright-plugin",
+    "documents",
+    "pdf",
+    "ocr",
+    "liteparse",
+    "rpa"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@llamaindex/liteparse": "2.21.5",
+    "@taskwright/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@taskwright/core": "workspace:*",
+    "@taskwright/journal": "workspace:*",
+    "@taskwright/sdk": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}

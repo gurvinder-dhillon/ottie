@@ -27,11 +27,11 @@ export const ServiceDescriptorSchema = z.object({
 });
 export type ServiceDescriptor = z.infer<typeof ServiceDescriptorSchema>;
 
-/** `pdf.parse`, `sap.post-invoice`: like service names, with at least two segments. */
+/** `pdf.parse`, `pdf.toMarkdown`, `sap.post-invoice`: lowercase namespace followed by dotted segments. */
 export const ActivityIdSchema = z
   .string()
   .regex(
-    /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/,
+    /^[a-z][a-z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/,
     "Activity id must have at least two lowercase segments, e.g. 'pdf.parse'",
   );
 export type ActivityId = z.infer<typeof ActivityIdSchema>;
