@@ -1,0 +1,48 @@
+{
+  "name": "@taskwright/secrets-keychain",
+  "version": "0.1.0",
+  "description": "OS keychain-backed secret store plugin for Taskwright (Threat Model T1)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "plugins/secrets-keychain"
+  },
+  "keywords": [
+    "taskwright",
+    "taskwright-plugin",
+    "secrets",
+    "keychain",
+    "rpa",
+    "automation"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@taskwright/protocol": "workspace:*"
+  },
+  "optionalDependencies": {
+    "@napi-rs/keyring-darwin-arm64": "2.1.2",
+    "@napi-rs/keyring-darwin-x64": "2.1.2"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}
