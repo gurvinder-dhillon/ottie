@@ -418,4 +418,126 @@ describe("@taskwright/provider-agent-desktop unit tests", () => {
     expect(secret?.automationId).toBe("api-secret");
     expect(secret?.value).toBe("[REDACTED]");
   });
+
+  it("forwards --surface on snapshot, maps scroll/right-click/double-click, and reports headless refusals without auto-escalating (PH1-T41)", async () => {
+    const commands: string[][] = [];
+    const runner: AgentDesktopRunner = {
+      async exec<T = Record<string, unknown>>(args: readonly string[]): Promise<AgentDesktopEnvelope<T>> {
+        commands.push([...args]);
+        const cmd = args[0];
+        if (cmd === "launch") {
+          return {
+            ok: true,
+            command: "launch",
+            data: { app: "TaskwrightFixture", pid: 777777, window: { id: "win-9", title: "Fixture" } } as unknown as T,
+          };
+        }
+        if (cmd === "snapshot") {
+          const surfaceIdx = args.indexOf("--surface");
+          const surface = surfaceIdx >= 0 ? args[surfaceIdx + 1] : "window";
+          return {
+            ok: true,
+            command: "snapshot",
+            data: {
+              snapshot_id: `snap-${surface}`,
+              tree: {
+                role: surface === "menubar" ? "menubar" : "window",
+                name: `Surface:${surface}`,
+                children: [{ ref_id: "@s1:e1", role: "button", name: "Submit Invoice" }],
+              },
+            } as unknown as T,
+          };
+        }
+        if (cmd === "hover" || cmd === "right-click" || cmd === "double-click") {
+          return {
+            ok: false,
+            command: cmd,
+            error: {
+              code: cmd === "hover" ? "POLICY_DENIED" : "HEADED_REQUIRED",
+              message: `${cmd} requires physical input`,
+              recovery: { strategy: "request_explicit_policy_then_retry_original", retryable: true },
+              details: { headed_required: true },
+            },
+          };
+        }
+        if (cmd === "scroll") {
+          if (args.includes("--direction") && args.includes("up")) {
+            return {
+              ok: false,
+              command: "scroll",
+              error: { code: "ACTION_NOT_SUPPORTED", message: "Scroll is not available on this element" },
+            };
+          }
+          return { ok: true, command: "scroll", data: {} as T };
+        }
+        return { ok: true, command: cmd ?? "ok", data: {} as T };
+      },
+      getActiveChildPids: () => [],
+      async dispose() {},
+    };
+
+    const provider = createAgentDesktopProvider({ runner });
+    try {
+      const target = await provider.launchApp("TaskwrightFixture");
+
+      // Window surface keeps --window-id scope; secondary surfaces use --app scope + --surface <name>.
+      const winSnap = await provider.snapshot(target.id, { surface: "window" });
+      expect(winSnap.root.name).toBe("Surface:window");
+      expect(commands).toContainEqual(["snapshot", "--window-id", "win-9", "--include-bounds", "--surface", "window"]);
+
+      for (const surface of ["sheet", "popover", "menu", "menubar", "alert"] as const) {
+        const snap = await provider.snapshot(target.id, { surface });
+        expect(snap.root.name).toBe(`Surface:${surface}`);
+        expect(commands).toContainEqual([
+          "snapshot",
+          "--app",
+          "TaskwrightFixture",
+          "--include-bounds",
+          "--surface",
+          surface,
+        ]);
+      }
+
+      const btnRef = winSnap.root.children?.[0]?.ref as string;
+
+      // scroll maps cleanly (down succeeds; unsupported element returns UNSUPPORTED_ACTION).
+      const scrollOk = await provider.perform(target.id, btnRef, { kind: "scroll", deltaY: 120 });
+      expect(scrollOk.ok).toBe(true);
+      expect(commands).toContainEqual(["scroll", "@s1:e1", "--direction", "down", "--amount", "120"]);
+
+      const scrollUnsupported = await provider.perform(target.id, btnRef, { kind: "scroll", deltaY: -40 });
+      expect(scrollUnsupported.ok).toBe(false);
+      if (!scrollUnsupported.ok) {
+        expect(scrollUnsupported.error.code).toBe("UNSUPPORTED_ACTION");
+        expect(scrollUnsupported.error.retryable).toBe(false);
+      }
+
+      // Headless refusals surface as PERMISSION_DENIED mentioning explicit --headed opt-in and NEVER auto-retry with --headed.
+      const hoverRes = await provider.perform(target.id, btnRef, { kind: "hover" });
+      expect(hoverRes.ok).toBe(false);
+      if (!hoverRes.ok) {
+        expect(hoverRes.error.code).toBe("PERMISSION_DENIED");
+        expect(hoverRes.error.retryable).toBe(false);
+        expect(hoverRes.error.message).toContain("--headed");
+      }
+
+      const rightClickRes = await provider.perform(target.id, btnRef, { kind: "click", button: "right" });
+      expect(rightClickRes.ok).toBe(false);
+      if (!rightClickRes.ok) {
+        expect(rightClickRes.error.code).toBe("PERMISSION_DENIED");
+        expect(rightClickRes.error.message).toContain("--headed");
+      }
+
+      const dblClickRes = await provider.perform(target.id, btnRef, { kind: "click", clickCount: 2 });
+      expect(dblClickRes.ok).toBe(false);
+      if (!dblClickRes.ok) {
+        expect(dblClickRes.error.code).toBe("PERMISSION_DENIED");
+        expect(dblClickRes.error.message).toContain("--headed");
+      }
+
+      expect(commands.some((argv) => argv.includes("--headed"))).toBe(false);
+    } finally {
+      await provider.dispose?.();
+    }
+  });
 });

@@ -7,6 +7,7 @@ import type {
   TargetDescriptor,
   UiNode,
 } from "@taskwright/protocol";
+import type { AgentDesktopErrorEnvelope } from "./cli.js";
 
 const BIDI_MARKS_RE = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
@@ -352,6 +353,7 @@ export function mapAgentDesktopError(rawCode?: string): { code: ActionErrorCode;
       return { code: "TARGET_NOT_FOUND", retryable: false };
     case "PERMISSION_DENIED":
     case "POLICY_DENIED":
+    case "HEADED_REQUIRED":
     case "ACCESSIBILITY_DENIED":
       return { code: "PERMISSION_DENIED", retryable: false };
     case "TIMEOUT":
@@ -362,8 +364,42 @@ export function mapAgentDesktopError(rawCode?: string): { code: ActionErrorCode;
       return { code: "ELEMENT_NOT_ACTIONABLE", retryable: true };
     case "UNSUPPORTED":
     case "UNSUPPORTED_ACTION":
+    case "ACTION_NOT_SUPPORTED":
       return { code: "UNSUPPORTED_ACTION", retryable: false };
     default:
       return { code: "INTERNAL_ERROR", retryable: false };
   }
+}
+
+/**
+ * Returns whether an `agent-desktop` error envelope represents a headless-policy refusal
+ * (requiring explicit `--headed` opt-in; never auto-escalated by the adapter).
+ */
+export function isHeadlessPolicyRefusal(err?: AgentDesktopErrorEnvelope): boolean {
+  if (!err) return false;
+  const upper = (err.code ?? "").toUpperCase();
+  if (upper === "POLICY_DENIED" || upper === "HEADED_REQUIRED") return true;
+  if (err.recovery?.strategy === "request_explicit_policy_then_retry_original") return true;
+  if (typeof err.details?.["headed_required"] === "boolean" && err.details["headed_required"]) return true;
+  return false;
+}
+
+/**
+ * Maps an `agent-desktop` error envelope to a canonical Taskwright `ActionErrorCode`, retryability,
+ * and human-readable message. Headless refusals explicitly explain that `--headed` (`headed: true`) opt-in is required.
+ */
+export function formatAgentDesktopError(
+  err: AgentDesktopErrorEnvelope | undefined,
+  fallbackMessage: string,
+): { code: ActionErrorCode; retryable: boolean; message: string } {
+  const mapped = mapAgentDesktopError(err?.code);
+  const rawMessage = err?.message || fallbackMessage;
+  if (isHeadlessPolicyRefusal(err)) {
+    const needsHint = !rawMessage.includes("--headed");
+    const message = needsHint
+      ? `${rawMessage} (refused in headless mode; explicit --headed opt-in via createAgentDesktopProvider({ headed: true }) is required)`
+      : rawMessage;
+    return { code: "PERMISSION_DENIED", retryable: false, message };
+  }
+  return { code: mapped.code, retryable: mapped.retryable, message: rawMessage };
 }

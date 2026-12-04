@@ -21,8 +21,8 @@ import type {
 import { createAgentDesktopCliRunner } from "./cli.js";
 import type { AgentDesktopRunner } from "./cli.js";
 import {
+  formatAgentDesktopError,
   isSecretRef,
-  mapAgentDesktopError,
   normaliseDesktopTree,
   redactActionForEvent,
   scoreDesktopTarget,
@@ -422,7 +422,12 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
         throw new Error(`Target "${targetId}" not found`);
       }
 
-      const args: string[] = ["snapshot", ...scopeArgs(entry), "--include-bounds"];
+      const isSecondarySurface = snapshotOpts?.surface !== undefined && snapshotOpts.surface !== "window";
+      const scope = isSecondarySurface ? ["--app", entry.appName] : scopeArgs(entry);
+      const args: string[] = ["snapshot", ...scope, "--include-bounds"];
+      if (snapshotOpts?.surface) {
+        args.push("--surface", snapshotOpts.surface);
+      }
       if (snapshotOpts?.skeleton) {
         args.push("--skeleton");
       }
@@ -707,8 +712,8 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
             const res = await runner.exec([cmd, nativeRef], { allowFail: true });
             const durationMs = Number((performance.now() - started).toFixed(2));
             if (!res.ok) {
-              const mapped = mapAgentDesktopError(res.error?.code);
-              return finish(fail(mapped.code, res.error?.message ?? "click failed", durationMs, mapped.retryable));
+              const formatted = formatAgentDesktopError(res.error, `${cmd} failed`);
+              return finish(fail(formatted.code, formatted.message, durationMs, formatted.retryable));
             }
             return finish({ ok: true, durationMs });
           }
@@ -741,12 +746,13 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
             const res = await runner.exec(["set-value", nativeRef, resolved], { allowFail: true });
             const durationMs = Number((performance.now() - started).toFixed(2));
             if (!res.ok) {
-              const mapped = mapAgentDesktopError(res.error?.code);
+              const formatted = formatAgentDesktopError(res.error, "set-value failed");
               // Never echo `resolved` in error messages (Threat Model T1).
-              const rawMsg = res.error?.message ?? "set-value failed";
               const safeMsg =
-                isSecretRef(action.value) && resolved.length > 0 ? rawMsg.replaceAll(resolved, "[REDACTED]") : rawMsg;
-              return finish(fail(mapped.code, safeMsg, durationMs, mapped.retryable));
+                isSecretRef(action.value) && resolved.length > 0
+                  ? formatted.message.replaceAll(resolved, "[REDACTED]")
+                  : formatted.message;
+              return finish(fail(formatted.code, safeMsg, durationMs, formatted.retryable));
             }
             return finish({ ok: true, durationMs });
           }
@@ -775,11 +781,12 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
             const res = await runner.exec(["type", nativeRef, resolved], { allowFail: true });
             const durationMs = Number((performance.now() - started).toFixed(2));
             if (!res.ok) {
-              const mapped = mapAgentDesktopError(res.error?.code);
-              const rawMsg = res.error?.message ?? "type failed";
+              const formatted = formatAgentDesktopError(res.error, "type failed");
               const safeMsg =
-                isSecretRef(action.text) && resolved.length > 0 ? rawMsg.replaceAll(resolved, "[REDACTED]") : rawMsg;
-              return finish(fail(mapped.code, safeMsg, durationMs, mapped.retryable));
+                isSecretRef(action.text) && resolved.length > 0
+                  ? formatted.message.replaceAll(resolved, "[REDACTED]")
+                  : formatted.message;
+              return finish(fail(formatted.code, safeMsg, durationMs, formatted.retryable));
             }
             return finish({ ok: true, durationMs });
           }
@@ -797,10 +804,8 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
                 allowFail: true,
               });
               if (!res.ok) {
-                const mapped = mapAgentDesktopError(res.error?.code);
-                return finish(
-                  fail(mapped.code, res.error?.message ?? "is checked failed", durationMsNow(), mapped.retryable),
-                );
+                const formatted = formatAgentDesktopError(res.error, "is checked failed");
+                return finish(fail(formatted.code, formatted.message, durationMsNow(), formatted.retryable));
               }
               const val = res.data?.result ?? res.data?.value ?? false;
               return finish({ ok: true, value: Boolean(val), durationMs: durationMsNow() });
@@ -812,8 +817,8 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
               { allowFail: true },
             );
             if (!res.ok) {
-              const mapped = mapAgentDesktopError(res.error?.code);
-              return finish(fail(mapped.code, res.error?.message ?? "get failed", durationMsNow(), mapped.retryable));
+              const formatted = formatAgentDesktopError(res.error, "get failed");
+              return finish(fail(formatted.code, formatted.message, durationMsNow(), formatted.retryable));
             }
 
             const rawVal = res.data?.value ?? res.data?.text ?? res.data?.title ?? "";
@@ -826,8 +831,8 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
             const res = await runner.exec([cmd, nativeRef], { allowFail: true });
             const durationMs = Number((performance.now() - started).toFixed(2));
             if (!res.ok) {
-              const mapped = mapAgentDesktopError(res.error?.code);
-              return finish(fail(mapped.code, res.error?.message ?? `${cmd} failed`, durationMs, mapped.retryable));
+              const formatted = formatAgentDesktopError(res.error, `${cmd} failed`);
+              return finish(fail(formatted.code, formatted.message, durationMs, formatted.retryable));
             }
             return finish({ ok: true, durationMs });
           }
@@ -836,8 +841,8 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
             const res = await runner.exec(["select", nativeRef, action.value], { allowFail: true });
             const durationMs = Number((performance.now() - started).toFixed(2));
             if (!res.ok) {
-              const mapped = mapAgentDesktopError(res.error?.code);
-              return finish(fail(mapped.code, res.error?.message ?? "select failed", durationMs, mapped.retryable));
+              const formatted = formatAgentDesktopError(res.error, "select failed");
+              return finish(fail(formatted.code, formatted.message, durationMs, formatted.retryable));
             }
             return finish({ ok: true, durationMs });
           }
@@ -846,8 +851,8 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
             const res = await runner.exec(["focus", nativeRef], { allowFail: true });
             const durationMs = Number((performance.now() - started).toFixed(2));
             if (!res.ok) {
-              const mapped = mapAgentDesktopError(res.error?.code);
-              return finish(fail(mapped.code, res.error?.message ?? "focus failed", durationMs, mapped.retryable));
+              const formatted = formatAgentDesktopError(res.error, "focus failed");
+              return finish(fail(formatted.code, formatted.message, durationMs, formatted.retryable));
             }
             return finish({ ok: true, durationMs });
           }
@@ -856,8 +861,8 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
             const res = await runner.exec(["hover", nativeRef], { allowFail: true });
             const durationMs = Number((performance.now() - started).toFixed(2));
             if (!res.ok) {
-              const mapped = mapAgentDesktopError(res.error?.code);
-              return finish(fail(mapped.code, res.error?.message ?? "hover failed", durationMs, mapped.retryable));
+              const formatted = formatAgentDesktopError(res.error, "hover failed");
+              return finish(fail(formatted.code, formatted.message, durationMs, formatted.retryable));
             }
             return finish({ ok: true, durationMs });
           }
@@ -867,8 +872,8 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
             const res = await runner.exec(["press", combo], { allowFail: true });
             const durationMs = Number((performance.now() - started).toFixed(2));
             if (!res.ok) {
-              const mapped = mapAgentDesktopError(res.error?.code);
-              return finish(fail(mapped.code, res.error?.message ?? "press failed", durationMs, mapped.retryable));
+              const formatted = formatAgentDesktopError(res.error, "press failed");
+              return finish(fail(formatted.code, formatted.message, durationMs, formatted.retryable));
             }
             return finish({ ok: true, durationMs });
           }
@@ -888,8 +893,8 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
             });
             const durationMs = Number((performance.now() - started).toFixed(2));
             if (!res.ok) {
-              const mapped = mapAgentDesktopError(res.error?.code);
-              return finish(fail(mapped.code, res.error?.message ?? "scroll failed", durationMs, mapped.retryable));
+              const formatted = formatAgentDesktopError(res.error, "scroll failed");
+              return finish(fail(formatted.code, formatted.message, durationMs, formatted.retryable));
             }
             return finish({ ok: true, durationMs });
           }

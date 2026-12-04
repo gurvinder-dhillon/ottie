@@ -8,6 +8,12 @@ export interface AgentDesktopErrorEnvelope {
   readonly code: string;
   readonly message: string;
   readonly suggestion?: string;
+  readonly recovery?: {
+    readonly strategy?: string;
+    readonly retryable?: boolean;
+    readonly requires_fresh_snapshot?: boolean;
+  };
+  readonly details?: Readonly<Record<string, unknown>>;
   readonly disposition?: {
     readonly delivery?: string;
     readonly retry?: string;
