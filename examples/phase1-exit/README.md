@@ -31,13 +31,14 @@ Each of the ten automations (PH1-T19) lives in `examples/reference/<id>/` with a
   "targets": ["web", "macos"],
   "tests": {
     "ts": ["pnpm", "--filter", "reference-invoice-entry", "test"],
-    "py": ["uv", "run", "pytest", "examples/reference/invoice-entry/python"]
+    "py": ["uv", "run", "--all-packages", "pytest", "examples/reference/invoice-entry/python"]
   }
 }
 ```
 
 - `id` matches the folder name. `targets` are `web`, `macos`, `windows` and `linux`.
 - `tests` holds one command per SDK, as an argument array. It runs from the repository root, never through a shell.
+- Python commands use `uv run --all-packages`, which installs the workspace's Python packages (the SDK) first. They pass in a fresh checkout without a prior `uv sync`.
 - An invalid `automation.json` fails the suite; it is never skipped.
 
 Where each target is checked:

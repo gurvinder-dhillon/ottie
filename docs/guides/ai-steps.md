@@ -151,7 +151,7 @@ To try AI steps on your laptop without an API key, `@taskwright/llm-agent-cli` r
 
 | `agent` | Runs | How it is kept to answering only | Checked |
 | --- | --- | --- | --- |
-| `claude-code` | `claude -p --output-format json --json-schema …` | `--tools ""`, `--strict-mcp-config`, `--no-session-persistence` | `claude --help`; flags accepted live (the call stopped at an expired login) |
+| `claude-code` | `claude -p --output-format json --json-schema …` | `--tools ""`, `--strict-mcp-config`, `--no-session-persistence` | live call, 2026-12-03 |
 | `codex` | `codex exec --output-schema … -o …` | `--sandbox read-only`, `--ephemeral` | Codex docs only |
 | `gemini` | `gemini -p … --output-format json` | `--approval-mode default` (no tool runs without a person) | Gemini CLI docs only |
 | `antigravity` | `agy --print … --output-format json --json-schema …` | `--mode plan`, `--disable-slash-commands` | live call, 2026-12-03 |

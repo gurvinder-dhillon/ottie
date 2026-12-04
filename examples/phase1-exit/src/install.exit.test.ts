@@ -24,7 +24,7 @@ describe("E3 clean installs", () => {
   it(`PyPI, on ${os}`, (ctx) => {
     const module = process.env["TASKWRIGHT_ALPHA_PY_IMPORT"];
     if (pypiReqs.length === 0 || !module) {
-      pending(ctx, "E3", `pypi/${os}`, "no Python release to install yet (PH1-T01, #49 and PH1-T21, #37)");
+      pending(ctx, "E3", `pypi/${os}`, "no Python release to install yet (PH1-T21, #37; the name is PH1-T26, #97)");
       return;
     }
     const smoke = `import ${module}\nprint("imported ${module}")\n`;

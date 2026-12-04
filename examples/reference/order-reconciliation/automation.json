@@ -4,6 +4,6 @@
   "targets": ["web"],
   "tests": {
     "ts": ["pnpm", "--filter", "reference-automations", "exec", "vitest", "run", "order-reconciliation/ts/flow.test.ts"],
-    "py": ["uv", "run", "pytest", "examples/reference/order-reconciliation/python/test_flow.py"]
+    "py": ["uv", "run", "--all-packages", "pytest", "examples/reference/order-reconciliation/python/test_flow.py"]
   }
 }
