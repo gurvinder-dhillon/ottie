@@ -873,12 +873,55 @@ export function createPlaywrightProvider(opts: PlaywrightProviderOptions = {}): 
         } else {
           text = action.text;
         }
+        const before = page.url();
         await page.mouse.click(action.x, action.y);
-        if (isSecretRef(action.text)) {
-          // The field that now has focus received a secret: redacted screenshots hide it (Threat Model T1).
-          await page.evaluate(() => document.activeElement?.setAttribute("data-tw-sensitive", "true"));
+        // Type only into a text field on the same page: a click that submitted a form or followed a link must never be
+        // followed by keystrokes, least of all a secret's, into whatever page loads next (Threat Model T1).
+        const where = `(${action.x}, ${action.y})`;
+        const navigated = () =>
+          done(
+            fail(
+              "ELEMENT_NOT_ACTIONABLE",
+              `the click at ${where} navigated the page (to ${page.url()}); nothing was typed`,
+              ms(),
+              false,
+            ),
+          );
+        if (page.url() !== before) return navigated();
+        let editable: boolean;
+        try {
+          editable = await page.evaluate((secret) => {
+            const el = document.activeElement as HTMLElement | null;
+            const ok =
+              !!el &&
+              (el.isContentEditable ||
+                el.tagName === "TEXTAREA" ||
+                (el.tagName === "INPUT" &&
+                  !["button", "submit", "reset", "checkbox", "radio", "file", "image", "range", "color"].includes(
+                    ((el as HTMLInputElement).type || "text").toLowerCase(),
+                  )));
+            // The field that received a secret is hidden in redacted screenshots.
+            if (ok && secret) el?.setAttribute("data-tw-sensitive", "true");
+            return ok;
+          }, isSecretRef(action.text));
+        } catch (error) {
+          if (/context was destroyed|navigat/i.test(error instanceof Error ? error.message : String(error))) {
+            return navigated();
+          }
+          throw error;
+        }
+        if (!editable) {
+          return done(
+            fail(
+              "ELEMENT_NOT_ACTIONABLE",
+              `no text field has focus after the click at ${where}; nothing was typed`,
+              ms(),
+              false,
+            ),
+          );
         }
         await page.keyboard.type(text);
+        if (page.url() !== before) return navigated();
         return done({ ok: true, durationMs: ms() });
       } catch (error) {
         return done(fail("INTERNAL_ERROR", error instanceof Error ? error.message : String(error), ms(), false));
