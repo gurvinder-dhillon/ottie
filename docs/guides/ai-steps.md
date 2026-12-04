@@ -14,6 +14,8 @@ Taskwright uses AI in two places, and they are paid for differently.
 | Who calls the model | The coding agent, on your own login | The flow, through the project's model provider |
 | Cost | Your coding agent's plan; Taskwright makes no model call | Each call, on your API key, cloud account or local model |
 
+Both SDKs have them: TypeScript with Zod schemas, and [Python with Pydantic models](#ai-steps-in-python).
+
 Everything else in a flow, the clicks, typing and API calls, runs without a model: selectors come from the lockfile, and healing tries free strategies first. A run that uses no AI step reports `model_calls: 0`.
 
 ## Write an AI step
@@ -165,6 +167,34 @@ To try AI steps on your laptop without an API key, `@taskwright/llm-agent-cli` r
 - **What is counted:** calls and, for Claude Code, tokens. No cost is reported: your agent's plan pays.
 - **Privacy:** some agents take the prompt as a command-line argument, which other users of the same machine can see in the process list. The input is masked of secrets first, as always.
 
-## Coming next
+## AI steps in Python
 
-- **Python:** `ctx.ai.extract` with Pydantic models, through the same providers.
+The Python SDK has the same steps, with Pydantic models. The model call happens in the kernel, so Python flows use the same providers, masking, budget and `model.called` events as TypeScript ones, and the model is asked exactly the same thing.
+
+```python
+from typing import Literal
+
+from pydantic import BaseModel
+from taskwright import workflow
+
+
+class Invoice(BaseModel):
+    number: str
+    total: float
+    currency: Literal["EUR", "USD"]
+
+
+@workflow(id="finance.read-invoice")
+def read_invoice(ctx, data):
+    route = ctx.ai.classify("route", input=data["email"], labels=["invoice", "complaint", "other"])
+    if route.label != "invoice":
+        return {"skipped": route.label}
+    invoice = ctx.ai.extract("read-invoice", input=data["email"], schema=Invoice, min_confidence=0.8)
+    return invoice.data.model_dump()  # invoice.data is an Invoice instance
+```
+
+- **`extract(name, *, input, schema)`** returns `Extracted(data, confidence)`. `schema` is a Pydantic model, or any type Pydantic validates, such as `list[Invoice]`. An answer that does not match raises `AiOutputError`, and the call is still counted.
+- **`classify(name, *, input, labels)`** returns `Classified(label, confidence)`.
+- **Options for both:** `instructions`, `model`, `min_confidence` (`LowConfidenceError` below it) and `max_output_tokens`.
+- **Errors from the kernel:** `LlmUnavailableError` when no provider is configured, and `ModelCallBudgetError` when the run has used its budget.
+- **Async:** with `AsyncRuntime`, `await ctx.ai.extract(...)`.

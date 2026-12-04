@@ -21,6 +21,7 @@ from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from typing import Any, Generic, TypeVar
 
+from ._ai import _Ai
 from ._errors import InputMismatchError, InputValidationError, PostConditionError
 from ._kernel import AsyncKernelProcess, KernelProcess, Transport
 from ._protocol import (
@@ -211,6 +212,7 @@ class FlowContext:
         self.web = _Web(self)
         self.desktop = _Desktop(self)
         self.secrets = secrets
+        self.ai = _Ai(self)
 
     def _result(self, coro: Coroutine[Any, Any, Any]) -> Any:
         return coro if self._async else _drive(coro)

@@ -5,7 +5,7 @@
 
 import { performance } from "node:perf_hooks";
 import { findLlmService, z } from "@taskwright/protocol";
-import type { LlmGenerateResult, RunEventInput, ServiceLookup } from "@taskwright/protocol";
+import type { LlmGenerateRequest, LlmGenerateResult, RunEventInput, ServiceLookup } from "@taskwright/protocol";
 import type { Json } from "@taskwright/journal";
 import type { FlowContext } from "./workflow.js";
 
@@ -102,15 +102,21 @@ export interface FlowAi {
   classify<const L extends string>(name: string, options: ClassifyOptions<L>): Promise<Classified<L>>;
 }
 
-export interface AiDeps {
+/** What one model call needs from its host: the TypeScript runtime, or the kernel serving the Python SDK. */
+export interface ModelCallDeps {
   readonly services: ServiceLookup;
   readonly mask: (text: string) => string;
-  readonly step: FlowContext["step"];
   readonly recordEvent: (event: RunEventInput) => Promise<unknown>;
   /** Model calls this run has made so far, over all its attempts. */
   readonly modelCalls: () => Promise<number>;
   readonly budget: number;
 }
+
+export interface AiDeps extends ModelCallDeps {
+  readonly step: FlowContext["step"];
+}
+
+export type AiStepKind = "extract" | "classify";
 
 const CONFIDENCE = z.number().min(0).max(1);
 
@@ -122,62 +128,83 @@ const CLASSIFY_SYSTEM =
   'You classify the input. Answer with JSON that matches the schema exactly: put the one best label in "label", and ' +
   'set "confidence" to a number from 0 to 1: how sure you are that the label is right.';
 
+const SCHEMA_NAME: Record<AiStepKind, string> = { extract: "extraction", classify: "classification" };
+const SYSTEM: Record<AiStepKind, string> = { extract: EXTRACT_SYSTEM, classify: CLASSIFY_SYSTEM };
+
+/**
+ * The request an AI step sends: the same for both SDKs, so Python and TypeScript ask the model the same thing. The
+ * input and instructions are not masked yet; `callModel` masks them.
+ */
+export function aiRequest(
+  kind: AiStepKind,
+  options: { input: string | Json; instructions?: string; model?: string; maxOutputTokens?: number },
+  schema: Record<string, unknown>,
+): LlmGenerateRequest {
+  return {
+    system: options.instructions ? `${SYSTEM[kind]}\n\n${options.instructions}` : SYSTEM[kind],
+    prompt: typeof options.input === "string" ? options.input : JSON.stringify(options.input, null, 2),
+    schema,
+    schemaName: SCHEMA_NAME[kind],
+    ...(options.model ? { model: options.model } : {}),
+    ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
+  };
+}
+
+/**
+ * One model call for step `step`: checks there is a provider and budget left, masks the request, calls the `llm`
+ * service, and records `model.called` (counted, with tokens and cost) or `model.failed` (not counted).
+ */
+export async function callModel(
+  deps: ModelCallDeps,
+  step: string,
+  request: LlmGenerateRequest,
+): Promise<LlmGenerateResult> {
+  const llm = findLlmService(deps.services);
+  if (!llm) throw new AiProviderMissingError();
+  if ((await deps.modelCalls()) >= deps.budget) throw new ModelCallBudgetError(step, deps.budget);
+  const masked: LlmGenerateRequest = {
+    ...request,
+    prompt: deps.mask(request.prompt),
+    ...(request.system !== undefined ? { system: deps.mask(request.system) } : {}),
+  };
+  const started = performance.now();
+  let result: LlmGenerateResult;
+  try {
+    result = await llm.generateObject(masked);
+  } catch (error) {
+    await deps.recordEvent({
+      type: "model.failed",
+      step,
+      duration_ms: performance.now() - started,
+      error: deps.mask(error instanceof Error ? error.message : String(error)) || "model call failed",
+    });
+    throw error;
+  }
+  // The call happened and was paid for, whatever the answer: count it before anyone validates it.
+  await deps.recordEvent({
+    type: "model.called",
+    step,
+    model: result.model,
+    duration_ms: performance.now() - started,
+    ...(result.usage?.inputTokens !== undefined ? { input_tokens: result.usage.inputTokens } : {}),
+    ...(result.usage?.outputTokens !== undefined ? { output_tokens: result.usage.outputTokens } : {}),
+    ...(result.costUsd !== undefined ? { cost_usd: result.costUsd } : {}),
+  });
+  return result;
+}
+
 export function createAi(deps: AiDeps): FlowAi {
-  const run = async (
-    name: string,
-    options: AiStepOptions,
-    answer: z.ZodType,
-    system: string,
-    schemaName: string,
-  ): Promise<Json> => {
+  const run = async (name: string, options: AiStepOptions, answer: z.ZodType, kind: AiStepKind): Promise<Json> => {
     if (options.minConfidence !== undefined && !CONFIDENCE.safeParse(options.minConfidence).success) {
       throw new Error(`minConfidence must be a number from 0 to 1 (step "${name}" has ${options.minConfidence})`);
     }
     // The JSON Schema of what the model must produce: the schema's input side, since the SDK then parses it.
-    const schema = z.toJSONSchema(answer, { io: "input" }) as Record<string, unknown>;
-    const prompt = deps.mask(
-      typeof options.input === "string" ? options.input : JSON.stringify(options.input, null, 2),
-    );
-    const instructions = options.instructions ? `${system}\n\n${deps.mask(options.instructions)}` : system;
+    const request = aiRequest(kind, options, z.toJSONSchema(answer, { io: "input" }) as Record<string, unknown>);
 
     return deps.step(
       name,
       async () => {
-        const llm = findLlmService(deps.services);
-        if (!llm) throw new AiProviderMissingError();
-        if ((await deps.modelCalls()) >= deps.budget) throw new ModelCallBudgetError(name, deps.budget);
-
-        const started = performance.now();
-        let result: LlmGenerateResult;
-        try {
-          result = await llm.generateObject({
-            system: instructions,
-            prompt,
-            schema,
-            schemaName,
-            ...(options.model ? { model: options.model } : {}),
-            ...(options.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
-          });
-        } catch (error) {
-          await deps.recordEvent({
-            type: "model.failed",
-            step: name,
-            duration_ms: performance.now() - started,
-            error: deps.mask(error instanceof Error ? error.message : String(error)) || "model call failed",
-          });
-          throw error;
-        }
-        // The call happened and was paid for, whatever the answer: count it before validating.
-        await deps.recordEvent({
-          type: "model.called",
-          step: name,
-          model: result.model,
-          duration_ms: performance.now() - started,
-          ...(result.usage?.inputTokens !== undefined ? { input_tokens: result.usage.inputTokens } : {}),
-          ...(result.usage?.outputTokens !== undefined ? { output_tokens: result.usage.outputTokens } : {}),
-          ...(result.costUsd !== undefined ? { cost_usd: result.costUsd } : {}),
-        });
-
+        const result = await callModel(deps, name, request);
         const parsed = answer.safeParse(result.object);
         if (!parsed.success) {
           throw new AiOutputError(
@@ -199,12 +226,12 @@ export function createAi(deps: AiDeps): FlowAi {
   return {
     async extract<S extends z.ZodType>(name: string, options: ExtractOptions<S>) {
       const answer = z.object({ data: options.schema, confidence: CONFIDENCE });
-      return (await run(name, options, answer, EXTRACT_SYSTEM, "extraction")) as unknown as Extracted<z.output<S>>;
+      return (await run(name, options, answer, "extract")) as unknown as Extracted<z.output<S>>;
     },
     async classify<const L extends string>(name: string, options: ClassifyOptions<L>) {
       if (options.labels.length === 0) throw new Error(`classify step "${name}" needs at least one label`);
       const answer = z.object({ label: z.enum(options.labels as [L, ...L[]]), confidence: CONFIDENCE });
-      return (await run(name, options, answer, CLASSIFY_SYSTEM, "classification")) as unknown as Classified<L>;
+      return (await run(name, options, answer, "classify")) as unknown as Classified<L>;
     },
   };
 }

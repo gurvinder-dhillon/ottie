@@ -8,6 +8,7 @@ import { z } from "zod";
 import { ActionRequestSchema } from "./actions.js";
 import { JournalRunIdSchema, JournalStepNameSchema } from "./rpc.js";
 import { RunEventSchema } from "./events.js";
+import { LlmGenerateResultSchema } from "./llm.js";
 
 /** Bumped when a client must change; the client checks it in `kernel/hello`. */
 export const KERNEL_PROTOCOL_VERSION = "0.1.0";
@@ -26,6 +27,8 @@ export const KERNEL_METHODS = {
   LOCATOR_WAIT_FOR: "locator/waitFor",
   LOCATOR_TEXT_CONTENT: "locator/textContent",
   LOCATOR_COUNT: "locator/count",
+  /** One model call for an AI step (PH1-T17): the kernel holds the provider, the masking and the run's budget. */
+  AI_GENERATE: "ai/generate",
 } as const;
 
 export const KernelHelloParamsSchema = z.object({
@@ -112,6 +115,21 @@ export const LocatorWaitForParamsSchema = LocatorBaseSchema.extend({
 export const LocatorTextContentResultSchema = z.object({ text: z.string() });
 export const LocatorCountResultSchema = z.object({ count: z.number().int().min(0) });
 
+export const AiGenerateParamsSchema = z.object({
+  runId: JournalRunIdSchema,
+  step: JournalStepNameSchema,
+  /** Which AI step: the kernel adds the same instructions the TypeScript SDK uses. */
+  kind: z.enum(["extract", "classify"]),
+  /** What to work on: text, or a JSON value. The kernel masks it before it leaves the process. */
+  input: z.union([z.string(), z.json()]),
+  instructions: z.string().optional(),
+  /** The JSON Schema of the answer (`{ data, confidence }` or `{ label, confidence }`); the client validates it. */
+  schema: z.record(z.string(), z.unknown()),
+  model: z.string().min(1).optional(),
+  maxOutputTokens: z.number().int().positive().optional(),
+});
+export const AiGenerateResultSchema = LlmGenerateResultSchema;
+
 /** Error codes a client can act on (JSON-RPC `error.data.code`). */
 export const KernelErrorCodeSchema = z.enum([
   "LOCATOR_TIMEOUT",
@@ -122,6 +140,9 @@ export const KernelErrorCodeSchema = z.enum([
   "RUN_LEASED",
   "LEASE_LOST",
   "INVALID",
+  /** AI steps: no model provider is configured, or the run used its model-call budget (PH1-T17). */
+  "LLM_UNAVAILABLE",
+  "MODEL_CALL_BUDGET",
 ]);
 export type KernelErrorCode = z.infer<typeof KernelErrorCodeSchema>;
 
@@ -141,5 +162,6 @@ export const KernelRpcRequestSchema = z.discriminatedUnion("method", [
   request(KERNEL_METHODS.LOCATOR_WAIT_FOR, LocatorWaitForParamsSchema),
   request(KERNEL_METHODS.LOCATOR_TEXT_CONTENT, LocatorBaseSchema),
   request(KERNEL_METHODS.LOCATOR_COUNT, LocatorBaseSchema),
+  request(KERNEL_METHODS.AI_GENERATE, AiGenerateParamsSchema),
 ]);
 export type KernelRpcRequest = z.infer<typeof KernelRpcRequestSchema>;
