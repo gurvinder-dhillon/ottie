@@ -2,6 +2,10 @@
 
 A minimal, zero-dependency native AppKit application (`TaskwrightFixture.app`, bundle ID `dev.taskwright.fixture.macos`) used by `@taskwright/provider-agent-desktop` for local macOS Provider TCK and integration tests.
 
+**One registered copy (#196).** Every worktree builds its own copy under the same bundle ID, and `agent-desktop launch` takes only a bundle ID or a name, not a path. `buildMacosFixtureApp()` therefore unregisters every other copy from LaunchServices (including those of removed worktrees) and registers the one it built, so a test never launches a stale copy that shows no window. Tests build it while holding the desktop lock (`lock.mjs`).
+
+**Permissions.** Accessibility for everything; Screen Recording only for screenshots. Without Screen Recording, the macOS TCK reports its screenshot check as not proven and passes the other checks.
+
 ## Why a dedicated fixture app?
 
 Per `AGENTS.md`, desktop automation tests may only drive apps they launch themselves (`launch --no-attach`) and must close them in a `finally` block. A dedicated fixture app guarantees tests never collide with apps the developer already has open (such as TextEdit or Calculator).

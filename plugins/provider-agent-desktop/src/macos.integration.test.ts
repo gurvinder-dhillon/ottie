@@ -73,6 +73,8 @@ describe.skipIf(process.platform !== "darwin")(
 
     let fixture: BuiltFixture;
     let tckReport: TckReport | undefined;
+    /** Screenshots need Screen Recording; everything else needs only Accessibility (agent-desktop's macOS guide). */
+    let screenRecording = "unknown";
 
     beforeAll(async () => {
       const mod = (await import(pathToFileURL(fixtureBuildPath).href)) as {
@@ -83,6 +85,7 @@ describe.skipIf(process.platform !== "darwin")(
       const probe = createAgentDesktopProvider();
       try {
         const perms = await probe.getPermissions();
+        screenRecording = perms.screenRecording;
         if (perms.accessibility !== "granted") {
           throw new Error(
             `macOS Accessibility permission is "${perms.accessibility}". ` +
@@ -146,8 +149,22 @@ describe.skipIf(process.platform !== "darwin")(
 
       const report = await runProviderTck(adapter);
       tckReport = report;
-      expect(report.passed, formatTckReport(report)).toBe(true);
-      expect(report.passedCount).toBe(8);
+      if (screenRecording !== "granted") {
+        // The one check that needs Screen Recording may fail only for that reason; every other check must pass.
+        const failed = report.checks.filter((c) => !c.passed);
+        expect(
+          failed.map((c) => c.id),
+          formatTckReport(report),
+        ).toEqual(["screenshot-capture"]);
+        expect(failed[0]?.error).toMatch(/Screen Recording/);
+        console.warn(
+          `[macOS TCK] screenshot-capture not proven: Screen Recording is "${screenRecording}" for the app running ` +
+            "these tests (System Settings > Privacy & Security > Screen Recording). The other 7 checks passed.",
+        );
+      } else {
+        expect(report.passed, formatTckReport(report)).toBe(true);
+        expect(report.passedCount).toBe(8);
+      }
       // Headless: screenshots are checked; coordinate actions need the headed opt-in (the test below) (PH1-T07).
       expect(report.checks.filter((c) => c.skipped).map((c) => c.id)).toEqual(["coordinate-actions"]);
 
@@ -278,7 +295,11 @@ describe.skipIf(process.platform !== "darwin")(
 
         // Record frontmost app info if report path is set.
         expect(frontBefore).toBeTruthy();
-        expect(tckReport?.passed ?? true).toBe(true);
+        // The TCK passed, or failed only its screenshot check for want of Screen Recording (see the TCK test).
+        const tckFailures = (tckReport?.checks ?? []).filter((c) => !c.passed).map((c) => c.id);
+        expect(
+          screenRecording === "granted" ? tckFailures : tckFailures.filter((id) => id !== "screenshot-capture"),
+        ).toEqual([]);
       } finally {
         await provider.dispose?.();
       }

@@ -40,6 +40,31 @@ const INFO_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
 </plist>
 `;
 
+const LSREGISTER =
+  "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
+
+/** Every fixture copy LaunchServices knows about (a removed worktree's copy stays registered until unregistered). */
+export function registeredFixtureCopies() {
+  if (!existsSync(LSREGISTER)) return [];
+  const dump = execFileSync(LSREGISTER, ["-dump"], { encoding: "utf8", maxBuffer: 512 * 1024 * 1024 });
+  const pattern = new RegExp(`^path:\\s+(.*/${MACOS_FIXTURE_APP_NAME}\\.app)(?:\\s+\\(0x[0-9a-f]+\\))?\\s*$`, "gm");
+  return [...new Set([...dump.matchAll(pattern)].map((m) => m[1]))];
+}
+
+/**
+ * Registers this build with LaunchServices, and unregisters every other copy of the fixture (#196). Every worktree
+ * builds its own copy under the same bundle id, and `agent-desktop launch` takes only a bundle id or name, so with
+ * several copies registered macOS may start a stale one, or one whose folder is gone, which then shows no window.
+ * Only fixture entries are touched. Tests call this while holding the desktop lock (lock.mjs).
+ */
+function registerOnlyThisCopy() {
+  if (!existsSync(LSREGISTER)) return;
+  for (const path of registeredFixtureCopies()) {
+    if (path !== APP_BUNDLE_PATH) execFileSync(LSREGISTER, ["-u", path], { stdio: "ignore" });
+  }
+  execFileSync(LSREGISTER, ["-f", APP_BUNDLE_PATH], { stdio: "ignore" });
+}
+
 /**
  * Compiles the native macOS AppKit fixture app into `.build/TaskwrightFixture.app`.
  * Skips recompilation when the binary is newer than `InvoiceFixture.swift`.
@@ -60,12 +85,7 @@ export function buildMacosFixtureApp({ force = false } = {}) {
     });
   }
 
-  // Register the bundle with LaunchServices so `agent-desktop launch <bundleId>` resolves it.
-  const lsregister =
-    "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
-  if (existsSync(lsregister)) {
-    execFileSync(lsregister, ["-f", APP_BUNDLE_PATH], { stdio: "ignore" });
-  }
+  registerOnlyThisCopy();
 
   return {
     appName: MACOS_FIXTURE_APP_NAME,
