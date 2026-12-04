@@ -1,0 +1,9 @@
+{
+  "id": "inventory-restock-alert",
+  "title": "Detect low-stock SKUs in an inventory table and submit restock orders",
+  "targets": ["web"],
+  "tests": {
+    "ts": ["pnpm", "--filter", "reference-automations", "exec", "vitest", "run", "inventory-restock-alert/ts/flow.test.ts"],
+    "py": ["uv", "run", "pytest", "examples/reference/inventory-restock-alert/python/test_flow.py"]
+  }
+}
