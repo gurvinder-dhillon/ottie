@@ -34,7 +34,7 @@ The packages are not on npm or PyPI yet (PH1-T21; the name is PH1-T26). Everythi
 - **VEX:** a finding that does not affect Taskwright is recorded in [`security/vex.openvex.json`](https://github.com/gurvinder-dhillon/taskwright/blob/main/security/vex.openvex.json) (OpenVEX) and does not fail the scan. Every `not_affected` statement needs a justification; the script refuses one without.
 - **New vulnerabilities in unchanged dependencies** are caught by the weekly run.
 
-Run it yourself (after `pnpm build`; it downloads the two tools once):
+Run it yourself (after `pnpm build`; it downloads the two tools once). Grype's vulnerability database, several GB, is kept in the tools folder too (`<tools>/grype-db`), not in `~/Library/Caches`; delete the folder to free the space:
 
 ```bash
 node scripts/supply-chain.mjs --install-tools .supply-chain-tools

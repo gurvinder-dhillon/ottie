@@ -80,6 +80,7 @@ uv sync --all-packages && uv run pytest             # Python tests (--all-packag
 uv run python python/taskwright/scripts/generate_protocol.py  # regenerate the Python SDK's protocol models (--check in tests)
 uv run ruff check python scripts                    # Python lint
 node scripts/supply-chain.mjs --out .supply-chain --tools <dir>  # SBOMs, scan, checksums (PH1-T23; --install-tools <dir> first)
+node scripts/clean-local.mjs [--yes]               # list (or remove) test leftovers on this machine (#198)
 python3 scripts/roadmap/gen_roadmap.py              # regenerate the roadmap from the issue spec
 node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates
 npx prettier@3.10.1 --check .                       # formatting
@@ -109,6 +110,18 @@ Several agents (and people) may work on this repository at the same time, on one
 - **Unit, browser and CLI tests can run side by side:** they use temp folders and free ports.
   - Two full `pnpm test` runs at once compete for CPU. Use `pnpm test --concurrency=4` while another agent is active.
   - Treat a failure that only appears under load as a flake to re-run, never as proof. The PR's CI run is the verdict.
+
+## Leave the machine clean
+
+Tests and tools run on a developer's own Mac, so they write nothing outside the repository except:
+
+- temp folders, removed by the test that made them, also when it fails;
+- the shared caches the repository needs: the pnpm store, the uv cache, Playwright's browsers;
+- the fixture app's single LaunchServices registration (`fixtures/macos-app/build.mjs` keeps one, #196);
+- the desktop lock in `~/.taskwright` while a macOS test runs. macOS tests run agent-desktop with a throwaway `AGENT_DESKTOP_HOME`, so nothing lands in `~/.agent-desktop` (#198);
+- downloaded tools, such as Syft and Grype, and Grype's database, in the folder you give them.
+
+After removing a worktree, or when a run was killed, run `node scripts/clean-local.mjs` to see what is left, then `node scripts/clean-local.mjs --yes` to remove it. A new test or tool that writes anywhere else needs a reason in its PR.
 
 ## Git and pull requests
 

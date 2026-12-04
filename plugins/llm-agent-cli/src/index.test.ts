@@ -171,7 +171,9 @@ describe("@taskwright/llm-agent-cli (PH1-T17)", () => {
   });
 
   it("explains a missing agent, a failed call, an answer with no JSON, and a timeout", async () => {
-    const empty = { ...process.env, PATH: mkdtempSync(join(tmpdir(), "tw-no-agents-")), CI: "" };
+    const emptyDir = mkdtempSync(join(tmpdir(), "tw-no-agents-"));
+    cleanup.push(() => rmSync(emptyDir, { recursive: true, force: true }));
+    const empty = { ...process.env, PATH: emptyDir, CI: "" };
     await expect(createLlmService({ options: { agent: "codex" }, env: empty }).generateObject(request)).rejects.toThrow(
       '"codex" is not installed or not on PATH',
     );
