@@ -9,7 +9,7 @@ import { EXECUTOR_SERVICE, journalExecutorPlugin } from "@taskwright/journal";
 import { definePlugin } from "@taskwright/protocol";
 import type { DefinedPlugin, DriverProvider, PluginFactory, SecretStoreProvider } from "@taskwright/protocol";
 import { createEnvSecretsPlugin } from "@taskwright/secrets-env";
-import { DEFAULT_JOURNAL_PATH, resolveEnvironmentProfile } from "./config.js";
+import { DEFAULT_JOURNAL_PATH, modelCallBudgetSetting, resolveEnvironmentProfile } from "./config.js";
 import { DriverNotInstalledError } from "./library.js";
 import { loadConfiguredPlugins } from "./plugin-loader.js";
 import { createRuntime } from "./runtime.js";
@@ -46,6 +46,8 @@ export interface LocalRuntimeOptions {
   readonly environment?: string;
   /** Write a trace bundle for every run, under `trace.dir`. */
   readonly trace?: TraceOptions;
+  /** At most this many model calls per run (AI steps); default: `settings.modelCallBudget` in config, else 50. */
+  readonly modelCallBudget?: number;
   /** Additional plugins to register on top of any plugins declared in `taskwright.config.json`. */
   readonly plugins?: readonly DefinedPlugin[];
   /** Driver id for `ctx.web` (default `playwright`). */
@@ -172,6 +174,7 @@ export async function createLocalRuntime(options: LocalRuntimeOptions = {}): Pro
       });
     };
 
+    const budget = options.modelCallBudget ?? modelCallBudgetSetting(resolved.settings);
     const inner = createRuntime({
       kernel,
       project,
@@ -179,6 +182,7 @@ export async function createLocalRuntime(options: LocalRuntimeOptions = {}): Pro
       ...(options.webDriver !== undefined ? { webDriver: options.webDriver } : {}),
       ...(options.desktopDriver !== undefined ? { desktopDriver: options.desktopDriver } : {}),
       ...(options.trace !== undefined ? { trace: options.trace } : {}),
+      ...(budget !== undefined ? { modelCallBudget: budget } : {}),
       ensureDriver,
     });
 

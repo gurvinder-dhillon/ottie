@@ -1,0 +1,57 @@
+{
+  "name": "@taskwright/llm-ai-sdk",
+  "version": "0.0.0",
+  "description": "Model provider plugin for Taskwright AI steps, on the Vercel AI SDK: Anthropic, OpenAI, Google, AWS Bedrock, Azure, GitHub Models, Ollama and any OpenAI-compatible server (PH1-T17)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "plugins/llm-ai-sdk"
+  },
+  "keywords": [
+    "taskwright",
+    "taskwright-plugin",
+    "llm",
+    "ai-sdk",
+    "rpa",
+    "automation"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@ai-sdk/amazon-bedrock": "5.0.145",
+    "@ai-sdk/anthropic": "4.0.106",
+    "@ai-sdk/azure": "4.0.129",
+    "@ai-sdk/google": "4.0.122",
+    "@ai-sdk/openai": "4.0.121",
+    "@ai-sdk/openai-compatible": "3.0.93",
+    "@taskwright/protocol": "workspace:*",
+    "ai": "7.0.177",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@taskwright/core": "workspace:*",
+    "@taskwright/journal": "workspace:*",
+    "@taskwright/sdk": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}

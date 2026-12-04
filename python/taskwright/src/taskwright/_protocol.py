@@ -183,6 +183,7 @@ class Type(StrEnum):
     action_completed = "action.completed"
     action_failed = "action.failed"
     model_called = "model.called"
+    model_failed = "model.failed"
     action_healed = "action.healed"
     heal_accepted = "heal.accepted"
     heal_rejected = "heal.rejected"

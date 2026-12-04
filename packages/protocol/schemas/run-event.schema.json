@@ -20,6 +20,7 @@
         "action.completed",
         "action.failed",
         "model.called",
+        "model.failed",
         "action.healed",
         "heal.accepted",
         "heal.rejected",

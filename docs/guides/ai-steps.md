@@ -1,0 +1,143 @@
+---
+title: "AI steps and model providers"
+---
+
+<Badge type="info" text="Guide" /> <Badge type="tip" text="PH1-T17" /> <Badge type="tip" text="CAP-28" /> <Badge type="warning" text="Pre-alpha" />
+
+# AI steps and model providers
+
+Taskwright uses AI in two places, and they are paid for differently.
+
+| | Writing automations | AI steps in a running flow |
+| --- | --- | --- |
+| What | Your coding agent (Claude Code, Codex, opencode, Cursor…) writes the flow, using the authoring MCP server | A step that needs judgement every time it runs: `ctx.ai.extract`, `ctx.ai.classify` |
+| Who calls the model | The coding agent, on your own login | The flow, through the project's model provider |
+| Cost | Your coding agent's plan; Taskwright makes no model call | Each call, on your API key, cloud account or local model |
+
+Everything else in a flow, the clicks, typing and API calls, runs without a model: selectors come from the lockfile, and healing tries free strategies first. A run that uses no AI step reports `model_calls: 0`.
+
+## Write an AI step
+
+```ts
+import { workflow, z } from "@taskwright/sdk";
+
+const Invoice = z.object({ number: z.string(), total: z.number(), currency: z.enum(["EUR", "USD"]) });
+
+export default workflow({
+  id: "finance.read-invoice",
+  input: z.object({ email: z.string() }),
+  async run(ctx, input) {
+    const route = await ctx.ai.classify("route", {
+      input: input.email,
+      labels: ["invoice", "complaint", "other"],
+    });
+    if (route.label !== "invoice") return { skipped: route.label };
+
+    const invoice = await ctx.ai.extract("read-invoice", {
+      input: input.email,
+      schema: Invoice,
+      instructions: "total is the amount due, with tax.",
+      minConfidence: 0.8,
+    });
+    return invoice.data; // typed from the schema: { number: string; total: number; currency: "EUR" | "USD" }
+  },
+});
+```
+
+- **`extract(name, { input, schema })`** returns `{ data, confidence }`. `data` is validated against the Zod schema; an answer that does not match fails the step.
+- **`classify(name, { input, labels })`** returns `{ label, confidence }`, and the label is always one of `labels`.
+- **Options for both:** `instructions` (what the fields mean), `model` (another model of the same provider for this step), `minConfidence` and `maxOutputTokens`.
+- **Confidence** is the model's own estimate, from 0 to 1. It is not a calibrated probability. Use `minConfidence` as a threshold that fails the step, and a post-condition or a person for decisions that matter.
+
+### What every AI step does
+
+- **It is a journaled step.** A resumed or replayed run returns the journaled answer and never pays for the call again.
+- **It is counted.** Each call records a `model.called` event with the model, tokens and, when you configure prices, the cost. They show in `taskwright runs`, the trace viewer and the run summary (`model_calls`, `cost_usd`). A call that fails records `model.failed` and is not counted.
+- **It is limited.** A run makes at most `modelCallBudget` model calls over all its attempts (default 50). A step that would go over fails with `ModelCallBudgetError` instead of spending.
+- **It never sends secrets.** The input and instructions are masked before they leave the process, like errors and traces (Threat Model T1).
+
+## Choose a model provider
+
+Add the provider plugin to `taskwright.config.json`. It wraps the [Vercel AI SDK](https://ai-sdk.dev) (ADR-006).
+
+```bash
+npm install @taskwright/llm-ai-sdk
+```
+
+```json
+{
+  "plugins": [
+    {
+      "package": "@taskwright/llm-ai-sdk",
+      "options": {
+        "provider": "anthropic",
+        "model": "claude-haiku-5-5",
+        "apiKey": { "$secret": "ANTHROPIC_API_KEY" }
+      }
+    }
+  ],
+  "settings": { "modelCallBudget": 20 }
+}
+```
+
+| `provider` | Service | Key, when `apiKey` is not set | Other options |
+| --- | --- | --- | --- |
+| `anthropic` | Anthropic API | `ANTHROPIC_API_KEY` | `baseURL` |
+| `openai` | OpenAI API | `OPENAI_API_KEY` | `baseURL` |
+| `google` | Google Gemini API | `GOOGLE_GENERATIVE_AI_API_KEY` | `baseURL` |
+| `bedrock` | AWS Bedrock | the usual AWS credentials, or `accessKeyId`, `secretAccessKey`, `sessionToken` as secret references | `region` |
+| `azure` | Microsoft Azure OpenAI (`model` is the deployment name) | `AZURE_API_KEY` | `resourceName`, `apiVersion`, `baseURL` |
+| `github` | GitHub Models | `GITHUB_TOKEN` (a token with the `models` permission) | `baseURL` |
+| `ollama` | Ollama on this machine, `http://localhost:11434/v1` | none | `baseURL` |
+| `openai-compatible` | Any OpenAI-compatible server: LM Studio, vLLM, LiteLLM, OpenRouter… | `apiKey` if the server needs one | `baseURL` (required), `name` |
+| `gateway` | Vercel AI Gateway | `AI_GATEWAY_API_KEY` | |
+| `module` | Any other AI SDK provider package, e.g. `@ai-sdk/mistral` (install it in the project) | the package's own | `module`, `factory` |
+
+Every provider also takes `maxRetries` (default 2), `timeoutMs` (default 120 000) and `pricing`.
+
+- **Keys:** `apiKey` is always a `{ "$secret": "NAME" }` reference, resolved by the secrets service (environment variables by default, or the keychain or a vault). A literal key in the config is refused.
+- **Free and private:** with `ollama` or `openai-compatible`, nothing leaves your network, and calls cost nothing.
+
+### Costs and budgets
+
+- **Prices:** Taskwright never guesses prices; they change too often. To see costs, add yours per model:
+
+  ```json
+  "pricing": { "claude-haiku-5-5": { "inputPerMTok": 1, "outputPerMTok": 5 } }
+  ```
+
+- **Budget per environment:** `modelCallBudget` is a setting, so an environment profile can change it. `0` turns AI steps off, for example in `prod` until a flow has been reviewed:
+
+  ```json
+  "environments": { "prod": { "settings": { "modelCallBudget": 0 } } }
+  ```
+
+- **Keep calls few:** extract several fields in one `extract` call rather than one call per field, and start with a small, cheap model.
+
+## Test flows that use AI steps
+
+Tests should not call a live model. Register an `llm` provider that replays recorded answers:
+
+```ts
+import { LLM_CONTRACT_VERSION, LLM_SERVICE, defineService, definePlugin } from "@taskwright/protocol";
+
+const answers = [{ object: { label: "invoice", confidence: 0.97 } }];
+const recordedLlm = definePlugin({
+  id: "recorded-llm",
+  provides: {
+    services: [
+      defineService(LLM_SERVICE, LLM_CONTRACT_VERSION, {
+        generateObject: async () => ({ model: "recorded:model", ...answers.shift() }),
+      }),
+    ],
+  },
+});
+// createLocalRuntime({ plugins: [recordedLlm] }), or kernel.registerPlugin(recordedLlm)
+```
+
+Taskwright's own tests do the same: the SDK with recorded answers, and each provider with recorded HTTP responses.
+
+## Coming next
+
+- **Coding-agent CLIs as a provider, for local development:** Claude Code, Codex, Gemini CLI or Antigravity, opencode, pi, GitHub Copilot CLI and Cursor, run under your own login, so you can try AI steps on your laptop without an API key.
+- **Python:** `ctx.ai.extract` with Pydantic models, through the same providers.

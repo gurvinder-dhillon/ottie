@@ -17,6 +17,8 @@ export const RunEventTypeSchema = z.enum([
   "action.completed",
   "action.failed",
   "model.called",
+  /** An AI step's model call failed (provider error, timeout); not counted in `model_calls` (PH1-T17). */
+  "model.failed",
   /** Healing (PH1-T03): a broken selector was matched through its lockfile fingerprint. */
   "action.healed",
   /** The heal's step passed its postCondition: the heal counts (ADR-005 §7). */

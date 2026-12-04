@@ -4,6 +4,7 @@
 import type { SecretRef, TargetDescriptor, z } from "@taskwright/protocol";
 import type { Json, StepContext } from "@taskwright/journal";
 import type { Locator, LocatorOptions } from "./locator.js";
+import type { FlowAi } from "./ai.js";
 
 export type { Json, StepContext };
 
@@ -101,6 +102,11 @@ export interface FlowContext {
     /** An opaque reference to a named secret; only the driver sees the value, when it types it. */
     ref(name: string): SecretRef;
   };
+  /**
+   * AI steps (PH1-T17): `extract` and `classify`, each a journaled step making one model call through the project's
+   * `llm` provider, counted in the run's `model_calls` and limited by its budget.
+   */
+  readonly ai: FlowAi;
 }
 
 /** A flow, created by `workflow()`. Run it with `createRuntime(...).run(flow, input, { runId })`. */

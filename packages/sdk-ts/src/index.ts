@@ -17,6 +17,7 @@ export type {
 export type { PauseResolution, RunFilter, RunInfo, RunOutcome } from "@taskwright/journal";
 export { journalExecutorPlugin } from "@taskwright/journal";
 export * from "./workflow.js";
+export * from "./ai.js";
 export * from "./locator.js";
 export * from "./runtime.js";
 export * from "./local-runtime.js";

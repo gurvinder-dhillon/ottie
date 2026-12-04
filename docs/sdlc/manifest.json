@@ -59,6 +59,7 @@
       "guides/install.md",
       "guides/from-playwright.md",
       "guides/library-mode.md",
+      "guides/ai-steps.md",
       "guides/orchestrators.md"
     ]
   },
