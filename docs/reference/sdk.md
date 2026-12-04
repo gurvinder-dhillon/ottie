@@ -38,6 +38,16 @@ The run id `ctx.callFlow(name, …)` gives the child of `parentRunId`.
 function childRunId(parentRunId: string, name: string): string;
 ```
 
+### createLocalRuntime
+
+Creates a ready-to-run local Taskwright runtime in one call (PH1-T42):
+loads `taskwright.config.json` plugins/profiles (when present), registers the SQLite journal
+and environment secrets, and loads web/desktop drivers lazily on first use.
+
+```ts
+function createLocalRuntime(options?: LocalRuntimeOptions): Promise<LocalRuntime>;
+```
+
 ### createRuntime
 
 Creates a runtime that runs flows on `kernel`. The kernel must have an executor loaded (`journalExecutorPlugin`
@@ -45,6 +55,77 @@ for the built-in journal) and the drivers the flows use (Playwright for `ctx.web
 
 ```ts
 function createRuntime(options: RuntimeOptions): Runtime;
+```
+
+### loadConfiguredPlugins
+
+Loads plugins declared in `taskwright.config.json` into `kernel`:
+
+- Every package plugin uses the standard `createPlugin(context)` factory
+  (receiving the kernel's lazy masking `secretResolver` and configured
+  `options`) or a default `DefinedPlugin` export.
+- Pinned ADR-003 entries (`PluginConfigEntry`) verify SHA-256 checksums via
+  `kernel.loadPluginFromConfig`.
+- Secrets providers are recognised by the `"secrets"` service they declare
+  (ADR-006); if none was declared after loading configured plugins, falls
+  back to `createEnvSecretsPlugin()`.
+
+```ts
+function loadConfiguredPlugins(
+  kernel: TaskwrightKernel,
+  cwd: string,
+  plugins: readonly TaskwrightPluginSpec[] | undefined,
+): Promise<void>;
+```
+
+### loadProjectConfig
+
+Reads `taskwright.config.json` from `cwd` when present, validating that no
+inline secret values are stored in configuration (Threat Model T1).
+
+```ts
+function loadProjectConfig(cwd: string): TaskwrightConfig;
+```
+
+### resolveEnvironmentProfile
+
+Resolves the active environment profile (`explicitEnv`, config's `environment`, or `dev`),
+returning its project name, environment name, journal path, plugins, and merged settings.
+
+```ts
+function resolveEnvironmentProfile(cwd: string, explicitEnv?: string): ResolvedEnvironmentConfig;
+```
+
+### resolveJournalPath
+
+Resolves the SQLite journal path from `explicitDb`, the active environment profile,
+`taskwright.config.json`, or the default, creating parent directories if needed.
+
+```ts
+function resolveJournalPath(cwd: string, explicitDb?: string, env?: string): string;
+```
+
+### resolvePluginPackage
+
+Where a plugin package resolves from `cwd` (the same rules the loader uses), or `undefined` if it does not.
+
+```ts
+function resolvePluginPackage(pkgName: string, cwd: string): string | undefined;
+```
+
+### resolveRunScope
+
+The project and environment recorded on runs: the config's `name` (or the folder name, made lowercase), and
+`env`, the config's `environment`, or `dev`.
+
+```ts
+function resolveRunScope(
+  cwd: string,
+  env?: string,
+): {
+  project: string;
+  environment: string;
+};
 ```
 
 ### targetName
@@ -88,6 +169,19 @@ class ChildRunFailedError extends Error {
   readonly childStep: string | undefined;
   readonly childError: string;
   constructor(childRunId: string, childStep: string | undefined, childError: string);
+}
+```
+
+### ConfigSecretViolationError
+
+Thrown when `taskwright.config.json` contains a literal secret value instead
+of a `{ "$secret": "NAME" }` reference or a secrets plugin (Threat Model T1).
+
+```ts
+class ConfigSecretViolationError extends Error {
+  readonly configPath: string;
+  readonly fieldPath: string;
+  constructor(configPath: string, fieldPath: string);
 }
 ```
 
@@ -264,6 +358,24 @@ interface DesktopApp {
 interface DesktopLaunchOptions extends LibraryOptions, LaunchOptions {}
 ```
 
+### EnvironmentProfile
+
+Per-environment profile in `taskwright.config.json` (ADR-007 §2.5, PH1-T25).
+Each environment chooses its providers, secrets backend, journal, and non-secret settings.
+
+```ts
+interface EnvironmentProfile {
+  /** Journal path override for this environment (e.g. `.taskwright/staging.db`). */
+  readonly journal?: string;
+  /** Plugins for this environment (replaces top-level `plugins` when given). */
+  readonly plugins?: readonly TaskwrightPluginSpec[];
+  /** Secrets backend plugin for this environment (overrides default env secrets). */
+  readonly secrets?: TaskwrightPluginSpec;
+  /** Non-secret settings for this environment (merged over top-level `settings`). */
+  readonly settings?: Readonly<Record<string, unknown>>;
+}
+```
+
 ### FlowContext
 
 What a flow's `run` function receives.
@@ -370,6 +482,52 @@ A web page opened in library mode. Close it, or declare it with `await using`, t
 interface LibraryPage extends WebPage, AsyncDisposable {}
 ```
 
+### LocalRuntime
+
+A self-contained local runtime created by `createLocalRuntime()`.
+Call `dispose()` or declare with `await using` to close the journal and any loaded drivers.
+
+```ts
+interface LocalRuntime extends Runtime, AsyncDisposable {
+  /** The underlying kernel, for inspecting loaded services/plugins or invoking activities. */
+  readonly kernel: TaskwrightKernel;
+  /** Disposes the kernel, closing the SQLite journal and any loaded drivers. */
+  dispose(): Promise<void>;
+}
+```
+
+### LocalRuntimeOptions
+
+```ts
+interface LocalRuntimeOptions {
+  /** Working directory for `taskwright.config.json` and relative journal paths (default `process.cwd()`). */
+  readonly cwd?: string;
+  /** SQLite journal file path (default: active environment profile's `journal`, or `.taskwright/journal.db`). */
+  readonly journal?: string;
+  /** Custom secret store (overrides default environment secrets). */
+  readonly secrets?: SecretStoreProvider;
+  /** Optional web and desktop drivers, loaded on first use by default. */
+  readonly drivers?: {
+    readonly web?: LocalDriverOption;
+    readonly desktop?: LocalDriverOption;
+  };
+  /** Project name recorded on every run (default: `taskwright.config.json` `name` or folder name). */
+  readonly project?: string;
+  /** Environment profile selected from `taskwright.config.json` (default: config `environment` or `dev`). */
+  readonly environment?: string;
+  /** Write a trace bundle for every run, under `trace.dir`. */
+  readonly trace?: TraceOptions;
+  /** Additional plugins to register on top of any plugins declared in `taskwright.config.json`. */
+  readonly plugins?: readonly DefinedPlugin[];
+  /** Driver id for `ctx.web` (default `playwright`). */
+  readonly webDriver?: string;
+  /** Driver id for `ctx.desktop` (default `provider-agent-desktop`). */
+  readonly desktopDriver?: string;
+  /** Read `taskwright.config.json` from `cwd` when present (default `true`). */
+  readonly config?: boolean;
+}
+```
+
 ### LockfileOptions
 
 ```ts
@@ -383,6 +541,28 @@ interface LockfileOptions {
    * working copy (ADR-005 §7). Off by default, so production runs never change the committed lockfile.
    */
   readonly update?: boolean;
+}
+```
+
+### PackagePluginConfigEntry
+
+```ts
+interface PackagePluginConfigEntry {
+  readonly package: string;
+  readonly checksum?: string;
+  readonly options?: Record<string, unknown>;
+}
+```
+
+### ResolvedEnvironmentConfig
+
+```ts
+interface ResolvedEnvironmentConfig {
+  readonly project: string;
+  readonly environment: string;
+  readonly journal: string;
+  readonly plugins: readonly TaskwrightPluginSpec[];
+  readonly settings: Readonly<Record<string, unknown>>;
 }
 ```
 
@@ -445,6 +625,24 @@ interface RuntimeOptions {
   };
   /** Write a trace bundle for every run, under `trace.dir` (PH1-T09). Off by default. */
   readonly trace?: TraceOptions;
+}
+```
+
+### TaskwrightConfig
+
+```ts
+interface TaskwrightConfig {
+  /** The project name, recorded on every run (ADR-007 §2.4). */
+  readonly name?: string;
+  readonly journal?: string;
+  /** The default environment for runs (`dev` when absent; `--env` or `environment` option overrides it). */
+  readonly environment?: string;
+  /** Plugins loaded into the kernel for `createLocalRuntime`, `taskwright run` and `taskwright dev` (PH0-T24). */
+  readonly plugins?: readonly TaskwrightPluginSpec[];
+  /** Non-secret project settings (merged with the active environment profile's `settings`). */
+  readonly settings?: Readonly<Record<string, unknown>>;
+  /** Named environment profiles (`dev`, `staging`, `prod`, …) (ADR-007 §2.5, PH1-T25). */
+  readonly environments?: Readonly<Record<string, EnvironmentProfile>>;
 }
 ```
 
@@ -531,6 +729,38 @@ interface WorkflowDefinition<I extends z.ZodType, O extends Json> {
 
 ## Types
 
+### LocalDriverFactory
+
+```ts
+type LocalDriverFactory = (context: {
+  readonly secretResolver: SecretStoreProvider;
+}) => DriverProvider | Promise<DriverProvider>;
+```
+
+### LocalDriverOption
+
+Configures an optional driver for `createLocalRuntime`:
+
+- `true` (default): load the standard optional peer dependency on first use (`@taskwright/provider-playwright` or `@taskwright/provider-agent-desktop`).
+- `false`: do not auto-load this driver.
+- a `DriverProvider` instance or factory function receiving `{ secretResolver }`.
+
+```ts
+type LocalDriverOption = boolean | DriverProvider | LocalDriverFactory;
+```
+
+### TaskwrightPluginSpec
+
+A plugin entry in `taskwright.config.json`:
+
+- shorthand npm/workspace package name (e.g. `"@taskwright/provider-playwright"`),
+- package object with optional checksum and options, or
+- full ADR-003 `PluginConfigEntry` (in-process or stdio, pinned by version and SHA-256 checksum).
+
+```ts
+type TaskwrightPluginSpec = string | PackagePluginConfigEntry | PluginConfigEntry;
+```
+
 ### Widen
 
 Widens literal types (`42` to `number`, `true` to `boolean`), so a step's result has the type people expect.
@@ -552,6 +782,12 @@ type Widen<T> = T extends string
 ```
 
 ## Constants
+
+### DEFAULT_JOURNAL_PATH
+
+```ts
+const DEFAULT_JOURNAL_PATH = ".taskwright/journal.db";
+```
 
 ### desktop
 

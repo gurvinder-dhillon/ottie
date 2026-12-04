@@ -3,8 +3,7 @@
 The Taskwright TypeScript SDK. You write a flow with `workflow()`, and each `ctx.step` is durable (ADR-004). Web, desktop and secrets are built in.
 
 ```ts
-import { TaskwrightKernel } from "@taskwright/core";
-import { createRuntime, journalExecutorPlugin, workflow, z } from "@taskwright/sdk";
+import { createLocalRuntime, newRunId, workflow, z } from "@taskwright/sdk";
 
 export const submitInvoice = workflow({
   id: "finance.submit-invoice",
@@ -24,11 +23,11 @@ export const submitInvoice = workflow({
   },
 });
 
-const kernel = new TaskwrightKernel();
-await kernel.registerPlugin(journalExecutorPlugin({ path: ".taskwright/journal.db" }));
-// …plus a web driver (@taskwright/provider-playwright) and a secrets plugin (@taskwright/secrets-env)
-const outcome = await createRuntime({ kernel }).run(submitInvoice, { portal, invoice: "INV-1" }, { runId: "inv-1" });
+await using runtime = await createLocalRuntime();
+const outcome = await runtime.run(submitInvoice, { portal, invoice: "INV-1" }, { runId: newRunId() });
 ```
+
+`createLocalRuntime()` loads `taskwright.config.json` (plugins and environment profiles, when present), opens the SQLite journal (default `.taskwright/journal.db`), registers environment secrets, and loads web and desktop drivers lazily on first use. For full manual control over a `TaskwrightKernel` (custom hosts, plugins, or executors), use `createRuntime({ kernel })`.
 
 - **Typed input:** the input is validated with Zod before anything runs or is journaled. A resumed run must have the same input.
 - **Durable steps:** `ctx.step(name, body, options)` takes `check`, `idempotencyKey`, `postCondition`, `retry: "never"` and `readOnly`.

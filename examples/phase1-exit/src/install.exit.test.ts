@@ -16,8 +16,7 @@ describe("E3 clean installs", () => {
       return;
     }
     const sdk = process.env["TASKWRIGHT_ALPHA_NPM_IMPORT"] ?? npmName(npmSpecs[0] as string);
-    const core = process.env["TASKWRIGHT_ALPHA_NPM_CORE"] ?? "@taskwright/core";
-    const result = checkNpmInstall(npmSpecs, npmSmoke(sdk, core));
+    const result = checkNpmInstall(npmSpecs, npmSmoke(sdk));
     report({ criterion: "E3", check: `npm/${os}`, status: result.ok ? "pass" : "fail", detail: result.detail });
     expect(result.ok, result.detail).toBe(true);
   });
