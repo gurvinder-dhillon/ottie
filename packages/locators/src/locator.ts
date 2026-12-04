@@ -173,7 +173,7 @@ export class Locator {
     const strict = opts.strict ?? this.defaultStrict;
     const hasTextDesc = formatHasText(opts.hasText);
 
-    if (this.driver.capabilities.nativeQueryPushdown && this.driver.waitFor && strict) {
+    if (this.opts.pushdown !== false && this.driver.capabilities.nativeQueryPushdown && this.driver.waitFor && strict) {
       try {
         const handled = await this.driver.waitFor(this.targetId, this.parsed, {
           state,
