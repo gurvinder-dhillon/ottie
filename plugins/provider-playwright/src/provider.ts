@@ -69,6 +69,26 @@ export interface PlaywrightDriverProvider extends DriverProvider {
   readonly events: readonly PlaywrightDriverEvent[];
 }
 
+/** A page.evaluate that lost its document to a navigation committing mid-call (a click submitted a form, say). */
+const NAVIGATION_RACE = /Execution context was destroyed|most likely because of a navigation|Frame was detached/i;
+
+/**
+ * Runs `read` (a page.evaluate), and if a navigation destroyed the page's context mid-call, waits for the new page to
+ * load and runs it again. Playwright's own locators retry across navigations; a raw evaluate does not.
+ */
+async function retryAcrossNavigation<T>(page: Page, read: () => Promise<T>, attempts = 5): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await read();
+    } catch (error) {
+      if (attempt >= attempts || !NAVIGATION_RACE.test(error instanceof Error ? error.message : String(error))) {
+        throw error;
+      }
+      await page.waitForLoadState("domcontentloaded").catch(() => undefined);
+    }
+  }
+}
+
 function fail(
   code: ActionErrorCode,
   message: string,
@@ -262,242 +282,246 @@ export function createPlaywrightProvider(opts: PlaywrightProviderOptions = {}): 
         throw new Error(`Unknown Playwright target "${targetId}"`);
       }
 
-      const gen = entry.generation;
+      let gen = entry.generation;
       const maxDepth = snapshotOpts?.maxDepth ?? 32;
       const rootRef = snapshotOpts?.rootRef;
 
-      const root = await entry.page.evaluate(
-        ({ generation, maxDepthLimit, startRef }) => {
-          const roleMap: Record<string, string> = {
-            window: "window",
-            dialog: "dialog",
-            alertdialog: "dialog",
-            button: "button",
-            textbox: "textbox",
-            searchbox: "textbox",
-            spinbutton: "textbox",
-            checkbox: "checkbox",
-            switch: "checkbox",
-            radio: "radio",
-            combobox: "combobox",
-            listbox: "combobox",
-            menu: "menu",
-            menubar: "menu",
-            menuitem: "menuitem",
-            menuitemcheckbox: "menuitem",
-            menuitemradio: "menuitem",
-            tab: "tab",
-            table: "table",
-            grid: "table",
-            row: "row",
-            cell: "cell",
-            gridcell: "cell",
-            columnheader: "cell",
-            rowheader: "cell",
-            link: "link",
-            img: "image",
-            tree: "tree",
-            treeitem: "treeitem",
-            toolbar: "toolbar",
-            heading: "text",
-            status: "text",
-            alert: "text",
-          };
+      // A navigation may commit while the tree is read (a click just submitted a form): read the new page instead,
+      // under its new generation of refs (PH1-T07: seen on slower CI runners).
+      const root = await retryAcrossNavigation(entry.page, () =>
+        entry.page.evaluate(
+          ({ generation, maxDepthLimit, startRef }) => {
+            const roleMap: Record<string, string> = {
+              window: "window",
+              dialog: "dialog",
+              alertdialog: "dialog",
+              button: "button",
+              textbox: "textbox",
+              searchbox: "textbox",
+              spinbutton: "textbox",
+              checkbox: "checkbox",
+              switch: "checkbox",
+              radio: "radio",
+              combobox: "combobox",
+              listbox: "combobox",
+              menu: "menu",
+              menubar: "menu",
+              menuitem: "menuitem",
+              menuitemcheckbox: "menuitem",
+              menuitemradio: "menuitem",
+              tab: "tab",
+              table: "table",
+              grid: "table",
+              row: "row",
+              cell: "cell",
+              gridcell: "cell",
+              columnheader: "cell",
+              rowheader: "cell",
+              link: "link",
+              img: "image",
+              tree: "tree",
+              treeitem: "treeitem",
+              toolbar: "toolbar",
+              heading: "text",
+              status: "text",
+              alert: "text",
+            };
 
-          const resolveRole = (el: Element): string => {
-            const aria = el.getAttribute("role");
-            if (aria) {
-              const mapped = roleMap[aria.trim().toLowerCase()];
-              if (mapped) return mapped;
-            }
-            const tag = el.tagName.toLowerCase();
-            if (tag === "a") return "link";
-            if (tag === "button") return "button";
-            if (tag === "textarea") return "textbox";
-            if (tag === "select") return "combobox";
-            if (tag === "dialog") return "dialog";
-            if (tag === "table") return "table";
-            if (tag === "tr") return "row";
-            if (tag === "td" || tag === "th") return "cell";
-            if (tag === "img") return "image";
-            if (tag === "menu") return "menu";
-            if (/^h[1-6]$/.test(tag) || tag === "p" || tag === "label") {
-              return "text";
-            }
-            if (tag === "input") {
-              const type = (el.getAttribute("type") ?? "text").toLowerCase();
-              if (type === "checkbox") return "checkbox";
-              if (type === "radio") return "radio";
-              if (type === "button" || type === "submit" || type === "reset") {
-                return "button";
+            const resolveRole = (el: Element): string => {
+              const aria = el.getAttribute("role");
+              if (aria) {
+                const mapped = roleMap[aria.trim().toLowerCase()];
+                if (mapped) return mapped;
               }
-              return "textbox";
-            }
-            return "custom";
-          };
-
-          const getAccessibleName = (el: Element): string | undefined => {
-            const ariaLabel = el.getAttribute("aria-label");
-            if (ariaLabel && ariaLabel.trim()) return ariaLabel.trim();
-
-            const id = el.getAttribute("id");
-            if (id) {
-              const label = document.querySelector(`label[for="${CSS.escape(id)}"]`);
-              if (label && label.textContent && label.textContent.trim()) {
-                return label.textContent.trim();
+              const tag = el.tagName.toLowerCase();
+              if (tag === "a") return "link";
+              if (tag === "button") return "button";
+              if (tag === "textarea") return "textbox";
+              if (tag === "select") return "combobox";
+              if (tag === "dialog") return "dialog";
+              if (tag === "table") return "table";
+              if (tag === "tr") return "row";
+              if (tag === "td" || tag === "th") return "cell";
+              if (tag === "img") return "image";
+              if (tag === "menu") return "menu";
+              if (/^h[1-6]$/.test(tag) || tag === "p" || tag === "label") {
+                return "text";
               }
-            }
-
-            const parentLabel = el.closest("label");
-            if (
-              parentLabel &&
-              (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA") &&
-              parentLabel.textContent &&
-              parentLabel.textContent.trim()
-            ) {
-              return parentLabel.textContent.trim();
-            }
-
-            if (el.tagName === "IMG") {
-              const alt = el.getAttribute("alt");
-              if (alt && alt.trim()) return alt.trim();
-            }
-
-            const tag = el.tagName.toLowerCase();
-            if (
-              tag === "button" ||
-              tag === "a" ||
-              /^h[1-6]$/.test(tag) ||
-              tag === "p" ||
-              tag === "td" ||
-              tag === "th"
-            ) {
-              const txt = el.textContent?.trim();
-              if (txt) return txt;
-            }
-
-            const placeholder = el.getAttribute("placeholder");
-            if (placeholder && placeholder.trim()) return placeholder.trim();
-            return undefined;
-          };
-
-          const isVisible = (el: Element): boolean => {
-            const style = window.getComputedStyle(el);
-            if (style.display === "none" || style.visibility === "hidden") {
-              return false;
-            }
-            const rect = el.getBoundingClientRect();
-            return rect.width > 0 || rect.height > 0 || el === document.body;
-          };
-
-          let seq = 1;
-          const buildNode = (el: Element, depth: number): UiNode => {
-            const ref = `@pw-${generation}:e${seq++}`;
-            el.setAttribute("data-tw-ref", ref);
-
-            const role = resolveRole(el) as UiNode["role"];
-            const name = getAccessibleName(el);
-            const automationId = el.getAttribute("data-testid") ?? el.getAttribute("id") ?? undefined;
-            const rect = el.getBoundingClientRect();
-
-            const isDisabled =
-              "disabled" in el && Boolean((el as HTMLButtonElement).disabled)
-                ? true
-                : el.getAttribute("aria-disabled") === "true";
-
-            const isSensitive =
-              el.getAttribute("data-tw-sensitive") === "true" ||
-              (el.tagName === "INPUT" && (el.getAttribute("type") ?? "").toLowerCase() === "password");
-
-            let value: string | undefined;
-            let checked: boolean | undefined;
-
-            if (el.tagName === "INPUT") {
-              const input = el as HTMLInputElement;
-              const type = (input.type ?? "text").toLowerCase();
-              if (type === "checkbox" || type === "radio") {
-                checked = input.checked;
-              } else if (!isSensitive && input.value.length > 0) {
-                // Threat Model T1: password and secret-filled inputs never expose values.
-                value = input.value;
+              if (tag === "input") {
+                const type = (el.getAttribute("type") ?? "text").toLowerCase();
+                if (type === "checkbox") return "checkbox";
+                if (type === "radio") return "radio";
+                if (type === "button" || type === "submit" || type === "reset") {
+                  return "button";
+                }
+                return "textbox";
               }
-            } else if (el.tagName === "TEXTAREA") {
-              const ta = el as HTMLTextAreaElement;
-              if (!isSensitive && ta.value.length > 0) {
-                value = ta.value;
+              return "custom";
+            };
+
+            const getAccessibleName = (el: Element): string | undefined => {
+              const ariaLabel = el.getAttribute("aria-label");
+              if (ariaLabel && ariaLabel.trim()) return ariaLabel.trim();
+
+              const id = el.getAttribute("id");
+              if (id) {
+                const label = document.querySelector(`label[for="${CSS.escape(id)}"]`);
+                if (label && label.textContent && label.textContent.trim()) {
+                  return label.textContent.trim();
+                }
               }
-            } else if (el.tagName === "SELECT") {
-              const sel = el as HTMLSelectElement;
-              if (sel.value.length > 0) {
-                value = sel.value;
+
+              const parentLabel = el.closest("label");
+              if (
+                parentLabel &&
+                (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA") &&
+                parentLabel.textContent &&
+                parentLabel.textContent.trim()
+              ) {
+                return parentLabel.textContent.trim();
               }
+
+              if (el.tagName === "IMG") {
+                const alt = el.getAttribute("alt");
+                if (alt && alt.trim()) return alt.trim();
+              }
+
+              const tag = el.tagName.toLowerCase();
+              if (
+                tag === "button" ||
+                tag === "a" ||
+                /^h[1-6]$/.test(tag) ||
+                tag === "p" ||
+                tag === "td" ||
+                tag === "th"
+              ) {
+                const txt = el.textContent?.trim();
+                if (txt) return txt;
+              }
+
+              const placeholder = el.getAttribute("placeholder");
+              if (placeholder && placeholder.trim()) return placeholder.trim();
+              return undefined;
+            };
+
+            const isVisible = (el: Element): boolean => {
+              const style = window.getComputedStyle(el);
+              if (style.display === "none" || style.visibility === "hidden") {
+                return false;
+              }
+              const rect = el.getBoundingClientRect();
+              return rect.width > 0 || rect.height > 0 || el === document.body;
+            };
+
+            let seq = 1;
+            const buildNode = (el: Element, depth: number): UiNode => {
+              const ref = `@pw-${generation}:e${seq++}`;
+              el.setAttribute("data-tw-ref", ref);
+
+              const role = resolveRole(el) as UiNode["role"];
+              const name = getAccessibleName(el);
+              const automationId = el.getAttribute("data-testid") ?? el.getAttribute("id") ?? undefined;
+              const rect = el.getBoundingClientRect();
+
+              const isDisabled =
+                "disabled" in el && Boolean((el as HTMLButtonElement).disabled)
+                  ? true
+                  : el.getAttribute("aria-disabled") === "true";
+
+              const isSensitive =
+                el.getAttribute("data-tw-sensitive") === "true" ||
+                (el.tagName === "INPUT" && (el.getAttribute("type") ?? "").toLowerCase() === "password");
+
+              let value: string | undefined;
+              let checked: boolean | undefined;
+
+              if (el.tagName === "INPUT") {
+                const input = el as HTMLInputElement;
+                const type = (input.type ?? "text").toLowerCase();
+                if (type === "checkbox" || type === "radio") {
+                  checked = input.checked;
+                } else if (!isSensitive && input.value.length > 0) {
+                  // Threat Model T1: password and secret-filled inputs never expose values.
+                  value = input.value;
+                }
+              } else if (el.tagName === "TEXTAREA") {
+                const ta = el as HTMLTextAreaElement;
+                if (!isSensitive && ta.value.length > 0) {
+                  value = ta.value;
+                }
+              } else if (el.tagName === "SELECT") {
+                const sel = el as HTMLSelectElement;
+                if (sel.value.length > 0) {
+                  value = sel.value;
+                }
+              }
+
+              const childElements = Array.from(el.children).filter(
+                (c) => c.tagName !== "SCRIPT" && c.tagName !== "STYLE" && c.tagName !== "NOSCRIPT",
+              );
+
+              const children: UiNode[] =
+                depth < maxDepthLimit ? childElements.map((child) => buildNode(child, depth + 1)) : [];
+
+              return {
+                ref,
+                role,
+                ...(name !== undefined ? { name } : {}),
+                ...(value !== undefined ? { value } : {}),
+                ...(automationId !== undefined ? { automationId } : {}),
+                bounds: {
+                  x: Math.round(rect.x),
+                  y: Math.round(rect.y),
+                  w: Math.max(0, Math.round(rect.width)),
+                  h: Math.max(0, Math.round(rect.height)),
+                },
+                states: {
+                  enabled: !isDisabled,
+                  visible: isVisible(el),
+                  focused: document.activeElement === el,
+                  ...(checked !== undefined ? { checked } : {}),
+                },
+                hasChildren: childElements.length > 0,
+                ...(children.length > 0 ? { children } : {}),
+              };
+            };
+
+            if (startRef) {
+              const sub = document.querySelector(`[data-tw-ref="${CSS.escape(startRef)}"]`);
+              if (!sub) {
+                throw new Error(`rootRef "${startRef}" not found`);
+              }
+              return buildNode(sub, 0);
             }
 
-            const childElements = Array.from(el.children).filter(
-              (c) => c.tagName !== "SCRIPT" && c.tagName !== "STYLE" && c.tagName !== "NOSCRIPT",
-            );
+            const body = document.body;
+            const bodyChildren = Array.from(body.children)
+              .filter((c) => c.tagName !== "SCRIPT" && c.tagName !== "STYLE")
+              .map((child) => buildNode(child, 1));
 
-            const children: UiNode[] =
-              depth < maxDepthLimit ? childElements.map((child) => buildNode(child, depth + 1)) : [];
-
+            const rootRefStr = `@pw-${generation}:e0`;
+            body.setAttribute("data-tw-ref", rootRefStr);
             return {
-              ref,
-              role,
-              ...(name !== undefined ? { name } : {}),
-              ...(value !== undefined ? { value } : {}),
-              ...(automationId !== undefined ? { automationId } : {}),
+              ref: rootRefStr,
+              role: "window" as const,
+              name: document.title || window.location.href,
               bounds: {
-                x: Math.round(rect.x),
-                y: Math.round(rect.y),
-                w: Math.max(0, Math.round(rect.width)),
-                h: Math.max(0, Math.round(rect.height)),
+                x: 0,
+                y: 0,
+                w: Math.max(0, window.innerWidth),
+                h: Math.max(0, window.innerHeight),
               },
               states: {
-                enabled: !isDisabled,
-                visible: isVisible(el),
-                focused: document.activeElement === el,
-                ...(checked !== undefined ? { checked } : {}),
+                enabled: true,
+                visible: true,
+                focused: document.hasFocus(),
               },
-              hasChildren: childElements.length > 0,
-              ...(children.length > 0 ? { children } : {}),
-            };
-          };
-
-          if (startRef) {
-            const sub = document.querySelector(`[data-tw-ref="${CSS.escape(startRef)}"]`);
-            if (!sub) {
-              throw new Error(`rootRef "${startRef}" not found`);
-            }
-            return buildNode(sub, 0);
-          }
-
-          const body = document.body;
-          const bodyChildren = Array.from(body.children)
-            .filter((c) => c.tagName !== "SCRIPT" && c.tagName !== "STYLE")
-            .map((child) => buildNode(child, 1));
-
-          const rootRefStr = `@pw-${generation}:e0`;
-          body.setAttribute("data-tw-ref", rootRefStr);
-          return {
-            ref: rootRefStr,
-            role: "window" as const,
-            name: document.title || window.location.href,
-            bounds: {
-              x: 0,
-              y: 0,
-              w: Math.max(0, window.innerWidth),
-              h: Math.max(0, window.innerHeight),
-            },
-            states: {
-              enabled: true,
-              visible: true,
-              focused: document.hasFocus(),
-            },
-            hasChildren: bodyChildren.length > 0,
-            ...(bodyChildren.length > 0 ? { children: bodyChildren } : {}),
-          } satisfies UiNode;
-        },
-        { generation: gen, maxDepthLimit: maxDepth, startRef: rootRef },
+              hasChildren: bodyChildren.length > 0,
+              ...(bodyChildren.length > 0 ? { children: bodyChildren } : {}),
+            } satisfies UiNode;
+          },
+          { generation: (gen = entry.generation), maxDepthLimit: maxDepth, startRef: rootRef },
+        ),
       );
 
       return {

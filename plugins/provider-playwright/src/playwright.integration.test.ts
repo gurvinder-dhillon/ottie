@@ -206,4 +206,41 @@ describe("@ottie-ai/provider-playwright browser integration & TCK (PH0-T07)", ()
       await provider.dispose?.();
     }
   }, 30_000);
+
+  it("reads a page that is navigating: a snapshot waits for the new page instead of failing (PH1-T07)", async () => {
+    const provider = createPlaywrightProvider({ headless: true });
+    try {
+      const target = await provider.openPage(fixture.url);
+      const page = provider.getPage(target.id);
+      if (!page) throw new Error("no page");
+      // Slow navigations, so snapshots keep running while each one commits (as on a loaded CI runner).
+      await page.route("**/reports", async (route) => {
+        await new Promise((r) => setTimeout(r, 150));
+        await route.continue();
+      });
+      await page.route("**/", async (route) => {
+        await new Promise((r) => setTimeout(r, 150));
+        await route.continue();
+      });
+      const errors: string[] = [];
+      let snapshots = 0;
+      for (let round = 0; round < 6; round++) {
+        const to = round % 2 === 0 ? "/reports" : "/";
+        await page.evaluate((url) => setTimeout(() => (location.href = url), 20), to);
+        const until = Date.now() + 600;
+        while (Date.now() < until) {
+          try {
+            await provider.snapshot(target.id);
+            snapshots++;
+          } catch (error) {
+            errors.push(error instanceof Error ? error.message : String(error));
+          }
+        }
+      }
+      expect(errors, errors[0]).toEqual([]);
+      expect(snapshots).toBeGreaterThan(20);
+    } finally {
+      await provider.dispose?.();
+    }
+  }, 60_000);
 });
