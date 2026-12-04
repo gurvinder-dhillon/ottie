@@ -31,6 +31,17 @@ with Runtime(project="acme-finance", cwd="path/to/project") as runtime:
     print(outcome)  # Completed, Paused or Failed; run it again with the same run_id to resume
 ```
 
+## Healing
+
+`runtime.run(flow, data, run_id=..., lockfile=True)` heals broken selectors from the flow's lockfile, as the TypeScript SDK does (ADR-005).
+
+- **Where the lockfile is:** next to the flow's file (`invoice.py` → `invoice.lock.json`), or wherever `Lockfile(flow_path=...)` says.
+- **How it heals:** rung 1 tries the fingerprint's other clues; rung 2 compares the page structure with the last good layout. There is no model call.
+- **When a heal counts:** it is used only in steps with a `post_condition`, and accepted only when that check passes.
+- **Writes:** a run never writes the lockfile. `Lockfile(update=True)`, for local development, records fingerprints and writes accepted heals.
+
+The Phase 1 exit suite runs the same mutated pages through both SDKs, and checks that they heal the same way (parity).
+
 ## Library mode
 
 Drive one page or app from any Python code, with no runtime, journal or project. Each one gets a private kernel, which stops when you leave the `with` block:
@@ -95,10 +106,18 @@ The SDK looks for the kernel in this order:
 
 ## Status
 
-Slices 1 to 3 of PH1-T01 are done: the sync and async APIs, runs and steps, web and desktop targets, locators, secret references, Pydantic inputs, protocol models generated from the JSON Schemas, and library mode. Still to come:
+Done so far:
 
-- platform wheels that bundle the kernel;
-- the parity test against the TypeScript SDK.
+- the sync and async APIs;
+- runs and steps;
+- web and desktop targets, locators and secret references;
+- Pydantic inputs, and protocol models generated from the JSON Schemas;
+- library mode;
+- healing, with parity against the TypeScript SDK.
+
+Still to come:
+
+- platform wheels that bundle the kernel.
 
 The distribution name on PyPI is still being chosen (PH1-T26).
 

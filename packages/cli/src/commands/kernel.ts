@@ -21,6 +21,7 @@ import {
   KERNEL_METHODS,
   KERNEL_PROTOCOL_VERSION,
   KernelHelloParamsSchema,
+  RunConfigureParamsSchema,
   LocatorPerformParamsSchema,
   LocatorWaitForParamsSchema,
   TargetCloseParamsSchema,
@@ -30,6 +31,8 @@ import {
 import type { DriverProvider, KernelErrorCode, TargetDescriptor } from "@taskwright/protocol";
 import { TaskwrightKernel } from "@taskwright/core";
 import { z } from "@taskwright/protocol";
+import { RunHealer } from "@taskwright/sdk";
+import { resolve } from "node:path";
 import { resolveJournalPath } from "../config.js";
 import { loadConfiguredPlugins } from "../plugins.js";
 import { createLocalKernel } from "./run.js";
@@ -80,6 +83,7 @@ const LocatorParamsSchema = LocatorWaitForParamsSchema.pick({
   runId: true,
   step: true,
   location: true,
+  hasPostCondition: true,
 });
 
 /** Runs the kernel server until `input` ends. Resolves when every target is closed and the kernel disposed. */
@@ -93,6 +97,8 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
   const journalRpc = createJournalRpcHandler(journal);
   const mask = (text: string) => kernel.masker.maskString(text);
   const targets = new Map<string, OpenTarget>();
+  /** Healing per run (ADR-005), when the client configured a lockfile with `run/configure`. */
+  const healers = new Map<string, RunHealer>();
   const webId = options.webDriver ?? "playwright";
   const desktopId = options.desktopDriver ?? "provider-agent-desktop";
 
@@ -135,7 +141,10 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
     fn: (locator: ReturnType<typeof createLocator>) => Promise<T>,
   ): Promise<T> => {
     const open = targetOf(params.targetId);
+    const healer = params.runId ? healers.get(params.runId) : undefined;
+    const step = params.step ? { name: params.step, hasPostCondition: params.hasPostCondition === true } : undefined;
     const locator = createLocator(open.driver, params.targetId, params.selector, {
+      ...(healer ? healer.locatorOptions(params.selector, open.driver.id, () => step) : {}),
       ...(params.timeoutMs ? { timeoutMs: params.timeoutMs } : {}),
     });
     const started = performance.now();
@@ -172,9 +181,29 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
         drivers: kernel.router.list().map((driver) => driver.id),
       };
     },
+    [KERNEL_METHODS.RUN_CONFIGURE]: async (p) => {
+      const { runId, flowId, lockfile } = RunConfigureParamsSchema.parse(p);
+      if (lockfile) {
+        const healer = new RunHealer(
+          {
+            flowPath: resolve(options.cwd, lockfile.flowPath),
+            ...(lockfile.environment ? { environment: lockfile.environment } : {}),
+            ...(lockfile.update ? { update: true } : {}),
+          },
+          flowId,
+          mask,
+          async (event) => {
+            journal.recordEvent(runId, event);
+          },
+        );
+        healers.set(runId, healer);
+      }
+      return { ok: true };
+    },
     [KERNEL_METHODS.JOURNAL_STEP_FAILED]: async (p) => {
       const { runId, name, error } = JournalStepFailedParamsSchema.parse(p);
       journal.recordStepError(runId, name, mask(error));
+      await healers.get(runId)?.stepEnded(name, false); // pending heals of the step do not count
       return { ok: true };
     },
     [KERNEL_METHODS.JOURNAL_EVENTS]: async (p) => ({
@@ -251,6 +280,18 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
     },
   };
 
+  /** Healing follows the journal: a completed step accepts its heals, and a run's end writes its lockfile. */
+  const afterJournal = async (method: string, params: unknown): Promise<void> => {
+    const p = (params ?? {}) as { runId?: string; name?: string };
+    const healer = p.runId ? healers.get(p.runId) : undefined;
+    if (!healer || !p.runId) return;
+    if (method === "journal/stepComplete" && p.name) await healer.stepEnded(p.name, true);
+    if (method === "journal/runEnd") {
+      healer.finish();
+      healers.delete(p.runId);
+    }
+  };
+
   const send = (message: unknown) => {
     options.output.write(`${mask(JSON.stringify(message))}\n`);
   };
@@ -266,7 +307,9 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
     const id = request.id ?? null;
     if (typeof request.method === "string" && request.method.startsWith("journal/") && !handlers[request.method]) {
       // The plugin protocol's journal methods: one request in, one reply out (already a JSON-RPC reply).
-      send(journalRpc(request));
+      const reply = journalRpc(request);
+      send(reply);
+      if (!("error" in reply)) await afterJournal(request.method, request.params);
       return;
     }
     const handler = typeof request.method === "string" ? handlers[request.method] : undefined;

@@ -177,6 +177,18 @@ secrets = _Secrets()
 
 
 @dataclass(frozen=True)
+class Lockfile:
+    """The flow's selector lockfile, for healing broken selectors without a model (ADR-005).
+
+    ``flow_path`` defaults to the flow function's file: ``invoice.py`` -> ``invoice.lock.json`` next to it. A run only
+    reads it; ``update=True`` (local development only) records fingerprints and writes accepted heals."""
+
+    flow_path: str | None = None
+    environment: str | None = None
+    update: bool = False
+
+
+@dataclass(frozen=True)
 class StepContext:
     attempt: int
     idempotency_key: str | None = None
@@ -192,9 +204,10 @@ class FlowContext:
         self._async = is_async
         self._seq = 0
         self._current: str | None = None
+        self._current_has_post = False
         self._failed_step: str | None = None
         self._targets: list[WebPage | DesktopApp] = []
-        self._scope = _RunScope(run_id, lambda: self._current)
+        self._scope = _RunScope(run_id, lambda: self._current, lambda: self._current_has_post)
         self.web = _Web(self)
         self.desktop = _Desktop(self)
         self.secrets = secrets
@@ -268,6 +281,7 @@ class FlowContext:
             raise _PauseRun(name, decision.reason)
         attempt = int(getattr(decision, "attempt", 1))
         self._current = name
+        self._current_has_post = post_condition is not None
         try:
             value = await self._user(body(StepContext(attempt, idempotency_key)), f'the body of step "{name}"')
             result = _json(value, f'the result of step "{name}"')
@@ -283,6 +297,7 @@ class FlowContext:
             raise
         finally:
             self._current = None
+            self._current_has_post = False
         await self._request("journal/stepComplete", {"runId": self.run_id, "name": name, "result": result})
         return result
 
@@ -369,7 +384,13 @@ class _RunCore:
         return [RunEvent.model_validate(e.model_dump()) for e in JournalEventsResult.model_validate(reply).events]
 
     async def run(
-        self, flow: Workflow[Any], input: Any, run_id: str, trigger: str, trigger_id: str | None
+        self,
+        flow: Workflow[Any],
+        input: Any,
+        run_id: str,
+        trigger: str,
+        trigger_id: str | None,
+        lockfile: Lockfile | bool | None = None,
     ) -> RunOutcome:
         data = _validate(flow.input, input, flow.id)
         identity = RunIdentity.model_validate(
@@ -389,6 +410,13 @@ class _RunCore:
         if begun.status.value == "paused":
             return Paused(run_id, begun.pausedStep or "", begun.reason or "", True)
         resumed = begun.resumed
+        if lockfile:
+            options = lockfile if isinstance(lockfile, Lockfile) else Lockfile()
+            flow_path = options.flow_path or inspect.getsourcefile(flow.fn) or ""
+            configured: dict[str, Any] = {"flowPath": os.path.abspath(flow_path), "update": options.update}
+            if options.environment:
+                configured["environment"] = options.environment
+            await self._request("run/configure", {"runId": run_id, "flowId": flow.id, "lockfile": configured})
         ctx = FlowContext(self.kernel, run_id, self.is_async)
         try:
             recorded = await ctx._step(INPUT_STEP, lambda _s: data, read_only=True)
@@ -463,9 +491,12 @@ class Runtime:
         run_id: str,
         trigger: str = "sdk",
         trigger_id: str | None = None,
+        lockfile: Lockfile | bool | None = None,
     ) -> RunOutcome:
-        """Starts or resumes a run. Returns Completed, Paused or Failed; raises InputValidationError for bad input."""
-        return _drive(self._core.run(flow, input, run_id, trigger, trigger_id))
+        """Starts or resumes a run. Returns Completed, Paused or Failed; raises InputValidationError for bad input.
+
+        ``lockfile=True`` (or a ``Lockfile``) heals broken selectors from the flow's lockfile (ADR-005)."""
+        return _drive(self._core.run(flow, input, run_id, trigger, trigger_id, lockfile))
 
 
 class AsyncRuntime:
@@ -525,5 +556,6 @@ class AsyncRuntime:
         run_id: str,
         trigger: str = "sdk",
         trigger_id: str | None = None,
+        lockfile: Lockfile | bool | None = None,
     ) -> RunOutcome:
-        return await self._started().run(flow, input, run_id, trigger, trigger_id)
+        return await self._started().run(flow, input, run_id, trigger, trigger_id, lockfile)

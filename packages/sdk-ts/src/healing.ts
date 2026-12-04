@@ -56,7 +56,10 @@ export function targetName(selector: string): string {
   }
 }
 
-/** @internal */
+/**
+ * Healing for one run: lockfile fingerprints, rung 1 and rung 2, and the post-condition rule (ADR-005). The SDK's
+ * runtime uses it, and so does the kernel server for runs driven from other languages (`taskwright kernel`).
+ */
 export class RunHealer {
   private readonly session: LockfileSession;
   private readonly pending = new Map<string, PendingHeal[]>();

@@ -189,7 +189,62 @@ class PostConditionError extends Error {
 }
 ```
 
+### RunHealer
+
+Healing for one run: lockfile fingerprints, rung 1 and rung 2, and the post-condition rule (ADR-005). The SDK's
+runtime uses it, and so does the kernel server for runs driven from other languages (`taskwright kernel`).
+
+```ts
+class RunHealer {
+  private readonly options;
+  private readonly mask;
+  private readonly record;
+  /** Called for every accepted heal, with the healed target's new fingerprint (the trace keeps it). */
+  private readonly onAccepted?;
+  private readonly session;
+  private readonly pending;
+  private readonly reported;
+  private dirty;
+  constructor(
+    options: LockfileOptions,
+    flowId: string,
+    mask: (text: string) => string,
+    record: (event: RunEventInput) => Promise<void>,
+    /** Called for every accepted heal, with the healed target's new fingerprint (the trace keeps it). */
+    onAccepted?:
+      | ((heal: {
+          step: string;
+          lock_key: string;
+          target: string;
+          strategy: string;
+          score?: number;
+          fingerprint: LockfileFingerprint;
+        }) => void)
+      | undefined,
+  );
+  /** Locator options that heal `selector` and, in update mode, record its fingerprint. */
+  locatorOptions(selector: string, driverId: string, step: () => ActiveStep | undefined): LocatorOptions;
+  /** Called when a step's body finished: `ok` is true only if it completed and its postCondition passed. */
+  stepEnded(stepName: string, ok: boolean): Promise<void>;
+  /** Writes the lockfile when update mode changed it; returns the path written, if any. */
+  finish(): string | undefined;
+  private heal;
+  private remember;
+}
+```
+
 ## Interfaces
+
+### ActiveStep
+
+The step a locator acts in, as the healer needs it.
+
+```ts
+interface ActiveStep {
+  readonly name: string;
+  readonly hasPostCondition: boolean;
+}
+```
 
 ### DesktopApp
 
