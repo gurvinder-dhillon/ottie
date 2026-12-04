@@ -38,7 +38,7 @@ packages/   TypeScript packages: protocol (public contracts), core (kernel, host
             locators, lockfile, trace, cli, mcp, playwright-test, provider-tck,
             create-taskwright (`npm create` templates for packs and plugins; placeholder `__name__`)
 plugins/    First-party plugins on the public contracts: drivers, secrets, model providers, OpenTelemetry export, activity packs
-python/     Python packages, e.g. taskwright-plugin (stdio plugin helper, standard library only)
+python/     Python packages: taskwright (the Python SDK) and taskwright-plugin (stdio plugin helper, standard library only)
 fixtures/   The web fixture (with UI mutations for healing tests) and the macOS fixture app
 examples/   Tested examples. greetings-pack and notes-driver are generated from the create-taskwright templates: edit
             the template, never the example (`pnpm check:templates`). The others (exit suites, orchestrators,
