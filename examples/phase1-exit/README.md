@@ -54,7 +54,6 @@ The release is named in the environment, because the package names are still bei
 | --- | --- |
 | `TASKWRIGHT_ALPHA_NPM` | npm install specs |
 | `TASKWRIGHT_ALPHA_NPM_IMPORT` | the SDK's import name |
-| `TASKWRIGHT_ALPHA_NPM_CORE` | the kernel's import name |
 | `TASKWRIGHT_ALPHA_PYPI` | pip requirements |
 | `TASKWRIGHT_ALPHA_PY_IMPORT` | the Python SDK's module |
 

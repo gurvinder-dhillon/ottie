@@ -91,6 +91,8 @@ export interface RuntimeOptions {
   readonly worker?: { readonly id: string; readonly host: string };
   /** Write a trace bundle for every run, under `trace.dir` (PH1-T09). Off by default. */
   readonly trace?: TraceOptions;
+  /** @internal Lazily load a web or desktop driver into the kernel on first use (used by `createLocalRuntime`). */
+  readonly ensureDriver?: (kind: "web" | "desktop", driverId: string) => Promise<void>;
 }
 
 export interface RunOptions {
@@ -328,6 +330,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                 },
                 web: {
                   async open(url: string): Promise<WebPage> {
+                    if (!kernel.getDriver(webId)) await options.ensureDriver?.("web", webId);
                     const driver = kernel.getDriver(webId);
                     // When requests are traced, open blank and navigate once listening, so the first request counts.
                     const listen = tracer?.recordsNetwork === true;
@@ -339,6 +342,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                 },
                 desktop: {
                   async launch(app: string, launchOptions: LaunchOptions = {}): Promise<DesktopApp> {
+                    if (!kernel.getDriver(desktopId)) await options.ensureDriver?.("desktop", desktopId);
                     const desktop: DesktopApp = await launchDesktopApp(
                       kernel.getDriver(desktopId),
                       desktopId,

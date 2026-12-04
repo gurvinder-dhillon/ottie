@@ -6,8 +6,6 @@
 // The release is named by environment variables, because its package names are still being chosen (PH1-T26):
 //   TASKWRIGHT_ALPHA_NPM         install specs, space separated, e.g. "@scope/sdk@0.1.0-alpha.1"
 //   TASKWRIGHT_ALPHA_NPM_IMPORT  the SDK's import name (default: the first spec without its version)
-//   TASKWRIGHT_ALPHA_NPM_CORE    the kernel's import name (default "@taskwright/core"; the SDK does not re-export
-//                                the kernel yet, which the alpha quickstart should fix)
 //   TASKWRIGHT_ALPHA_PYPI        pip requirements, space separated, e.g. "taskwright-rpa==0.1.0a1"
 //   TASKWRIGHT_ALPHA_PY_IMPORT   the Python SDK's module name
 
@@ -65,15 +63,12 @@ export function checkNpmInstall(
   }
 }
 
-/** The npm smoke flow: one durable step on a journal in the install folder. */
-export function npmSmoke(importName: string, coreImport = "@taskwright/core"): string {
-  return `import { createRuntime, journalExecutorPlugin, workflow, z } from ${JSON.stringify(importName)};
-import { TaskwrightKernel } from ${JSON.stringify(coreImport)};
+/** The npm smoke flow: one durable step on a journal in the install folder, with a single SDK import (PH1-T42). */
+export function npmSmoke(importName: string): string {
+  return `import { createLocalRuntime, newRunId, workflow, z } from ${JSON.stringify(importName)};
 const flow = workflow({ id: "smoke", input: z.object({ name: z.string() }), run: (ctx, i) => ctx.step("greet", () => "hello " + i.name) });
-const kernel = new TaskwrightKernel();
-await kernel.registerPlugin(journalExecutorPlugin({ path: "journal.db" }));
-const outcome = await createRuntime({ kernel }).run(flow, { name: "alpha" }, { runId: "smoke-1" });
-await kernel.dispose();
+await using runtime = await createLocalRuntime({ journal: "journal.db" });
+const outcome = await runtime.run(flow, { name: "alpha" }, { runId: newRunId() });
 if (outcome.status !== "completed" || outcome.result !== "hello alpha") { console.error(JSON.stringify(outcome)); process.exit(1); }
 console.log("smoke flow completed: " + outcome.result);
 `;
