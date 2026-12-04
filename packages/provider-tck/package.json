@@ -34,7 +34,8 @@
   ],
   "dependencies": {
     "@taskwright/core": "workspace:*",
-    "@taskwright/protocol": "workspace:*"
+    "@taskwright/protocol": "workspace:*",
+    "@taskwright/imaging": "workspace:*"
   },
   "devDependencies": {
     "notes-driver": "workspace:*"

@@ -1,0 +1,45 @@
+{
+  "name": "@taskwright/imaging",
+  "version": "0.0.0",
+  "description": "PNG helpers for Taskwright drivers: crop a screenshot to a region and paint masked regions, in target coordinates (PH1-T07)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "packages/imaging"
+  },
+  "keywords": [
+    "taskwright",
+    "rpa",
+    "automation",
+    "screenshot"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "pngjs": "7.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/pngjs": "6.0.5"
+  }
+}

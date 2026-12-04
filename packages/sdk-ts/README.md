@@ -51,6 +51,10 @@ const outcome = await runtime.run(submitInvoice, { portal, invoice: "INV-1" }, {
   - A heal is used only in steps with a `postCondition`, and counts only if that check passes.
   - Heals are run events. Only `update: true`, for local development, writes the lockfile.
 - **Traces:** `createRuntime({ trace: { dir } })` writes a trace bundle for each run. It holds events with the flow's code locations, UI tree diffs after each step, screenshots, and network metadata, all with secrets masked. See [Trace Bundle Format](../../docs/reference/trace-bundle.md).
+- **Screenshots and coordinates (PH1-T07):** for UIs with no usable accessibility tree, a page or app also has `screenshot({ region, mask })`, `clickAt(x, y)` and `typeAt(x, y, text)`, in the target's coordinates (CSS pixels for a page, points for a window).
+  - Fields a secret was typed into are always hidden in a screenshot; `mask` hides more (rectangles, or elements by their locator). A screenshot is refused if a secret was typed into a target whose driver cannot hide it.
+  - Each coordinate action is a run event at its point, with the flow's line. On the desktop they need the driver's `headed: true` opt-in (physical input).
+  - `locator.boundingBox()` gives an element's bounds in the same coordinates.
 - **AI steps:** `ctx.ai.extract(name, { input, schema })` and `ctx.ai.classify(name, { input, labels })` make one model call each, through the project's `llm` provider (for example `@taskwright/llm-ai-sdk`).
   - The answer is validated against the Zod schema (or the labels) and comes with the model's confidence; `minConfidence` fails the step below a threshold.
   - Each is a journaled step, so a resumed run never pays for the call again.

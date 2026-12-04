@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // `workflow()`: the public way to write a Taskwright flow (CAP-01, ADR-004).
 
-import type { SecretRef, TargetDescriptor, z } from "@taskwright/protocol";
+import type {
+  MouseButton,
+  KeyModifier,
+  Rect,
+  SecretRef,
+  TargetDescriptor,
+  TextOrSecret,
+  z,
+} from "@taskwright/protocol";
 import type { Json, StepContext } from "@taskwright/journal";
 import type { Locator, LocatorOptions } from "./locator.js";
 import type { FlowAi } from "./ai.js";
@@ -38,8 +46,39 @@ export interface FlowStepOptions<T> {
   readonly postCondition?: (result: T) => boolean | Promise<boolean>;
 }
 
+/** Options for `screenshot()` on a page or app (PH1-T07). */
+export interface TargetScreenshotOptions {
+  /** Only this region of the target, in its coordinates (CSS pixels for a page, points for a window). */
+  readonly region?: Rect;
+  /** Regions to paint over: rectangles in the target's coordinates, or elements (by their locator's bounds). */
+  readonly mask?: readonly (Rect | Locator)[];
+}
+
+/** Options for `clickAt()` (PH1-T07). */
+export interface ClickAtOptions {
+  readonly button?: MouseButton;
+  readonly clickCount?: 1 | 2 | 3;
+  readonly modifiers?: readonly KeyModifier[];
+}
+
+/**
+ * Screenshots and actions at a point, for UIs with no usable accessibility tree (CAP-08, PH1-T07). Coordinates are
+ * from the target's top-left corner: CSS pixels for a page, points for a window. Prefer locators wherever they work.
+ */
+export interface CoordinateApi {
+  /**
+   * A PNG of the target, or of `region` of it. Fields a secret was typed into are always hidden; `mask` hides more.
+   * Refused when a secret was typed into a target whose driver cannot hide it.
+   */
+  screenshot(options?: TargetScreenshotOptions): Promise<Uint8Array>;
+  /** Clicks at a point. On the desktop this is physical input: the driver must be created with `headed: true`. */
+  clickAt(x: number, y: number, options?: ClickAtOptions): Promise<void>;
+  /** Clicks at a point to focus what is there, then types `text` (a secret is resolved by the driver). */
+  typeAt(x: number, y: number, text: TextOrSecret): Promise<void>;
+}
+
 /** A page opened by `ctx.web.open`. It closes when the run ends. */
-export interface WebPage {
+export interface WebPage extends CoordinateApi {
   readonly target: TargetDescriptor;
   locator(selector: string, options?: LocatorOptions): Locator;
   goto(url: string): Promise<void>;
@@ -54,7 +93,7 @@ export interface WebPage {
 }
 
 /** An app launched by `ctx.desktop.launch`. Taskwright only acts on apps it launched; it closes when the run ends. */
-export interface DesktopApp {
+export interface DesktopApp extends CoordinateApi {
   readonly target: TargetDescriptor;
   locator(selector: string, options?: LocatorOptions): Locator;
   close(): Promise<void>;

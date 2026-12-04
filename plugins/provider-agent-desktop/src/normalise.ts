@@ -185,7 +185,7 @@ export function isSensitiveDesktopNode(raw: RawDesktopNode): boolean {
   return false;
 }
 
-function normaliseBounds(raw?: RawDesktopBounds | null): Rect | undefined {
+export function normaliseBounds(raw?: RawDesktopBounds | null): Rect | undefined {
   if (!raw || typeof raw.x !== "number" || typeof raw.y !== "number") {
     return undefined;
   }

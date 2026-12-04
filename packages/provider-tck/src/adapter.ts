@@ -1,4 +1,4 @@
-import type { ActionRequest, DriverProvider, TargetDescriptor, UiNode } from "@taskwright/protocol";
+import type { ActionRequest, DriverProvider, Rect, TargetDescriptor, UiNode } from "@taskwright/protocol";
 
 export interface TckFillCase {
   /** Finds a fillable node ref in the snapshot tree. */
@@ -16,6 +16,23 @@ export interface TckStaleRefCase {
   action?: ActionRequest;
 }
 
+/** For drivers declaring `screenshots` (PH1-T07): a region of the target that is on screen. */
+export interface TckScreenshotCase {
+  readonly region: Rect;
+}
+
+/** For drivers declaring `coordinateActions` (PH1-T07): points to click and type at, and how to see it worked. */
+export interface TckCoordinateCase {
+  /** A point whose click has a visible effect. */
+  readonly click: { readonly x: number; readonly y: number };
+  /** True once the click at `click` took effect. */
+  verifyClick(provider: DriverProvider, targetId: string): Promise<boolean>;
+  /** A point of a text field, and the text to type into it. */
+  readonly type: { readonly x: number; readonly y: number; readonly text: string };
+  /** True once the field at `type` holds the text. */
+  verifyType(provider: DriverProvider, targetId: string): Promise<boolean>;
+}
+
 export interface TckSession {
   readonly provider: DriverProvider;
   readonly target: TargetDescriptor;
@@ -25,6 +42,10 @@ export interface TckSession {
   readonly fillCase?: TckFillCase;
   /** Optional real stale-ref transition check. */
   readonly staleRefCase?: TckStaleRefCase;
+  /** Region capture and masks (PH1-T07); defaults to a 40x40 region at the target's top-left. */
+  readonly screenshotCase?: TckScreenshotCase;
+  /** Required by drivers declaring `coordinateActions` (PH1-T07). */
+  readonly coordinateCase?: TckCoordinateCase;
   /** Hard timeout budget in ms for individual TCK operations (default: 5000). */
   readonly timeoutBudgetMs?: number;
   /** Optional callback returning OS PIDs spawned by this session for leak checks. */
@@ -48,6 +69,8 @@ export interface TckCheckResult {
   readonly passed: boolean;
   readonly durationMs: number;
   readonly error?: string;
+  /** Why the check does not apply to this driver (it then counts as passed). */
+  readonly skipped?: string;
 }
 
 export interface TckReport {

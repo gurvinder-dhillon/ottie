@@ -7,7 +7,8 @@ import {
   SnapshotResultSchema,
   TargetDescriptorSchema,
 } from "@taskwright/protocol";
-import type { UiNode } from "@taskwright/protocol";
+import type { Rect, UiNode } from "@taskwright/protocol";
+import { pixelAt, pngSize } from "@taskwright/imaging";
 import type { TckAdapter, TckCheckResult, TckReport, TckSession } from "./adapter.js";
 
 const DEFAULT_TIMEOUT_BUDGET_MS = 5_000;
@@ -60,6 +61,9 @@ async function waitForPidsGone(pids: number[], timeoutMs = 2_000): Promise<numbe
   }
   return pids.filter((pid) => isProcessAlive(pid) || listProcessTreePids(pid).length > 0);
 }
+
+/** Thrown by a check that does not apply to the driver under test. */
+class NotApplicable extends Error {}
 
 interface TckCheckDef {
   readonly id: string;
@@ -209,6 +213,76 @@ const CHECKS: readonly TckCheckDef[] = [
     },
   },
   {
+    id: "screenshot-capture",
+    title: "Screenshots: window, region and masked regions (PH1-T07)",
+    async run(session, budgetMs) {
+      const { provider, target } = session;
+      if (!provider.capabilities.screenshots) throw new NotApplicable("the driver does not declare screenshots");
+      if (!provider.captureScreenshot) throw new Error("declares screenshots but has no captureScreenshot()");
+      const full = await withTimeout(provider.captureScreenshot(target.id), budgetMs, "captureScreenshot()");
+      const fullSize = pngSize(full);
+      if (fullSize.width === 0 || fullSize.height === 0) throw new Error("the window screenshot is empty");
+      const region: Rect = session.screenshotCase?.region ?? { x: 0, y: 0, w: 40, h: 40 };
+      const part = await withTimeout(provider.captureScreenshot(target.id, region), budgetMs, "region capture");
+      const size = pngSize(part);
+      const sx = size.width / region.w;
+      const sy = size.height / region.h;
+      if (!(sx >= 1 && Math.abs(sx - sy) < 0.05)) {
+        throw new Error(`a ${region.w}x${region.h} region came back as ${size.width}x${size.height} pixels`);
+      }
+      // A mask over the region's middle: its centre must be the mask colour; a corner outside it must be unchanged.
+      const mask: Rect = { x: region.x + region.w / 4, y: region.y + region.h / 4, w: region.w / 2, h: region.h / 2 };
+      const masked = await withTimeout(
+        provider.captureScreenshot(target.id, region, { mask: [mask] }),
+        budgetMs,
+        "masked capture",
+      );
+      const centre = pixelAt(masked, Math.floor(size.width / 2), Math.floor(size.height / 2));
+      if (centre[0] !== 0 || centre[1] !== 0 || centre[2] !== 0 || centre[3] !== 255) {
+        throw new Error(`the masked region is not painted over (centre pixel rgba(${centre.join(", ")}))`);
+      }
+      const before = pixelAt(part, 0, 0);
+      const after = pixelAt(masked, 0, 0);
+      if (before.some((v, k) => Math.abs(v - (after[k] ?? 0)) > 8)) {
+        throw new Error("the mask painted outside its region");
+      }
+    },
+  },
+  {
+    id: "coordinate-actions",
+    title: "Coordinate click and type (PH1-T07)",
+    async run(session, budgetMs) {
+      const { provider, target, coordinateCase } = session;
+      if (!provider.capabilities.coordinateActions) {
+        throw new NotApplicable("the driver does not declare coordinateActions");
+      }
+      if (!provider.performAt) throw new Error("declares coordinateActions but has no performAt()");
+      if (!coordinateCase) throw new Error("declares coordinateActions, but the adapter gives no coordinateCase");
+      const click = await withTimeout(
+        provider.performAt(target.id, { kind: "click", ...coordinateCase.click }),
+        budgetMs,
+        "performAt(click)",
+      );
+      if (!ActionResultSchema.parse(click).ok) throw new Error(`coordinate click failed: ${JSON.stringify(click)}`);
+      if (!(await coordinateCase.verifyClick(provider, target.id)))
+        throw new Error("the coordinate click had no effect");
+      const typed = await withTimeout(
+        provider.performAt(target.id, { kind: "type", ...coordinateCase.type }),
+        budgetMs,
+        "performAt(type)",
+      );
+      if (!ActionResultSchema.parse(typed).ok) throw new Error(`coordinate type failed: ${JSON.stringify(typed)}`);
+      if (!(await coordinateCase.verifyType(provider, target.id)))
+        throw new Error("the typed text is not in the field");
+      const gone = await provider.performAt("tck-no-such-target", { kind: "click", x: 1, y: 1 });
+      if (gone.ok || gone.error.code !== "TARGET_NOT_FOUND") {
+        throw new Error(
+          `performAt() on an unknown target must fail with TARGET_NOT_FOUND, got ${JSON.stringify(gone)}`,
+        );
+      }
+    },
+  },
+  {
     id: "leak-free-disposal",
     title: "Disposal is idempotent and leaves zero tracked child processes alive",
     managesCleanup: true,
@@ -256,6 +330,16 @@ export async function runProviderTck(adapter: TckAdapter): Promise<TckReport> {
         durationMs: Number((performance.now() - start).toFixed(2)),
       });
     } catch (err) {
+      if (err instanceof NotApplicable) {
+        checks.push({
+          id: check.id,
+          title: check.title,
+          passed: true,
+          durationMs: Number((performance.now() - start).toFixed(2)),
+          skipped: err.message,
+        });
+        continue;
+      }
       const message = err instanceof Error ? err.message : String(err);
       checks.push({
         id: check.id,
@@ -299,8 +383,9 @@ export function formatTckReport(report: TckReport): string {
   ];
 
   for (const check of report.checks) {
-    const mark = check.passed ? "✓" : "✗";
+    const mark = check.skipped ? "-" : check.passed ? "✓" : "✗";
     lines.push(`  ${mark} ${check.id}: ${check.title} (${check.durationMs}ms)`);
+    if (check.skipped) lines.push(`      Skipped: ${check.skipped}`);
     if (!check.passed && check.error) {
       lines.push(`      Reason: ${check.error}`);
     }

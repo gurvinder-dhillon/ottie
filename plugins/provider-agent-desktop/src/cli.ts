@@ -31,6 +31,8 @@ export interface AgentDesktopEnvelope<T = Record<string, unknown>> {
 export interface AgentDesktopExecOptions {
   readonly timeoutMs?: number;
   readonly allowFail?: boolean;
+  /** Written to the command's stdin (`--stdin`): typed secrets never go on the command line, where `ps` shows them. */
+  readonly stdin?: string;
 }
 
 export interface AgentDesktopRunner {
@@ -157,6 +159,7 @@ export function createAgentDesktopCliRunner(opts: CliRunnerOptions = {}): AgentD
           },
         );
 
+        if (execOpts.stdin !== undefined) child.stdin?.end(execOpts.stdin);
         activeChildren.add(child);
       });
     },

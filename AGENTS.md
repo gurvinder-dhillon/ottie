@@ -72,6 +72,7 @@ pnpm test:e2e-create                                # a generated pack and drive
 pnpm docs:api && pnpm check:api                      # regenerate / check the SDK API reference (after build)
 node packages/cli/dist/bin.js doctor                 # check this machine: Node, drivers, Chromium, macOS permissions, Python SDK
 pnpm --filter @taskwright/sdk test:browser          # SDK end to end in Chromium (needs the Playwright browser)
+TASKWRIGHT_MACOS_PHYSICAL=1 pnpm --filter @taskwright/provider-agent-desktop test:macos  # also the coordinate TCK checks (moves the real cursor)
 pnpm --filter @taskwright/sdk test:macos            # SDK library mode and desktop traces against the macOS fixture app (on a Mac)
 pnpm new pack my-pack                               # new example from a template (or driver-plugin)
 uv sync --all-packages && uv run pytest             # Python tests (--all-packages installs python/*); the Python SDK's

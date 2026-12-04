@@ -42,6 +42,7 @@
     "@taskwright/trace": "workspace:*"
   },
   "devDependencies": {
+    "@taskwright/imaging": "workspace:*",
     "@taskwright/provider-agent-desktop": "workspace:*",
     "@taskwright/provider-playwright": "workspace:*",
     "playwright": "1.65.2"

@@ -7,10 +7,13 @@ import type {
   ActionErrorCode,
   ActionRequest,
   ActionResult,
+  CoordinateAction,
   DriverProvider,
   DriverWaitForOptions,
   KeyModifier,
   ParsedSelector,
+  Rect,
+  ScreenshotOptions,
   SecretStoreProvider,
   SnapshotOptions,
   SnapshotResult,
@@ -20,9 +23,11 @@ import type {
 } from "@taskwright/protocol";
 import { createAgentDesktopCliRunner } from "./cli.js";
 import type { AgentDesktopRunner } from "./cli.js";
+import { editPng, pngSize } from "@taskwright/imaging";
 import {
   formatAgentDesktopError,
   isSecretRef,
+  normaliseBounds,
   normaliseDesktopTree,
   redactActionForEvent,
   scoreDesktopTarget,
@@ -148,6 +153,18 @@ function currentTargetOs(): TargetOs {
   if (process.platform === "darwin") return "macos";
   if (process.platform === "win32") return "windows";
   return "linux";
+}
+
+/** The focused element that has an actionable ref, if any. */
+function findFocused(root: UiNode): UiNode | undefined {
+  const stack: UiNode[] = [root];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node) continue;
+    if (node.states.focused && node.ref) return node;
+    for (const child of node.children ?? []) stack.push(child);
+  }
+  return undefined;
 }
 
 function fail(
@@ -285,6 +302,43 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
     }
   }
 
+  /** The window's PNG, as agent-desktop captures it (pixels, not points). */
+  async function windowScreenshot(entry: TargetEntry): Promise<Uint8Array> {
+    const res = await runner.exec<ScreenshotData>(["screenshot", ...scopeArgs(entry)], { allowFail: true });
+    if (res.ok) {
+      const b64 = res.data?.base64 ?? res.data?.image_base64 ?? res.data?.png_base64 ?? res.data?.data;
+      if (typeof b64 === "string" && b64.length > 0) {
+        return Uint8Array.from(Buffer.from(b64, "base64"));
+      }
+    }
+
+    // Fallback: write to a temporary file and always delete it in `finally`.
+    const tmpPath = join(tmpdir(), `tw-desktop-shot-${randomUUID()}.png`);
+    try {
+      await runner.exec(["screenshot", ...scopeArgs(entry), tmpPath]);
+      return new Uint8Array(readFileSync(tmpPath));
+    } finally {
+      rmSync(tmpPath, { force: true });
+    }
+  }
+
+  /**
+   * The window's frame on screen, in points, read from a one-level snapshot through the runner directly: unlike
+   * `provider.snapshot`, it leaves the refs a flow holds valid.
+   */
+  async function windowFrame(entry: TargetEntry): Promise<Rect> {
+    const res = await runner.exec<SnapshotData>([
+      "snapshot",
+      ...scopeArgs(entry),
+      "--include-bounds",
+      "--max-depth",
+      "0",
+    ]);
+    const frame = normaliseBounds(res.data?.tree?.bounds);
+    if (!frame || frame.w <= 0 || frame.h <= 0) throw new Error(`the window of "${entry.appName}" has no frame`);
+    return frame;
+  }
+
   const provider: AgentDesktopDriverProvider = {
     id: "provider-agent-desktop",
     capabilities: {
@@ -292,6 +346,8 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
       skeletonDrill: true,
       nativeQueryPushdown: true,
       screenshots: true,
+      // Clicking at a point needs physical input on the desktop: only declared when the user opted in (PH1-T07).
+      coordinateActions: opts.headed === true,
     },
 
     events,
@@ -743,7 +799,10 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
               await runner.exec(["clear", nativeRef], { allowFail: true });
             }
 
-            const res = await runner.exec(["set-value", nativeRef, resolved], { allowFail: true });
+            // A secret goes on stdin, never on the command line (where other local users can see it with ps).
+            const res = isSecretRef(action.value)
+              ? await runner.exec(["set-value", nativeRef, "--stdin"], { allowFail: true, stdin: resolved })
+              : await runner.exec(["set-value", nativeRef, resolved], { allowFail: true });
             const durationMs = Number((performance.now() - started).toFixed(2));
             if (!res.ok) {
               const formatted = formatAgentDesktopError(res.error, "set-value failed");
@@ -778,7 +837,9 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
               entry.refMap.set(ref, { ...refEntry, isSensitive: true });
             }
 
-            const res = await runner.exec(["type", nativeRef, resolved], { allowFail: true });
+            const res = isSecretRef(action.text)
+              ? await runner.exec(["type", nativeRef, "--stdin"], { allowFail: true, stdin: resolved })
+              : await runner.exec(["type", nativeRef, resolved], { allowFail: true });
             const durationMs = Number((performance.now() - started).toFixed(2));
             if (!res.ok) {
               const formatted = formatAgentDesktopError(res.error, "type failed");
@@ -918,28 +979,107 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
       }
     },
 
-    async captureScreenshot(targetId: string): Promise<Uint8Array> {
+    async captureScreenshot(targetId: string, region?: Rect, options?: ScreenshotOptions): Promise<Uint8Array> {
       const entry = targets.get(targetId);
       if (!entry) {
         throw new Error(`Target "${targetId}" not found`);
       }
+      const png = await windowScreenshot(entry);
+      if (!region && !options?.mask?.length) return png;
+      // Regions and masks are in window points; the image is in pixels (2 per point on a Retina display).
+      const frame = await windowFrame(entry);
+      return editPng(png, {
+        ...(region ? { crop: region } : {}),
+        ...(options?.mask ? { mask: options.mask } : {}),
+        scale: pngSize(png).width / frame.w,
+      });
+    },
 
-      const res = await runner.exec<ScreenshotData>(["screenshot", ...scopeArgs(entry)], { allowFail: true });
-      if (res.ok) {
-        const b64 = res.data?.base64 ?? res.data?.image_base64 ?? res.data?.png_base64 ?? res.data?.data;
-        if (typeof b64 === "string" && b64.length > 0) {
-          return Uint8Array.from(Buffer.from(b64, "base64"));
-        }
+    async performAt(targetId: string, action: CoordinateAction): Promise<ActionResult> {
+      const started = performance.now();
+      const ms = () => Number((performance.now() - started).toFixed(2));
+      const done = (result: ActionResult): ActionResult => {
+        emitEvent({
+          timestamp: new Date().toISOString(),
+          targetId,
+          ref: `@(${action.x},${action.y})`,
+          action:
+            action.kind === "type"
+              ? {
+                  kind: "type",
+                  x: action.x,
+                  y: action.y,
+                  text: isSecretRef(action.text) ? `[REDACTED:$secret:${action.text.$secret}]` : action.text,
+                }
+              : { ...action },
+          ok: result.ok,
+          durationMs: result.durationMs ?? ms(),
+          ...(!result.ok ? { errorCode: result.error.code } : {}),
+        });
+        return result;
+      };
+      const entry = targets.get(targetId);
+      if (!entry) {
+        return done(
+          fail("TARGET_NOT_FOUND", `Target "${targetId}" is not registered with provider-agent-desktop`, ms(), false),
+        );
       }
-
-      // Fallback: write to a temporary file and always delete it in `finally`.
-      const tmpPath = join(tmpdir(), `tw-desktop-shot-${randomUUID()}.png`);
+      if (opts.headed !== true) {
+        // Never escalated automatically (PH1-T41): physical input moves the real cursor and takes focus.
+        return done(
+          fail(
+            "PERMISSION_DENIED",
+            "coordinate actions on the desktop need physical input: opt in with createAgentDesktopProvider({ headed: true })",
+            ms(),
+            false,
+          ),
+        );
+      }
+      let frame: Rect;
       try {
-        await runner.exec(["screenshot", ...scopeArgs(entry), tmpPath]);
-        return new Uint8Array(readFileSync(tmpPath));
-      } finally {
-        rmSync(tmpPath, { force: true });
+        frame = await windowFrame(entry);
+      } catch (error) {
+        return done(fail("TARGET_NOT_FOUND", error instanceof Error ? error.message : String(error), ms(), false));
       }
+      // A physical click lands wherever the screen is: only ever inside this app's own window (AGENTS.md §7).
+      if (action.x > frame.w || action.y > frame.h) {
+        return done(
+          fail(
+            "ELEMENT_NOT_ACTIONABLE",
+            `(${action.x}, ${action.y}) is outside the window (${frame.w}x${frame.h})`,
+            ms(),
+            false,
+          ),
+        );
+      }
+      const focus = await runner.exec(["focus-window", ...scopeArgs(entry)], { allowFail: true });
+      if (!focus.ok) {
+        const f = formatAgentDesktopError(focus.error, "focus-window failed");
+        return done(fail(f.code, f.message, ms(), f.retryable));
+      }
+      const xy = `--xy=${Math.round(frame.x + action.x)},${Math.round(frame.y + action.y)}`;
+      const args = ["mouse-click", xy];
+      if (action.kind === "click") {
+        if (action.button) args.push("--button", action.button);
+        if (action.clickCount) args.push("--count", String(action.clickCount));
+        for (const m of action.modifiers ?? []) args.push("--modifiers", m === "control" ? "ctrl" : m);
+      }
+      const click = await runner.exec(args, { allowFail: true });
+      if (!click.ok) {
+        const f = formatAgentDesktopError(click.error, "mouse-click failed");
+        return done(fail(f.code, f.message, ms(), f.retryable));
+      }
+      if (action.kind === "click") return done({ ok: true, durationMs: ms() });
+      // Type into whatever the click focused, through the same path as a locator's type (secrets on stdin).
+      const { root } = await provider.snapshot(targetId);
+      const focused = findFocused(root);
+      if (!focused) {
+        return done(
+          fail("ELEMENT_NOT_ACTIONABLE", `nothing took keyboard focus at (${action.x}, ${action.y})`, ms(), false),
+        );
+      }
+      const typed = await provider.perform(targetId, focused.ref, { kind: "type", text: action.text });
+      return done(typed.ok ? { ok: true, durationMs: ms() } : typed);
     },
 
     async dispose(): Promise<void> {

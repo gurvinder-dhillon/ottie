@@ -147,7 +147,9 @@ describe.skipIf(process.platform !== "darwin")(
       const report = await runProviderTck(adapter);
       tckReport = report;
       expect(report.passed, formatTckReport(report)).toBe(true);
-      expect(report.passedCount).toBe(6);
+      expect(report.passedCount).toBe(8);
+      // Headless: screenshots are checked; coordinate actions need the headed opt-in (the test below) (PH1-T07).
+      expect(report.checks.filter((c) => c.skipped).map((c) => c.id)).toEqual(["coordinate-actions"]);
 
       const reportPath = process.env["TASKWRIGHT_MACOS_REPORT_PATH"];
       if (reportPath) {
@@ -167,6 +169,56 @@ describe.skipIf(process.platform !== "darwin")(
         );
       }
     }, 120_000);
+
+    // PH1-T07: coordinate click and type need physical input, which moves the real cursor: only when asked for.
+    it.skipIf(process.env["TASKWRIGHT_MACOS_PHYSICAL"] !== "1")(
+      "passes the screenshot and coordinate TCK checks with the headed opt-in (TASKWRIGHT_MACOS_PHYSICAL=1)",
+      async () => {
+        const adapter: TckAdapter = {
+          name: "provider-agent-desktop (macOS TaskwrightFixture.app, headed)",
+          host: "in-process",
+          async setup() {
+            const provider = createAgentDesktopProvider({ headed: true });
+            const target = await provider.launchApp(fixture.bundleId, {
+              appName: fixture.appName,
+              forceCloseOnDispose: true,
+            });
+            // Element bounds are on screen; coordinate actions take window points.
+            const { root } = await createLocator(provider, target.id, "id=invoice-amount")
+              .resolve()
+              .then(() => provider.snapshot(target.id));
+            const origin = root.bounds ?? { x: 0, y: 0, w: 0, h: 0 };
+            const centre = (id: string) => {
+              const b = findNode(root, (n) => n.automationId === id)?.bounds;
+              if (!b) throw new Error(`no bounds for ${id}`);
+              return { x: Math.round(b.x - origin.x + b.w / 2), y: Math.round(b.y - origin.y + b.h / 2) };
+            };
+            const node = async (id: string) =>
+              findNode((await provider.snapshot(target.id)).root, (n) => n.automationId === id);
+            return {
+              provider,
+              target,
+              screenshotCase: { region: { x: 0, y: 0, w: 120, h: 80 } },
+              coordinateCase: {
+                click: centre("auto-approve"),
+                verifyClick: async () => (await node("auto-approve"))?.states.checked === true,
+                type: { ...centre("invoice-amount"), text: "42.50" },
+                verifyType: async () => (await node("invoice-amount"))?.value === "42.50",
+              },
+              trackedPids: () => provider.getTrackedPids(),
+              timeoutBudgetMs: 15_000,
+              async cleanup() {
+                await provider.dispose?.();
+              },
+            };
+          },
+        };
+        const report = await runProviderTck(adapter);
+        expect(report.passed, formatTckReport(report)).toBe(true);
+        expect(report.checks.filter((c) => c.skipped)).toEqual([]);
+      },
+      120_000,
+    );
 
     it("fills, clicks, reads, injects secrets blindly, and preserves background focus", async () => {
       const SECRET_VALUE = "tw-macos-secret-918273";
