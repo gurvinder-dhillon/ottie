@@ -55,6 +55,8 @@ import { desktop, secrets, web } from "@taskwright/sdk";
 
 `secrets.ref(name)` is a reference. By default the value comes from the environment variable of the same name. The driver resolves it as it types, and the value is masked in every error message. To read secrets from somewhere else, pass `secrets` (any `SecretStoreProvider`) to `web.open` or `desktop.launch`.
 
+The optional `@taskwright/secrets-vault` plugin provides an age-encrypted local store. Its [package guide](https://github.com/gurvinder-dhillon/taskwright/tree/main/plugins/secrets-vault) covers provisioning and passphrase handling. The experimental `@taskwright/secrets-keychain` plugin can read the OS keychain; see its [package guide](https://github.com/gurvinder-dhillon/taskwright/tree/main/plugins/secrets-keychain) for platform limitations.
+
 Without `await using` (plain `.mjs`, or Node 22), call `close()` in a `finally` block, as in the example below.
 
 ## From UiPath (or any tool that can start a process)
