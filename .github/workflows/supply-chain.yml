@@ -1,0 +1,88 @@
+name: supply-chain
+
+# PH1-T23 (Threat Model T4): CycloneDX SBOMs of what we publish, a scan of their dependency trees that fails on high
+# or critical findings (minus VEX), SHA-256 checksums, and, on a manual run, build-provenance attestations.
+# CI budget: ubuntu-latest only, a timeout, cancel-in-progress concurrency and paths filters. The weekly run catches
+# new vulnerabilities in dependencies we have not changed (approved by the maintainer on 2026-12-03).
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays, 06:17 UTC
+  pull_request:
+    paths:
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "uv.lock"
+      - "pyproject.toml"
+      - "packages/*/package.json"
+      - "plugins/*/package.json"
+      - "python/*/pyproject.toml"
+      - "scripts/supply-chain.mjs"
+      - "scripts/supply-chain.test.mjs"
+      - "security/**"
+      - ".github/workflows/supply-chain.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supply-chain-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sbom-and-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # Only the manual run's attestation step uses these (Sigstore signing through GitHub's OIDC token).
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Unit tests (supply-chain script)
+        run: node --test scripts/supply-chain.test.mjs
+      - name: Install Syft and Grype (pinned, SHA-256 verified)
+        run: node scripts/supply-chain.mjs --install-tools "$RUNNER_TEMP/sc-tools"
+      - name: Vulnerability database cache key
+        id: day
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/grype/db
+          key: grype-db-${{ steps.day.outputs.day }}
+          restore-keys: grype-db-
+      - name: Pack, SBOMs, scan, checksums
+        run: node scripts/supply-chain.mjs --out "$RUNNER_TEMP/supply-chain" --tools "$RUNNER_TEMP/sc-tools"
+      - name: Upload SBOMs, scan reports and checksums
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: supply-chain
+          path: |
+            ${{ runner.temp }}/supply-chain/sbom
+            ${{ runner.temp }}/supply-chain/scan
+            ${{ runner.temp }}/supply-chain/SHA256SUMS
+            ${{ runner.temp }}/supply-chain/summary.json
+          retention-days: 30
+      - name: Build-provenance attestations (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            ${{ runner.temp }}/supply-chain/npm/*.tgz
+            ${{ runner.temp }}/supply-chain/python/*

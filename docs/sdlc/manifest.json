@@ -50,7 +50,8 @@
     ],
     "reference": [
       "reference/sdk.md",
-      "reference/trace-bundle.md"
+      "reference/trace-bundle.md",
+      "reference/supply-chain.md"
     ],
     "research": [
       "research/code-first-rpa-blueprint.md"
