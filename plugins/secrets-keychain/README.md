@@ -25,6 +25,12 @@ names cannot begin with `-` because they are passed to `secret-tool`.
 
 Linux commands are spawned without a shell. Only the service and reference are arguments; retrieved bytes travel through captured stdout, and stderr is discarded. Values are decoded as strict UTF-8 without trimming; empty values, invalid UTF-8, unavailable commands, nonzero exits, timeouts, and oversized output fail with fixed sanitized errors. The Linux output limit is 1 MiB and command timeout is 15 seconds.
 
-## macOS integration-test limitation
+## Live integration tests
 
-The native adapter has no keychain-path selector and uses the OS keychain search behavior. A temporary-keychain integration cannot be safely isolated through this adapter; creating keychains with the `security` CLI can also affect the user's search list. No live integration tests were run on macOS or Linux. Unit tests inject the native-entry/command runners to verify command selection, exact secret strings (including Unicode and trailing newlines), and sanitized failure handling.
+The native adapter has no keychain-path selector and uses the OS keychain search behavior. The opt-in macOS test creates a uniquely named `taskwright-test-` item in the user's keychain, checks exact resolution, deletes it in a `finally` block and verifies its absence. It does not create a separate keychain or change the search list. Run it only with authorization to write a disposable item:
+
+```bash
+TASKWRIGHT_TEST_KEYCHAIN=1 pnpm --filter @taskwright/secrets-keychain exec vitest run src/keychain.macos.test.ts
+```
+
+The test passed locally on macOS arm64, including deletion and the subsequent missing-entry check. A live Linux Secret Service test has not been run. Default tests inject native-entry/command runners and do not access the user's keychain.
