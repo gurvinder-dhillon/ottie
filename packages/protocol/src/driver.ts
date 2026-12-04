@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { KeyModifierSchema, MouseButtonSchema, TextOrSecretSchema } from "./actions.js";
 import type { ActionRequest, ActionResult } from "./actions.js";
 import { ParsedSelectorSchema, RectSchema, TargetDescriptorSchema, UiNodeSchema } from "./ui.js";
 import type { ParsedSelector, Rect, TargetDescriptor, UiNode } from "./ui.js";
@@ -13,17 +14,56 @@ export const DriverCapabilitiesSchema = z.object({
    * T1). Traces only take screenshots of a target a secret was typed into when its driver declares this (PH1-T09).
    */
   redactedScreenshots: z.boolean().optional(),
+  /**
+   * `performAt` clicks and types at a point of the target (CAP-08, PH1-T07): the fallback for UIs with no usable
+   * accessibility tree. A desktop driver may need physical input for it and refuse (`PERMISSION_DENIED`) unless the
+   * user opted in.
+   */
+  coordinateActions: z.boolean().optional(),
 });
 
 /** Options for `captureScreenshot`. */
 export const ScreenshotOptionsSchema = z.object({
   /** Hide fields that received a secret. Only honoured by drivers declaring `redactedScreenshots`. */
   redactSensitive: z.boolean().optional(),
+  /**
+   * Regions to paint over, in the target's coordinates (CSS pixels for a page, points for a window), whatever the
+   * screenshot's own scale. Drivers declaring `screenshots` honour it.
+   */
+  mask: z.array(RectSchema).optional(),
 });
 
 export type ScreenshotOptions = z.infer<typeof ScreenshotOptionsSchema>;
 
 export type DriverCapabilities = z.infer<typeof DriverCapabilitiesSchema>;
+
+/** A point of a target: from its top-left corner, in CSS pixels for a page and points for a window. */
+export const PointSchema = z.object({ x: z.number().finite().nonnegative(), y: z.number().finite().nonnegative() });
+export type Point = z.infer<typeof PointSchema>;
+
+/** An action at a point of a target, for `performAt` (CAP-08, PH1-T07). */
+export const CoordinateActionSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("click"),
+      x: z.number().finite().nonnegative(),
+      y: z.number().finite().nonnegative(),
+      button: MouseButtonSchema.optional(),
+      clickCount: z.number().int().min(1).max(3).optional(),
+      modifiers: z.array(KeyModifierSchema).optional(),
+    })
+    .meta({ title: "CoordinateClick" }),
+  z
+    .object({
+      /** Clicks the point to focus what is there, then types into it. A secret is resolved by the driver. */
+      kind: z.literal("type"),
+      x: z.number().finite().nonnegative(),
+      y: z.number().finite().nonnegative(),
+      text: TextOrSecretSchema,
+    })
+    .meta({ title: "CoordinateType" }),
+]);
+export type CoordinateAction = z.infer<typeof CoordinateActionSchema>;
 
 export const DesktopSurfaceSchema = z.enum(["window", "sheet", "popover", "menu", "menubar", "alert"]);
 
@@ -98,7 +138,10 @@ export interface DriverProvider {
    */
   waitFor?(targetId: string, parsedSelector: ParsedSelector, opts?: DriverWaitForOptions): Promise<boolean>;
   perform(targetId: string, ref: string, action: ActionRequest): Promise<ActionResult>;
+  /** A PNG of the target, or of `region` of it (target coordinates), with `options.mask` painted over. */
   captureScreenshot?(targetId: string, region?: Rect, options?: ScreenshotOptions): Promise<Uint8Array>;
+  /** Clicks or types at a point of the target, for drivers declaring `coordinateActions` (PH1-T07). */
+  performAt?(targetId: string, action: CoordinateAction): Promise<ActionResult>;
   dispose?(): Promise<void> | void;
 }
 

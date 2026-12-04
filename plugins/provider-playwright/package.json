@@ -35,7 +35,8 @@
   ],
   "dependencies": {
     "@taskwright/protocol": "workspace:*",
-    "playwright": "1.65.2"
+    "playwright": "1.65.2",
+    "@taskwright/imaging": "workspace:*"
   },
   "devDependencies": {
     "@taskwright/locators": "workspace:*",

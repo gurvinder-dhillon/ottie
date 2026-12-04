@@ -27,11 +27,19 @@ npx agent-desktop status
 - Physical pointer/keyboard actions (`double-click`, `triple-click`, `right-click`, `hover`) are refused in headless mode (`POLICY_DENIED` / `HEADED_REQUIRED`) and surface as structured `PERMISSION_DENIED` results explaining that explicit opt-in `--headed` (`createAgentDesktopProvider({ headed: true })`) is required. The adapter never auto-switches to `--headed`.
 - Secondary surfaces (`sheet`, `popover`, `menu`, `menubar`, `alert`) can be snapshotted via `provider.snapshot(targetId, { surface })`, forwarding `--surface <name>` scoped to the app.
 
+## Screenshots and coordinate actions (`PH1-T07`)
+
+- **Screenshots:** `captureScreenshot(targetId, region?, { mask })` takes the window and crops and masks it in window points, at the display's scale (2 pixels per point on Retina). Masks are painted inside the driver, before the image leaves it.
+- **Coordinate actions:** `performAt` clicks or types at a point of the window, for apps with no usable accessibility tree. It needs physical input, so it is available only with `createAgentDesktopProvider({ headed: true })`; `capabilities.coordinateActions` reflects that, and without the opt-in it is refused with `PERMISSION_DENIED`, never escalated.
+  - The window is brought to front first, and a point outside the window is refused, so a physical click never lands on another app.
+  - Typing at a point clicks it, then types into the element that took focus; if nothing did, it is refused rather than typed somewhere unknown.
+
 ## Safety guarantees
 
 - `launchApp()` always passes `--no-attach` to `agent-desktop launch` so automation refuses to attach to an existing user window.
 - Every app launched by the provider is tracked and closed in `dispose()` (with `--force` fallback), and any in-flight CLI child processes are terminated.
 - `SecretRef` values (`{ $secret: "NAME" }`) are resolved just-in-time inside `perform()`, never emitted in events, and secure text fields are redacted on snapshot/read (Threat Model T1).
+- A resolved secret reaches `agent-desktop` on stdin (`type --stdin`, `set-value --stdin`), never as a command-line argument, which other users of the machine could read in the process list.
 
 ## Native query and wait pushdown (`PH1-T40`)
 

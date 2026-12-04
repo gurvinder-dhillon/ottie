@@ -93,7 +93,11 @@ describe("@taskwright/provider-tck (PH0-T03)", () => {
 
     const report = await runProviderTck(adapter);
     expect(report.passed, formatTckReport(report)).toBe(true);
-    expect(report.passedCount).toBe(6);
+    expect(report.passedCount).toBe(8);
+    expect(report.checks.filter((c) => c.skipped).map((c) => c.id)).toEqual([
+      "screenshot-capture",
+      "coordinate-actions",
+    ]);
     expect(report.failedCount).toBe(0);
   }, 20_000);
 
@@ -149,7 +153,11 @@ describe("@taskwright/provider-tck (PH0-T03)", () => {
 
     const report = await runProviderTck(adapter);
     expect(report.passed, formatTckReport(report)).toBe(true);
-    expect(report.passedCount).toBe(6);
+    expect(report.passedCount).toBe(8);
+    expect(report.checks.filter((c) => c.skipped).map((c) => c.id)).toEqual([
+      "screenshot-capture",
+      "coordinate-actions",
+    ]);
     expect(report.failedCount).toBe(0);
   }, 20_000);
 
@@ -188,7 +196,11 @@ describe("@taskwright/provider-tck (PH0-T03)", () => {
 
     const report = await runProviderTck(adapter);
     expect(report.passed, formatTckReport(report)).toBe(true);
-    expect(report.passedCount).toBe(6);
+    expect(report.passedCount).toBe(8);
+    expect(report.checks.filter((c) => c.skipped).map((c) => c.id)).toEqual([
+      "screenshot-capture",
+      "coordinate-actions",
+    ]);
   });
 
   it("passes all TCK checks for the reference Python stdio driver plugin (examples/python-plugin, PH0-T17)", async () => {
@@ -252,7 +264,11 @@ describe("@taskwright/provider-tck (PH0-T03)", () => {
 
     const report = await runProviderTck(adapter);
     expect(report.passed, formatTckReport(report)).toBe(true);
-    expect(report.passedCount).toBe(6);
+    expect(report.passedCount).toBe(8);
+    expect(report.checks.filter((c) => c.skipped).map((c) => c.id)).toEqual([
+      "screenshot-capture",
+      "coordinate-actions",
+    ]);
     expect(report.failedCount).toBe(0);
   }, 20_000);
 

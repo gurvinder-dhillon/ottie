@@ -58,6 +58,15 @@ describe("@taskwright/provider-playwright browser integration & TCK (PH0-T07)", 
       async setup() {
         const provider = createPlaywrightProvider({ headless: true });
         const target = await provider.openPage(fixture.url);
+        // PH1-T07: points for the coordinate checks, from the elements' bounds.
+        const { root } = await provider.snapshot(target.id);
+        const centre = (id: string) => {
+          const b = findNode(root, (n) => n.automationId === id)?.bounds;
+          if (!b) throw new Error(`no bounds for ${id}`);
+          return { x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h / 2) };
+        };
+        const node = async (id: string) =>
+          findNode((await provider.snapshot(target.id)).root, (n) => n.automationId === id);
 
         return {
           provider,
@@ -78,6 +87,13 @@ describe("@taskwright/provider-playwright browser integration & TCK (PH0-T07)", 
               await provider.navigate(targetId, `${fixture.url}/reports`);
             },
           },
+          screenshotCase: { region: { x: 0, y: 0, w: 120, h: 80 } },
+          coordinateCase: {
+            click: centre("auto-approve"),
+            verifyClick: async () => (await node("auto-approve"))?.states.checked === true,
+            type: { ...centre("invoice-amount"), text: "42.50" },
+            verifyType: async () => (await node("invoice-amount"))?.value === "42.50",
+          },
           timeoutBudgetMs: 10_000,
           async cleanup() {
             await provider.dispose?.();
@@ -88,7 +104,9 @@ describe("@taskwright/provider-playwright browser integration & TCK (PH0-T07)", 
 
     const report = await runProviderTck(adapter);
     expect(report.passed, formatTckReport(report)).toBe(true);
-    expect(report.passedCount).toBe(6);
+    expect(report.passedCount).toBe(8);
+    // PH1-T07: both new checks ran (none skipped) for Playwright.
+    expect(report.checks.filter((c) => c.skipped).map((c) => c.id)).toEqual([]);
   }, 30_000);
 
   it("automates form fill, blind secret injection, navigation, download, and screenshot capture with zero secret leakage", async () => {

@@ -5,6 +5,7 @@ import type {
   ActionErrorCode,
   ActionRequest,
   ActionResult,
+  CoordinateAction,
   DriverProvider,
   DriverWaitForOptions,
   Rect,
@@ -18,6 +19,7 @@ import type {
 } from "@taskwright/protocol";
 import { isSecretRef, redactActionForEvent, scoreWebTarget } from "./normalise.js";
 import { describeMatches, toPlaywrightLocator } from "./pushdown.js";
+import { editPng } from "@taskwright/imaging";
 
 /** Elements hidden in redacted screenshots: fields a secret was typed into, and password inputs. */
 const SENSITIVE_SELECTOR = '[data-tw-sensitive="true"], input[type="password"]';
@@ -144,6 +146,7 @@ export function createPlaywrightProvider(opts: PlaywrightProviderOptions = {}): 
       nativeQueryPushdown: opts.pushdown ?? true,
       screenshots: true,
       redactedScreenshots: true,
+      coordinateActions: true,
     },
 
     get events(): readonly PlaywrightDriverEvent[] {
@@ -776,6 +779,8 @@ export function createPlaywrightProvider(opts: PlaywrightProviderOptions = {}): 
       }
       const buffer = await entry.page.screenshot({
         type: "png",
+        // One image pixel per CSS pixel, so regions and masks in page coordinates map 1:1 (PH1-T07).
+        scale: "css",
         // Threat Model T1: Playwright paints a box over fields that received a secret, and over password inputs.
         ...(options?.redactSensitive
           ? { mask: [entry.page.locator(SENSITIVE_SELECTOR)], maskColor: REDACTION_COLOR }
@@ -791,7 +796,93 @@ export function createPlaywrightProvider(opts: PlaywrightProviderOptions = {}): 
             }
           : {}),
       });
-      return new Uint8Array(buffer);
+      const png = new Uint8Array(buffer);
+      if (!options?.mask?.length) return png;
+      // Masks are in page coordinates; the image starts at the region's corner.
+      const dx = region?.x ?? 0;
+      const dy = region?.y ?? 0;
+      return editPng(png, {
+        mask: options.mask.map((m) => ({ x: m.x - dx, y: m.y - dy, w: m.w, h: m.h })),
+        color: REDACTION_COLOR,
+      });
+    },
+
+    async performAt(targetId: string, action: CoordinateAction): Promise<ActionResult> {
+      const started = performance.now();
+      const ms = () => Number((performance.now() - started).toFixed(2));
+      const done = (result: ActionResult): ActionResult => {
+        emitEvent({
+          timestamp: new Date().toISOString(),
+          targetId,
+          ref: `@(${action.x},${action.y})`,
+          action:
+            action.kind === "type"
+              ? {
+                  kind: "type",
+                  x: action.x,
+                  y: action.y,
+                  text: isSecretRef(action.text) ? `[REDACTED:$secret:${action.text.$secret}]` : action.text,
+                }
+              : { ...action },
+          ok: result.ok,
+          durationMs: result.durationMs ?? ms(),
+          ...(result.ok ? {} : { errorCode: result.error.code }),
+        });
+        return result;
+      };
+      const entry = pages.get(targetId);
+      if (!entry || entry.page.isClosed()) {
+        return done(fail("TARGET_NOT_FOUND", `Unknown Playwright target "${targetId}"`, ms()));
+      }
+      const page = entry.page;
+      try {
+        if (action.kind === "click") {
+          const keys = (action.modifiers ?? []).map(
+            (m) => ({ alt: "Alt", control: "Control", meta: "Meta", shift: "Shift" })[m],
+          );
+          for (const key of keys) await page.keyboard.down(key);
+          try {
+            await page.mouse.click(action.x, action.y, {
+              ...(action.button !== undefined ? { button: action.button } : {}),
+              ...(action.clickCount !== undefined ? { clickCount: action.clickCount } : {}),
+            });
+          } finally {
+            for (const key of keys.reverse()) await page.keyboard.up(key);
+          }
+          return done({ ok: true, durationMs: ms() });
+        }
+        let text: string;
+        if (isSecretRef(action.text)) {
+          if (!opts.secretResolver) {
+            return done(
+              fail(
+                "SECRET_RESOLUTION_FAILED",
+                `No secret resolver configured to resolve secret "${action.text.$secret}"`,
+                ms(),
+                false,
+              ),
+            );
+          }
+          try {
+            text = await opts.secretResolver.resolve(action.text.$secret);
+          } catch {
+            return done(
+              fail("SECRET_RESOLUTION_FAILED", `Failed to resolve secret "${action.text.$secret}"`, ms(), false),
+            );
+          }
+        } else {
+          text = action.text;
+        }
+        await page.mouse.click(action.x, action.y);
+        if (isSecretRef(action.text)) {
+          // The field that now has focus received a secret: redacted screenshots hide it (Threat Model T1).
+          await page.evaluate(() => document.activeElement?.setAttribute("data-tw-sensitive", "true"));
+        }
+        await page.keyboard.type(text);
+        return done({ ok: true, durationMs: ms() });
+      } catch (error) {
+        return done(fail("INTERNAL_ERROR", error instanceof Error ? error.message : String(error), ms(), false));
+      }
     },
 
     async dispose(): Promise<void> {

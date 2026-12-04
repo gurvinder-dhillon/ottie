@@ -403,6 +403,16 @@ importers:
 
   packages/create-taskwright: {}
 
+  packages/imaging:
+    dependencies:
+      pngjs:
+        specifier: 7.0.0
+        version: 7.0.0
+    devDependencies:
+      '@types/pngjs':
+        specifier: 6.0.5
+        version: 6.0.5
+
   packages/journal:
     dependencies:
       '@taskwright/protocol':
@@ -496,6 +506,9 @@ importers:
       '@taskwright/core':
         specifier: workspace:*
         version: link:../core
+      '@taskwright/imaging':
+        specifier: workspace:*
+        version: link:../imaging
       '@taskwright/protocol':
         specifier: workspace:*
         version: link:../protocol
@@ -528,6 +541,9 @@ importers:
         specifier: workspace:*
         version: link:../trace
     devDependencies:
+      '@taskwright/imaging':
+        specifier: workspace:*
+        version: link:../imaging
       '@taskwright/provider-agent-desktop':
         specifier: workspace:*
         version: link:../../plugins/provider-agent-desktop
@@ -706,6 +722,9 @@ importers:
 
   plugins/provider-agent-desktop:
     dependencies:
+      '@taskwright/imaging':
+        specifier: workspace:*
+        version: link:../../packages/imaging
       '@taskwright/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -722,6 +741,9 @@ importers:
 
   plugins/provider-playwright:
     dependencies:
+      '@taskwright/imaging':
+        specifier: workspace:*
+        version: link:../../packages/imaging
       '@taskwright/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -2232,6 +2254,9 @@ packages:
 
   '@types/nodemailer@8.0.2':
     resolution: {integrity: sha512-c7M5ox8p0nEOfbJ2E9Qcmt8/QCu/VzsiAhzBiZbvky2PhKZDHpKB3sQHBM5MEZNkCfBOaS6S9//AGPRTNB7IaA==}
+
+  '@types/pngjs@6.0.5':
+    resolution: {integrity: sha512-0k5eKfrA83JOZPppLtS2C7OUtyNAl2wKNxfyYl9Q5g9lPkgBl/9hNyAu6HuEH2J4XmIv2znEpkDd0SaZVxW6iQ==}
 
   '@types/retry@0.12.0':
     resolution: {integrity: sha512-wWKOClTTiizcZhXnPY4wikVAwmdYHp8q6DmC+EJUzAMsycb7HB32Kh9RN4+0gExjmPmZSAQjgURXIGATPegAvA==}
@@ -4343,6 +4368,10 @@ packages:
     resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
     engines: {node: '>=20'}
     hasBin: true
+
+  pngjs@7.0.0:
+    resolution: {integrity: sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==}
+    engines: {node: '>=14.19.0'}
 
   points-on-curve@0.2.0:
     resolution: {integrity: sha512-0mYKnYYe9ZcqMCWhUjItv/oHjvgEsfKvnUTg8sAtnHr3GVy7rGkXCb6d5cSyqrWqL4k81b9CPg3urd+T7aop3A==}
@@ -6519,6 +6548,10 @@ snapshots:
       undici-types: 6.21.0
 
   '@types/nodemailer@8.0.2':
+    dependencies:
+      '@types/node': 22.20.7
+
+  '@types/pngjs@6.0.5':
     dependencies:
       '@types/node': 22.20.7
 
@@ -8987,6 +9020,8 @@ snapshots:
   playwright@1.65.2:
     dependencies:
       playwright-core: 1.65.2
+
+  pngjs@7.0.0: {}
 
   points-on-curve@0.2.0: {}
 

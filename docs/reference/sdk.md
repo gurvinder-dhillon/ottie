@@ -332,6 +332,11 @@ class Locator {
    * an action does, but performs no driver action, so it works for labels that have no interactive handle.
    */
   textContent(options?: LocatorOptions): Promise<string>;
+  /**
+   * The element's bounds in the target's coordinates (CSS pixels for a page, points for a window), or `undefined` if
+   * the driver reports none. Waits for the element like `textContent`. Used to mask it in a screenshot (PH1-T07).
+   */
+  boundingBox(options?: LocatorOptions): Promise<Rect | undefined>;
   /** Reads the element's text (default), value, name or checked state. */
   read(property?: "text" | "value" | "name" | "checked", options?: LocatorOptions): Promise<unknown>;
   private act;
@@ -457,12 +462,43 @@ interface ClassifyOptions<L extends string> extends AiStepOptions {
 }
 ```
 
+### ClickAtOptions
+
+Options for `clickAt()` (PH1-T07).
+
+```ts
+interface ClickAtOptions {
+  readonly button?: MouseButton;
+  readonly clickCount?: 1 | 2 | 3;
+  readonly modifiers?: readonly KeyModifier[];
+}
+```
+
+### CoordinateApi
+
+Screenshots and actions at a point, for UIs with no usable accessibility tree (CAP-08, PH1-T07). Coordinates are
+from the target's top-left corner: CSS pixels for a page, points for a window. Prefer locators wherever they work.
+
+```ts
+interface CoordinateApi {
+  /**
+   * A PNG of the target, or of `region` of it. Fields a secret was typed into are always hidden; `mask` hides more.
+   * Refused when a secret was typed into a target whose driver cannot hide it.
+   */
+  screenshot(options?: TargetScreenshotOptions): Promise<Uint8Array>;
+  /** Clicks at a point. On the desktop this is physical input: the driver must be created with `headed: true`. */
+  clickAt(x: number, y: number, options?: ClickAtOptions): Promise<void>;
+  /** Clicks at a point to focus what is there, then types `text` (a secret is resolved by the driver). */
+  typeAt(x: number, y: number, text: TextOrSecret): Promise<void>;
+}
+```
+
 ### DesktopApp
 
 An app launched by `ctx.desktop.launch`. Taskwright only acts on apps it launched; it closes when the run ends.
 
 ```ts
-interface DesktopApp {
+interface DesktopApp extends CoordinateApi {
   readonly target: TargetDescriptor;
   locator(selector: string, options?: LocatorOptions): Locator;
   close(): Promise<void>;
@@ -804,6 +840,19 @@ interface RuntimeOptions {
 }
 ```
 
+### TargetScreenshotOptions
+
+Options for `screenshot()` on a page or app (PH1-T07).
+
+```ts
+interface TargetScreenshotOptions {
+  /** Only this region of the target, in its coordinates (CSS pixels for a page, points for a window). */
+  readonly region?: Rect;
+  /** Regions to paint over: rectangles in the target's coordinates, or elements (by their locator's bounds). */
+  readonly mask?: readonly (Rect | Locator)[];
+}
+```
+
 ### TaskwrightConfig
 
 ```ts
@@ -858,7 +907,7 @@ interface WebOpenOptions extends LibraryOptions {
 A page opened by `ctx.web.open`. It closes when the run ends.
 
 ```ts
-interface WebPage {
+interface WebPage extends CoordinateApi {
   readonly target: TargetDescriptor;
   locator(selector: string, options?: LocatorOptions): Locator;
   goto(url: string): Promise<void>;

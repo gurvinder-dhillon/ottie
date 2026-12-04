@@ -37,7 +37,8 @@
   ],
   "dependencies": {
     "@taskwright/protocol": "workspace:*",
-    "agent-desktop": "1.4.0"
+    "agent-desktop": "1.4.0",
+    "@taskwright/imaging": "workspace:*"
   },
   "devDependencies": {
     "@taskwright/locators": "workspace:*",

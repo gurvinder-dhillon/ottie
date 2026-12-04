@@ -26,6 +26,9 @@
         },
         "redactedScreenshots": {
           "type": "boolean"
+        },
+        "coordinateActions": {
+          "type": "boolean"
         }
       },
       "required": ["backgroundActions", "skeletonDrill", "nativeQueryPushdown", "screenshots"],

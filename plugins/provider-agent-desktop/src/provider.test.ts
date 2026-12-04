@@ -1,3 +1,4 @@
+import { pixelAt, pngSize, solidPng } from "@taskwright/imaging";
 import { describe, expect, it } from "vitest";
 import { formatTckReport, runProviderTck } from "@taskwright/provider-tck";
 import type { TckAdapter } from "@taskwright/provider-tck";
@@ -30,6 +31,9 @@ interface MockRunnerState {
   commands: string[][];
   invoiceValue: string;
   secretValue: string;
+  /** PH1-T07: which mock field a physical click focused, and what was typed into it. */
+  focusedRef: string | undefined;
+  typed: { ref: string; text: string }[];
   checked: boolean;
   statusText: string;
   secondaryView: boolean;
@@ -47,10 +51,15 @@ function createMockAgentDesktopRunner(): { runner: AgentDesktopRunner; state: Mo
     secondaryView: false,
     closedApps: [],
     disposed: false,
+    focusedRef: undefined,
+    typed: [],
   };
 
   const runner: AgentDesktopRunner = {
-    async exec<T = Record<string, unknown>>(args: readonly string[]): Promise<AgentDesktopEnvelope<T>> {
+    async exec<T = Record<string, unknown>>(
+      args: readonly string[],
+      opts?: { stdin?: string },
+    ): Promise<AgentDesktopEnvelope<T>> {
       state.commands.push([...args]);
       const cmd = args[0];
 
@@ -113,6 +122,7 @@ function createMockAgentDesktopRunner(): { runner: AgentDesktopRunner; state: Mo
                 value: state.invoiceValue,
                 identifier: "invoice-number",
                 bounds: { x: 170, y: 230, width: 260, height: 26 },
+                focused: state.focusedRef === "@s1:e1",
               },
               {
                 ref_id: "@s1:e2",
@@ -165,9 +175,25 @@ function createMockAgentDesktopRunner(): { runner: AgentDesktopRunner; state: Mo
         };
       }
 
+      if (cmd === "focus-window") return { ok: true, command: "focus-window", data: {} as T };
+      if (cmd === "mouse-click") {
+        // Screen points; the invoice field is at x 170-430, y 230-256 on screen.
+        const [x, y] = (args.find((a) => a.startsWith("--xy="))?.slice(5) ?? "0,0").split(",").map(Number);
+        state.focusedRef =
+          (x ?? 0) >= 170 && (x ?? 0) <= 430 && (y ?? 0) >= 230 && (y ?? 0) <= 256 ? "@s1:e1" : undefined;
+        return { ok: true, command: "mouse-click", data: {} as T };
+      }
+      if (cmd === "type") {
+        const ref = args[1] ?? "";
+        const text = args[2] === "--stdin" ? (opts?.stdin ?? "") : (args[2] ?? "");
+        state.typed.push({ ref, text });
+        if (ref === "@s1:e1") state.invoiceValue += text;
+        return { ok: true, command: "type", data: {} as T };
+      }
+
       if (cmd === "set-value") {
         const ref = args[1];
-        const value = args[2] ?? "";
+        const value = args[2] === "--stdin" ? (opts?.stdin ?? "") : (args[2] ?? "");
         if (ref === "@s1:e1") {
           state.invoiceValue = value;
           return { ok: true, command: "set-value", data: {} as T };
@@ -225,9 +251,9 @@ function createMockAgentDesktopRunner(): { runner: AgentDesktopRunner; state: Mo
       }
 
       if (cmd === "screenshot") {
-        // Minimal valid PNG header bytes encoded as base64.
-        const pngHeader = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString("base64");
-        return { ok: true, command: "screenshot", data: { base64: pngHeader } as unknown as T };
+        // A real PNG of the 460x340-point window at 2x, as on a Retina display.
+        const png = Buffer.from(solidPng(920, 680, "#ffffff")).toString("base64");
+        return { ok: true, command: "screenshot", data: { base64: png } as unknown as T };
       }
 
       return { ok: true, ...(cmd !== undefined ? { command: cmd } : {}), data: {} as T };
@@ -316,7 +342,83 @@ describe("@taskwright/provider-agent-desktop unit tests", () => {
 
     const report = await runProviderTck(adapter);
     expect(report.passed, formatTckReport(report)).toBe(true);
-    expect(report.passedCount).toBe(6);
+    expect(report.passedCount).toBe(8);
+    // Headless by default: screenshots are checked, coordinate actions do not apply (PH1-T07).
+    expect(report.checks.filter((c) => c.skipped).map((c) => c.id)).toEqual(["coordinate-actions"]);
+  });
+
+  it("crops and masks screenshots in window points, at the display's scale (PH1-T07)", async () => {
+    const { runner } = createMockAgentDesktopRunner();
+    const provider = createAgentDesktopProvider({ runner });
+    const target = await provider.launchApp("TaskwrightFixture");
+    try {
+      // The window is 460x340 points and the screenshot 920x680 pixels: 2 pixels per point.
+      const capture = provider.captureScreenshot?.bind(provider);
+      if (!capture) throw new Error("captureScreenshot is missing");
+      const part = await capture(target.id, { x: 10, y: 10, w: 50, h: 40 });
+      expect(pngSize(part)).toEqual({ width: 100, height: 80 });
+      const masked = await capture(target.id, undefined, { mask: [{ x: 100, y: 50, w: 20, h: 10 }] });
+      expect(pixelAt(masked, 200, 100)).toEqual([0, 0, 0, 255]); // (100, 50) points
+      expect(pixelAt(masked, 239, 119)).toEqual([0, 0, 0, 255]);
+      expect(pixelAt(masked, 240, 120)).toEqual([255, 255, 255, 255]); // just past the mask
+    } finally {
+      await provider.dispose?.();
+    }
+  });
+
+  it("refuses coordinate actions without the headed opt-in, never escalating (PH1-T07, PH1-T41)", async () => {
+    const { runner, state } = createMockAgentDesktopRunner();
+    const provider = createAgentDesktopProvider({ runner });
+    const target = await provider.launchApp("TaskwrightFixture");
+    try {
+      expect(provider.capabilities.coordinateActions).toBe(false);
+      const res = await provider.performAt?.(target.id, { kind: "click", x: 60, y: 120 });
+      expect(res).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+      expect(res?.ok === false && res.error.message).toContain("headed: true");
+      expect(state.commands.some((c) => c[0] === "mouse-click" || c.includes("--headed"))).toBe(false);
+    } finally {
+      await provider.dispose?.();
+    }
+  });
+
+  it("clicks and types at window points when headed, only inside its own window, secrets on stdin (PH1-T07)", async () => {
+    const SECRET = "tw-coordinate-secret-5521";
+    const { runner, state } = createMockAgentDesktopRunner();
+    const provider = createAgentDesktopProvider({
+      runner,
+      headed: true,
+      secretResolver: { resolve: async () => SECRET },
+    });
+    const target = await provider.launchApp("TaskwrightFixture");
+    try {
+      expect(provider.capabilities.coordinateActions).toBe(true);
+      // The window is at (120, 120) on screen: window point (60, 120) is screen (180, 240), inside the invoice field.
+      const click = await provider.performAt?.(target.id, { kind: "click", x: 60, y: 120, clickCount: 2 });
+      expect(click?.ok).toBe(true);
+      const clickCmd = state.commands.find((c) => c[0] === "mouse-click");
+      expect(clickCmd).toEqual(["mouse-click", "--xy=180,240", "--count", "2"]);
+      // The window is focused first, so the physical click lands on this app.
+      const order = state.commands.map((c) => c[0]);
+      expect(order.lastIndexOf("focus-window")).toBeLessThan(order.lastIndexOf("mouse-click"));
+
+      const typed = await provider.performAt?.(target.id, { kind: "type", x: 60, y: 120, text: { $secret: "PIN" } });
+      expect(typed?.ok).toBe(true);
+      expect(state.typed).toEqual([{ ref: "@s1:e1", text: SECRET }]);
+      expect(JSON.stringify(state.commands)).not.toContain(SECRET);
+      expect(JSON.stringify(provider.events)).not.toContain(SECRET);
+
+      // Outside the 460x340 window: refused before any click, so it can never land on another app.
+      const clicks = state.commands.filter((c) => c[0] === "mouse-click").length;
+      const outside = await provider.performAt?.(target.id, { kind: "click", x: 470, y: 10 });
+      expect(outside).toMatchObject({ ok: false, error: { code: "ELEMENT_NOT_ACTIONABLE" } });
+      expect(state.commands.filter((c) => c[0] === "mouse-click")).toHaveLength(clicks);
+
+      // A click that focuses nothing: typing is refused rather than sent somewhere unknown.
+      const nowhere = await provider.performAt?.(target.id, { kind: "type", x: 5, y: 5, text: "x" });
+      expect(nowhere).toMatchObject({ ok: false, error: { code: "ELEMENT_NOT_ACTIONABLE" } });
+    } finally {
+      await provider.dispose?.();
+    }
   });
 
   it("enforces --no-attach safety, blind secret injection, bidi stripping, and clean disposal", async () => {
@@ -354,6 +456,8 @@ describe("@taskwright/provider-agent-desktop unit tests", () => {
 
     // Real secret reached the mock app, but snapshots, reads, and events never expose it.
     expect(state.secretValue).toBe(SECRET);
+    // The secret went on stdin: no agent-desktop command line ever held it (ps shows command lines to local users).
+    expect(JSON.stringify(state.commands)).not.toContain(SECRET);
 
     const secretRead = await provider.perform(target.id, secretRef ?? "", { kind: "read", property: "value" });
     expect(secretRead.ok).toBe(true);

@@ -11,7 +11,14 @@ import type {
   WaitForOptions,
   WaitForState,
 } from "@taskwright/locators";
-import type { ActionError, ActionRequest, ActionResult, DriverProvider, TextOrSecret } from "@taskwright/protocol";
+import type {
+  ActionError,
+  ActionRequest,
+  ActionResult,
+  DriverProvider,
+  Rect,
+  TextOrSecret,
+} from "@taskwright/protocol";
 import { callerLocation, markInternal } from "./location.js";
 
 markInternal(import.meta.url);
@@ -149,6 +156,18 @@ export class Locator {
     try {
       const node = await this.engine.resolve(options);
       return String(node.value ?? node.name ?? "");
+    } catch (error) {
+      throw maskError(error, this.mask);
+    }
+  }
+
+  /**
+   * The element's bounds in the target's coordinates (CSS pixels for a page, points for a window), or `undefined` if
+   * the driver reports none. Waits for the element like `textContent`. Used to mask it in a screenshot (PH1-T07).
+   */
+  async boundingBox(options?: LocatorOptions): Promise<Rect | undefined> {
+    try {
+      return (await this.engine.resolve(options)).bounds;
     } catch (error) {
       throw maskError(error, this.mask);
     }
