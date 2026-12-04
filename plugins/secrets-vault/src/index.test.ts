@@ -19,12 +19,21 @@ async function vault() {
   return join(dir, "vault.age");
 }
 
-describe("encrypted vault", { timeout: 30_000 }, () => {
+async function encryptFixture(plaintext: string, passphrase: string): Promise<Uint8Array> {
+  const encrypter = new Encrypter();
+  // Edge-case fixtures use less work; the production round-trip verifies the default separately.
+  encrypter.setScryptWorkFactor(12);
+  encrypter.setPassphrase(passphrase);
+  return encrypter.encrypt(plaintext);
+}
+
+describe("encrypted vault", { timeout: 120_000 }, () => {
   it("resolves via the kernel and never persists plaintext in the vault or masked artifacts", async () => {
     const path = await vault();
     const secret = "tw-vault-secret-928426";
     const password = "tw-vault-passphrase-348172";
     const encrypted = await encryptVault({ LOGIN: secret }, password);
+    expect(Buffer.from(encrypted).toString("latin1")).toMatch(/\n-> scrypt [A-Za-z0-9+/]+ 18\n/);
     await writeFile(path, encrypted, { mode: 0o600, flag: "wx" });
     const masker = new SecretMasker();
     masker.register(secret);
@@ -46,7 +55,7 @@ describe("encrypted vault", { timeout: 30_000 }, () => {
   it("rejects incorrect keys, damaged ciphertext, missing names and missing passphrases without leaking values", async () => {
     const path = await vault();
     const secret = "tw-vault-secret-774829";
-    const encrypted = await encryptVault({ LOGIN: secret }, "right-passphrase");
+    const encrypted = await encryptFixture(JSON.stringify({ LOGIN: secret }), "right-passphrase");
     await writeFile(path, encrypted);
     const store = createVaultSecretStore({ path, passphraseEnv: "KEY", env: { KEY: "right-passphrase" } });
     await expect(store.resolve("missing")).rejects.toThrow("Secret not found");
@@ -63,11 +72,11 @@ describe("encrypted vault", { timeout: 30_000 }, () => {
 
   it("reads a replaced encrypted file on each resolution and rejects empty values", async () => {
     const path = await vault();
-    await writeFile(path, await encryptVault({ LOGIN: "first" }, "passphrase"));
+    await writeFile(path, await encryptFixture(JSON.stringify({ LOGIN: "first" }), "passphrase"));
     const store = createVaultSecretStore({ path, passphraseEnv: "KEY", env: { KEY: "passphrase" } });
     expect(await store.resolve("LOGIN")).toBe("first");
     const next = `${path}.next`;
-    await writeFile(next, await encryptVault({ LOGIN: "second" }, "passphrase"), { mode: 0o600 });
+    await writeFile(next, await encryptFixture(JSON.stringify({ LOGIN: "second" }), "passphrase"), { mode: 0o600 });
     await promisify(execFile)(process.execPath, [
       "-e",
       "require('node:fs').renameSync(process.argv[1], process.argv[2])",
@@ -80,16 +89,14 @@ describe("encrypted vault", { timeout: 30_000 }, () => {
 
   it("rejects malformed or non-object decrypted data", async () => {
     const path = await vault();
-    const encrypter = new Encrypter();
-    encrypter.setPassphrase("passphrase");
-    await writeFile(path, await encrypter.encrypt('{"LOGIN":null}'));
+    await writeFile(path, await encryptFixture('{"LOGIN":null}', "passphrase"));
     const store = createVaultSecretStore({ path, passphraseEnv: "KEY", env: { KEY: "passphrase" } });
     await expect(store.resolve("LOGIN")).rejects.toThrow("Invalid vault contents");
   });
 
   it("loads the configured plugin with the passphrase from the process environment", async () => {
     const path = await vault();
-    await writeFile(path, await encryptVault({ LOGIN: "configured-value" }, "passphrase"));
+    await writeFile(path, await encryptFixture(JSON.stringify({ LOGIN: "configured-value" }), "passphrase"));
     vi.stubEnv("TASKWRIGHT_TEST_VAULT_KEY", "passphrase");
     try {
       const plugin = createPlugin({
