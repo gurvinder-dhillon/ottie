@@ -57,20 +57,21 @@ const byCoordinates = workflow({
     const page = await ctx.web.open(input.portal);
     return ctx.step("submit", async () => {
       // Where things are: in a UI with no accessibility tree these points would come from a picture of the screen.
+      // Each point is measured right before its action, so a layout change in between cannot misdirect a click.
       const boxes: Record<string, Rect> = {};
-      for (const id of ["invoice-number", "invoice-amount", "api-secret", "department"]) {
+      const at = async (id: string) => {
         const box = await page.locator(`id=${id}`).boundingBox();
         if (box) boxes[id] = box;
-      }
-      const submit = await page.locator("role=button[name='Submit Invoice']").boundingBox();
-
-      const n = centre(boxes["invoice-number"], "invoice number");
+        return centre(box, id);
+      };
+      const n = await at("invoice-number");
       await page.typeAt(n.x, n.y, input.invoice);
-      const a = centre(boxes["invoice-amount"]);
       // A secret typed into an ordinary text field: the driver must hide that field in screenshots too.
+      const a = await at("invoice-amount");
       await page.typeAt(a.x, a.y, ctx.secrets.ref("PORTAL_API_SECRET"));
-      const s = centre(boxes["api-secret"]);
+      const s = await at("api-secret");
       await page.typeAt(s.x, s.y, ctx.secrets.ref("PORTAL_API_SECRET"));
+      await at("department");
 
       // The region around the fields, from their real bounds: fonts, and so the layout, differ between macOS and Linux.
       const all = Object.values(boxes);
@@ -83,7 +84,10 @@ const byCoordinates = workflow({
         page: await page.screenshot(),
         boxes,
       };
-      const b = centre(submit ?? undefined, "Submit button");
+      const b = centre(
+        (await page.locator("role=button[name='Submit Invoice']").boundingBox()) ?? undefined,
+        "Submit button",
+      );
       await page.clickAt(b.x, b.y);
       return String(await page.locator("role=text[name='Invoice Submitted']").read());
     });
@@ -173,6 +177,54 @@ describe("@taskwright/sdk coordinate actions and screenshots in a real browser (
       expect(errors[1]).toContain("cannot hide it in a screenshot");
     } finally {
       await kernel.dispose();
+    }
+  }, 60_000);
+
+  it("never types a secret after a click that navigates or lands on something that is not a text field", async () => {
+    const driver = createPlaywrightProvider({ headless: true, secretResolver: { resolve: async () => SECRET } });
+    try {
+      const perform = driver.performAt?.bind(driver);
+      if (!perform) throw new Error("the Playwright driver has no performAt");
+      const target = await driver.openPage(fixture.url);
+      const { root } = await driver.snapshot(target.id);
+      const find = (id: string) => {
+        const stack = [root];
+        while (stack.length > 0) {
+          const node = stack.pop();
+          if (node?.automationId === id) return node.bounds;
+          stack.push(...(node?.children ?? []));
+        }
+        return undefined;
+      };
+      const before = fixture.submissions.length;
+      // The Submit button: the click submits the form, so the page navigates and nothing may be typed.
+      const submit = centre(find("submit-invoice"), "Submit button");
+      const res = await perform(target.id, { kind: "type", ...submit, text: { $secret: "S" } });
+      expect(res.ok).toBe(false);
+      expect(res.ok === false && res.error.code).toBe("ELEMENT_NOT_ACTIONABLE");
+      expect(res.ok === false && res.error.message).toContain("nothing was typed");
+      // Whatever the click submitted, the secret was never typed anywhere.
+      expect(fixture.submissions.slice(before).some((s) => JSON.stringify(s).includes(SECRET))).toBe(false);
+
+      // A checkbox takes focus but no text: refused, nothing typed.
+      const page2 = await driver.openPage(fixture.url);
+      const { root: root2 } = await driver.snapshot(page2.id);
+      const stack = [root2];
+      let box: Rect | undefined;
+      while (stack.length > 0 && !box) {
+        const node = stack.pop();
+        if (node?.automationId === "auto-approve") box = node.bounds;
+        stack.push(...(node?.children ?? []));
+      }
+      const res2 = await perform(page2.id, {
+        kind: "type",
+        ...centre(box, "checkbox"),
+        text: { $secret: "S" },
+      });
+      expect(res2.ok === false && res2.error.message).toContain("no text field has focus");
+      expect(JSON.stringify(driver.events)).not.toContain(SECRET);
+    } finally {
+      await driver.dispose?.();
     }
   }, 60_000);
 });
