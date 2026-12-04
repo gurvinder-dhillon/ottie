@@ -93,6 +93,7 @@ export default withMermaid({
         items: [
           { text: "TypeScript SDK API", link: "/reference/sdk" },
           { text: "Trace Bundle Format", link: "/reference/trace-bundle" },
+          { text: "Release Supply Chain", link: "/reference/supply-chain" },
         ],
       },
       {

@@ -36,6 +36,37 @@ export interface DoctorProbes {
   desktopPermissions(): Promise<{ accessibility: string; screenRecording: string } | undefined>;
   /** The Python SDK's version if `import taskwright` works, `undefined` if Python or the SDK is missing. */
   pythonSdk(): string | undefined;
+  /** Node.js releases (nodejs.org/dist/index.json), `undefined` when offline or not asked (`--offline`). */
+  nodeReleases(): Promise<readonly NodeRelease[] | undefined>;
+}
+
+/** One entry of nodejs.org/dist/index.json: `security` is true for releases that fix vulnerabilities. */
+export interface NodeRelease {
+  readonly version: string;
+  readonly security: boolean;
+}
+
+function parseVersion(version: string): [number, number, number] {
+  const [a = 0, b = 0, c = 0] = version.replace(/^v/, "").split(".").map(Number);
+  return [a, b, c];
+}
+
+function newer(a: string, b: string): boolean {
+  const [x, y] = [parseVersion(a), parseVersion(b)];
+  for (let i = 0; i < 3; i++) if ((x[i] as number) !== (y[i] as number)) return (x[i] as number) > (y[i] as number);
+  return false;
+}
+
+/**
+ * Whether a newer release of the same Node.js major line fixes security issues (PH1-T23): the runtime is the user's,
+ * so doctor tells them when to update it. Returns the newest release of the line when one of the newer ones is a
+ * security release.
+ */
+export function pendingNodeSecurity(current: string, releases: readonly NodeRelease[]): string | undefined {
+  const major = parseVersion(current)[0];
+  const ahead = releases.filter((r) => parseVersion(r.version)[0] === major && newer(r.version, current));
+  if (!ahead.some((r) => r.security)) return undefined;
+  return ahead.reduce((best, r) => (newer(r.version, best.version) ? r : best)).version;
 }
 
 export const MIN_NODE = [22, 13] as const;
@@ -61,6 +92,21 @@ export async function runDoctor(p: DoctorProbes): Promise<DoctorCheck[]> {
       ? {}
       : { fix: `Install Node.js ${MIN_NODE.join(".")} or later: https://nodejs.org (or your package manager)` }),
   });
+  const releases = nodeOk ? await p.nodeReleases() : undefined;
+  if (nodeOk) {
+    const update = releases ? pendingNodeSecurity(p.nodeVersion, releases) : undefined;
+    checks.push({
+      id: "node-security",
+      title: "Node.js security releases",
+      status: !releases ? "skip" : update ? "warn" : "ok",
+      detail: !releases
+        ? "not checked (offline, or --offline)"
+        : update
+          ? `a newer ${p.nodeVersion.split(".")[0]}.x release fixes security issues: ${update}`
+          : `no security release newer than ${p.nodeVersion} in its line`,
+      ...(update ? { fix: `Update Node.js to ${update} or later: https://nodejs.org (or your package manager)` } : {}),
+    });
+  }
   checks.push({ id: "cli", title: "Taskwright CLI", status: "ok", detail: p.cliVersion });
 
   if (p.hasProjectConfig()) {
@@ -176,7 +222,11 @@ export function formatDoctor(checks: readonly DoctorCheck[]): string[] {
 }
 
 /** The real machine. */
-export function machineProbes(cwd: string, loadProjectDrivers: () => Promise<string[]>): DoctorProbes {
+export function machineProbes(
+  cwd: string,
+  loadProjectDrivers: () => Promise<string[]>,
+  options: { offline?: boolean } = {},
+): DoctorProbes {
   const here = dirname(fileURLToPath(import.meta.url));
   const cliPackage = JSON.parse(readFileSync(join(here, "..", "..", "package.json"), "utf8")) as { version: string };
   return {
@@ -224,6 +274,20 @@ export function machineProbes(cwd: string, loadProjectDrivers: () => Promise<str
         } finally {
           await provider.dispose?.();
         }
+      } catch {
+        return undefined;
+      }
+    },
+    async nodeReleases() {
+      if (options.offline) return undefined;
+      // Public release metadata only: nothing about this machine or project is sent.
+      try {
+        const res = await fetch("https://nodejs.org/dist/index.json", { signal: AbortSignal.timeout(5_000) });
+        if (!res.ok) return undefined;
+        const list = (await res.json()) as { version?: unknown; security?: unknown }[];
+        return list.flatMap((r) =>
+          typeof r.version === "string" ? [{ version: r.version, security: r.security === true }] : [],
+        );
       } catch {
         return undefined;
       }

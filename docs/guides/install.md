@@ -23,6 +23,12 @@ Taskwright is pre-alpha. Its packages are not on npm or PyPI yet, and the publis
 
 Node.js 22.13 is the floor because the journal uses `node:sqlite`.
 
+### Supported Node.js versions
+
+- **Supported:** the maintained Node.js release lines from 22 on: 22 (from 22.13) and 24, the LTS lines, and the current line. CI tests on Node.js 22.
+- **Not supported:** Node.js 20 and older, and any line past its end of life.
+- **Keep it patched:** Taskwright uses your Node.js; it does not ship its own. `taskwright doctor` warns when a newer release of your line fixes security issues (see [Release Supply Chain](../reference/supply-chain.md)).
+
 ## Install it yourself
 
 One step at a time, so you can see and control each one.
@@ -64,6 +70,7 @@ It prints ✓ for what works, `!` for something optional that is missing, and �
 | Check | Required? | What it looks at |
 | --- | --- | --- |
 | Node.js | yes | the version is 22.13 or later |
+| Node.js security releases | no | no newer release of your line fixes security issues (`--offline` skips this, the one network check) |
 | Project | when there is one | `taskwright.config.json` in this folder loads with all its plugins (doctor uses a scratch journal and writes nothing) |
 | Web driver, Playwright Chromium | no | the driver resolves, and headless Chromium starts and closes |
 | Desktop driver, macOS permissions | no | the driver resolves; on macOS, Accessibility and Screen Recording |
@@ -74,6 +81,7 @@ Sample output on a Mac with the drivers installed:
 ```text
 taskwright doctor
   ✓ Node.js: v22.13.0 (22.13 or later is needed)
+  ✓ Node.js security releases: no security release newer than v22.13.0 in its line
   ✓ Taskwright CLI: 0.0.0
   - Project: no taskwright.config.json here (only needed for `taskwright run`)
       fix: taskwright init

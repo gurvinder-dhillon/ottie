@@ -37,7 +37,8 @@ Usage:
   taskwright trace <run-id> [--open] [--db <path>]
   taskwright kernel --stdio [--db <path>] [--library]   (SDK clients in other languages: JSON-RPC on stdin/stdout)
   taskwright fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]
-  taskwright doctor [--json]   (checks Node.js, drivers, browsers, permissions and the Python SDK)
+  taskwright doctor [--json] [--offline]   (checks Node.js and its security releases, drivers, browsers, permissions
+                                           and the Python SDK; --offline skips the one network check)
   taskwright dev [--port <port>] [--host <host>] [--env <name>] [--db <path>]
 `;
 
@@ -171,22 +172,29 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
       }
 
       case "doctor": {
-        const parsed = parseArgs({ args: rest, options: { json: { type: "boolean", default: false } } });
+        const parsed = parseArgs({
+          args: rest,
+          options: { json: { type: "boolean", default: false }, offline: { type: "boolean", default: false } },
+        });
         const checks = await runDoctor(
-          machineProbes(cwd, async () => {
-            // A scratch journal: doctor never writes to the project.
-            const dir = mkdtempSync(join(tmpdir(), "taskwright-doctor-"));
-            try {
-              const kernel = await createLocalKernel(join(dir, "doctor.db"), cwd);
+          machineProbes(
+            cwd,
+            async () => {
+              // A scratch journal: doctor never writes to the project.
+              const dir = mkdtempSync(join(tmpdir(), "taskwright-doctor-"));
               try {
-                return kernel.router.list().map((driver) => driver.id);
+                const kernel = await createLocalKernel(join(dir, "doctor.db"), cwd);
+                try {
+                  return kernel.router.list().map((driver) => driver.id);
+                } finally {
+                  await kernel.dispose();
+                }
               } finally {
-                await kernel.dispose();
+                rmSync(dir, { recursive: true, force: true });
               }
-            } finally {
-              rmSync(dir, { recursive: true, force: true });
-            }
-          }),
+            },
+            { offline: parsed.values.offline },
+          ),
         );
         if (parsed.values.json) out(JSON.stringify({ ok: !checks.some((c) => c.status === "fail"), checks }, null, 2));
         else for (const line of formatDoctor(checks)) out(line);

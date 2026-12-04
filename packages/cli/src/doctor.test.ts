@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { formatDoctor, nodeSatisfies, runDoctor, type DoctorProbes } from "./commands/doctor.js";
+import { formatDoctor, nodeSatisfies, pendingNodeSecurity, runDoctor, type DoctorProbes } from "./commands/doctor.js";
 import { runCli } from "./index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -25,6 +25,7 @@ function healthy(overrides: Partial<DoctorProbes> = {}): DoctorProbes {
     chromium: () => Promise.resolve("/browsers/chromium"),
     desktopPermissions: () => Promise.resolve({ accessibility: "granted", screenRecording: "granted" }),
     pythonSdk: () => "0.0.0",
+    nodeReleases: () => Promise.resolve([{ version: "v22.13.0", security: false }]),
     ...overrides,
   };
 }
@@ -47,6 +48,7 @@ describe("taskwright doctor (PH1-T43)", () => {
     const checks = await runDoctor(healthy());
     expect(checks.map((c) => [c.id, c.status])).toEqual([
       ["node", "ok"],
+      ["node-security", "ok"],
       ["cli", "ok"],
       ["project", "ok"],
       ["web-driver", "ok"],
@@ -96,6 +98,29 @@ describe("taskwright doctor (PH1-T43)", () => {
     expect(formatDoctor(checks).join("\n")).toContain("      fix: npx playwright install chromium");
   });
 
+  it("warns when a newer release of the same Node.js line fixes security issues (PH1-T23)", async () => {
+    const releases = [
+      { version: "v24.2.0", security: true }, // another line: not this user's concern here
+      { version: "v22.15.1", security: false },
+      { version: "v22.14.0", security: true },
+      { version: "v22.13.0", security: false },
+    ];
+    expect(pendingNodeSecurity("v22.13.0", releases)).toBe("v22.15.1"); // the newest of the line, past the fix
+    expect(pendingNodeSecurity("v22.14.0", releases)).toBeUndefined(); // already has the fix
+    expect(pendingNodeSecurity("v23.1.0", releases)).toBeUndefined();
+
+    const checks = await runDoctor(healthy({ nodeReleases: () => Promise.resolve(releases) }));
+    expect(checks.find((c) => c.id === "node-security")).toMatchObject({
+      status: "warn",
+      detail: expect.stringContaining("v22.15.1"),
+      fix: expect.stringContaining("v22.15.1"),
+    });
+    expect(checks.some((c) => c.status === "fail")).toBe(false); // a warning, never a failure
+
+    const offline = await runDoctor(healthy({ nodeReleases: () => Promise.resolve(undefined) }));
+    expect(offline.find((c) => c.id === "node-security")).toMatchObject({ status: "skip" });
+  });
+
   it("reports missing macOS permissions only on macOS", async () => {
     const denied = () => Promise.resolve({ accessibility: "denied", screenRecording: "not-determined" });
     const mac = await runDoctor(healthy({ desktopPermissions: denied }));
@@ -116,7 +141,7 @@ describe("taskwright doctor (PH1-T43)", () => {
       join(project, "taskwright.config.json"),
       JSON.stringify({ plugins: ["@taskwright/secrets-env", "@taskwright/provider-playwright"] }),
     );
-    const json = await capture(["doctor", "--json"], project);
+    const json = await capture(["doctor", "--json", "--offline"], project);
     expect(json.code, json.text).toBe(0);
     const report = JSON.parse(json.text) as { ok: boolean; checks: { id: string; status: string; detail: string }[] };
     expect(report.ok).toBe(true);
@@ -127,7 +152,7 @@ describe("taskwright doctor (PH1-T43)", () => {
     expect(byId.get("desktop-driver")?.status).toBe("ok");
     expect(readdirSync(project)).toEqual(["taskwright.config.json"]); // no journal or anything else written
 
-    const text = await capture(["doctor"], project);
+    const text = await capture(["doctor", "--offline"], project);
     expect(text.code).toBe(0);
     expect(text.text).toMatch(/^taskwright doctor\n {2}✓ Node\.js: v\d+/);
   });
@@ -136,7 +161,7 @@ describe("taskwright doctor (PH1-T43)", () => {
     const project = mkdtempSync(join(tmpdir(), "tw-doctor-"));
     dirs.push(project);
     writeFileSync(join(project, "taskwright.config.json"), JSON.stringify({ plugins: ["@acme/not-installed"] }));
-    const res = await capture(["doctor"], project);
+    const res = await capture(["doctor", "--offline"], project);
     expect(res.code).toBe(1);
     expect(res.text).toContain("✗ Project: taskwright.config.json does not load");
     expect(res.text).toContain("@acme/not-installed");

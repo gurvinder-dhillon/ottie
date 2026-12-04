@@ -48,3 +48,5 @@ traces/
 # OS files
 .DS_Store
 Thumbs.db
+.supply-chain/
+.supply-chain-tools/
