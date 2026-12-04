@@ -1,9 +1,22 @@
 {
   "id": "payroll-batch-submission",
   "title": "Submit a payroll batch with idempotency keys and retry safety",
-  "targets": ["web"],
+  "targets": [
+    "web"
+  ],
   "tests": {
-    "ts": ["pnpm", "--filter", "reference-automations", "exec", "vitest", "run", "payroll-batch-submission/ts/flow.test.ts"],
-    "py": ["uv", "run", "--all-packages", "pytest", "examples/reference/payroll-batch-submission/python/test_flow.py"]
+    "ts": [
+      "node",
+      "packages/cli/dist/bin.js",
+      "test",
+      "examples/reference/payroll-batch-submission/ts/flow.test.ts"
+    ],
+    "py": [
+      "uv",
+      "run",
+      "--all-packages",
+      "pytest",
+      "examples/reference/payroll-batch-submission/python/test_flow.py"
+    ]
   }
 }

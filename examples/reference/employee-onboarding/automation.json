@@ -1,9 +1,22 @@
 {
   "id": "employee-onboarding",
   "title": "Multi-step employee onboarding with durable step replay",
-  "targets": ["web"],
+  "targets": [
+    "web"
+  ],
   "tests": {
-    "ts": ["pnpm", "--filter", "reference-automations", "exec", "vitest", "run", "employee-onboarding/ts/flow.test.ts"],
-    "py": ["uv", "run", "--all-packages", "pytest", "examples/reference/employee-onboarding/python/test_flow.py"]
+    "ts": [
+      "node",
+      "packages/cli/dist/bin.js",
+      "test",
+      "examples/reference/employee-onboarding/ts/flow.test.ts"
+    ],
+    "py": [
+      "uv",
+      "run",
+      "--all-packages",
+      "pytest",
+      "examples/reference/employee-onboarding/python/test_flow.py"
+    ]
   }
 }

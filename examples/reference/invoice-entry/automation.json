@@ -1,9 +1,22 @@
 {
   "id": "invoice-entry",
   "title": "Enter an invoice in the web portal with secret auth and post-condition",
-  "targets": ["web"],
+  "targets": [
+    "web"
+  ],
   "tests": {
-    "ts": ["pnpm", "--filter", "reference-automations", "exec", "vitest", "run", "invoice-entry/ts/flow.test.ts"],
-    "py": ["uv", "run", "--all-packages", "pytest", "examples/reference/invoice-entry/python/test_flow.py"]
+    "ts": [
+      "node",
+      "packages/cli/dist/bin.js",
+      "test",
+      "examples/reference/invoice-entry/ts/flow.test.ts"
+    ],
+    "py": [
+      "uv",
+      "run",
+      "--all-packages",
+      "pytest",
+      "examples/reference/invoice-entry/python/test_flow.py"
+    ]
   }
 }

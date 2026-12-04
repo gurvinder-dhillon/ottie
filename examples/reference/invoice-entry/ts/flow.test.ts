@@ -5,8 +5,10 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { getExecutor } from "@taskwright/journal";
-import { workflow, z } from "@taskwright/sdk";
 import { createReferenceEnv } from "../../shared/harness.js";
+import { invoiceEntryFlow } from "./flow.js";
+
+export { invoiceEntryFlow };
 
 interface WebFixture {
   url: string;
@@ -16,28 +18,6 @@ interface WebFixture {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const webFixturePath = resolve(here, "../../../../fixtures/web/server.mjs");
-
-export const invoiceEntryFlow = workflow({
-  id: "ref.invoice-entry",
-  version: "1.0.0",
-  input: z.object({ portal: z.string().url(), invoice: z.string().min(1), amount: z.string().min(1) }),
-  async run(ctx, input) {
-    const page = await ctx.web.open(input.portal);
-    return ctx.step(
-      "submit-invoice",
-      async () => {
-        await page.locator("id=invoice-number").fill(input.invoice);
-        await page.locator("role=textbox[name='Amount']").fill(input.amount);
-        await page.locator("id=api-secret").fill(ctx.secrets.ref("PORTAL_API_SECRET"));
-        await page.locator("role=button[name='Submit Invoice']").click();
-        const status = page.locator("id=submission-status");
-        await status.waitFor({ hasText: input.invoice });
-        return { confirmation: await status.textContent() };
-      },
-      { postCondition: (res) => res.confirmation.includes(input.invoice) },
-    );
-  },
-});
 
 describe("reference/invoice-entry (TS)", () => {
   it("submits an invoice with secret auth, post-condition, and zero model calls", async () => {

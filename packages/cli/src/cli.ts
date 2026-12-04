@@ -15,6 +15,7 @@ import {
   listRuns,
 } from "./commands/runs.js";
 import { applyHeals, diagnoseRun, runInput } from "./commands/fix.js";
+import { runFlowSnapshotTest, runVitestTarget } from "./commands/test.js";
 import { runKernelServer } from "./commands/kernel.js";
 import { formatDoctor, machineProbes, runDoctor } from "./commands/doctor.js";
 import { tmpdir } from "node:os";
@@ -37,6 +38,8 @@ Usage:
   taskwright trace <run-id> [--open] [--db <path>]
   taskwright kernel --stdio [--db <path>] [--library]   (SDK clients in other languages: JSON-RPC on stdin/stdout)
   taskwright fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]
+  taskwright test <flow-file> --snapshot <path> [--input <json> | --input-file <path>] [--export <name>] [--expect <json>] [--json]
+  taskwright test [test-file-or-dir ...] [--json]
   taskwright doctor [--json] [--offline]   (checks Node.js and its security releases, drivers, browsers, permissions
                                            and the Python SDK; --offline skips the one network check)
   taskwright dev [--port <port>] [--host <host>] [--env <name>] [--db <path>]
@@ -525,6 +528,63 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
 
         await handle.close();
         return 0;
+      }
+
+      case "test": {
+        const parsed = parseArgs({
+          args: rest,
+          allowPositionals: true,
+          options: {
+            snapshot: { type: "string", short: "s" },
+            input: { type: "string", short: "i" },
+            "input-file": { type: "string" },
+            export: { type: "string" },
+            expect: { type: "string" },
+            json: { type: "boolean", default: false },
+          },
+        });
+
+        if (parsed.values.snapshot !== undefined) {
+          const flowFile = parsed.positionals[0];
+          if (!flowFile) {
+            err(
+              "Usage: taskwright test <flow-file> --snapshot <path> [--input <json> | --input-file <path>] [--expect <json>] [--json]",
+            );
+            return 1;
+          }
+          const input = parsed.values.input !== undefined ? (JSON.parse(parsed.values.input) as unknown) : {};
+          const expectedResult =
+            parsed.values.expect !== undefined ? (JSON.parse(parsed.values.expect) as unknown) : undefined;
+          const res = await runFlowSnapshotTest({
+            cwd,
+            flowFile,
+            snapshotPath: parsed.values.snapshot,
+            input,
+            ...(parsed.values["input-file"] !== undefined ? { inputFile: parsed.values["input-file"] } : {}),
+            ...(parsed.values.export !== undefined ? { exportName: parsed.values.export } : {}),
+            ...(expectedResult !== undefined ? { expectedResult } : {}),
+          });
+          if (parsed.values.json) {
+            out(JSON.stringify(res));
+          } else {
+            out(
+              `${res.ok ? "PASS" : "FAIL"} ${res.flowId} (${res.durationMs}ms, actions=${res.actionCount}, model_calls=${res.modelCalls})`,
+            );
+            if (res.result !== undefined) out(`  result: ${JSON.stringify(res.result)}`);
+            if (res.error) err(`  error: ${res.error}`);
+          }
+          return res.ok ? 0 : 1;
+        }
+
+        const suiteRes = runVitestTarget(cwd, parsed.positionals);
+        if (parsed.values.json) {
+          out(JSON.stringify(suiteRes));
+        } else if (suiteRes.ok) {
+          out(suiteRes.output.trimEnd());
+        } else {
+          err(suiteRes.output.trimEnd());
+        }
+        return suiteRes.ok ? 0 : 1;
       }
 
       default:
