@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { executeFlow, traceDirFor } from "@taskwright/cli";
 import { TaskwrightKernel } from "@taskwright/core";
 import { getExecutor, journalExecutorPlugin } from "@taskwright/journal";
 import { definePlugin, defineService } from "@taskwright/protocol";
@@ -91,7 +92,7 @@ describe("@taskwright/mcp stdio integration against web fixture (PH0-T14)", () =
     try {
       await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
       const { tools } = await client.listTools();
-      expect(tools.map((t) => t.name)).toEqual(["snapshot", "try_step", "run"]);
+      expect(tools.map((t) => t.name)).toEqual(["snapshot", "try_step", "run", "diagnose_run", "retry_run"]);
 
       // 1. Disallowed origin is rejected (Threat Model T2).
       const denied = await client.callTool({ name: "snapshot", arguments: { url: "https://not-allowed.example" } });
@@ -177,6 +178,147 @@ describe("@taskwright/mcp stdio integration against web fixture (PH0-T14)", () =
       await client.close();
       await server.dispose();
       await kernel.dispose();
+    }
+  }, 60_000);
+
+  it("diagnoses a failed run on a mutated web fixture, patches the selector, and completes via retry_run (PH1-T39)", async () => {
+    const repairDir = mkdtempSync(join(tmpdir(), "tw-mcp-repair-web-"));
+    mkdirSync(join(repairDir, ".taskwright"), { recursive: true });
+    const dbPath = join(repairDir, ".taskwright", "journal.db");
+    const flowPath = join(repairDir, "mutated.flow.mjs");
+    writeFileSync(
+      join(repairDir, "taskwright.config.json"),
+      JSON.stringify({
+        name: "mcp-repair-web",
+        plugins: ["@taskwright/secrets-env", "@taskwright/provider-playwright"],
+      }),
+    );
+    writeFileSync(
+      flowPath,
+      `export default {
+        id: "mcp.repair-invoice",
+        input: { safeParse: (v) => ({ success: true, data: v }) },
+        async run(ctx, input) {
+          const page = await ctx.web.open(input.url);
+          const prepared = await ctx.step("prepare", () => input.invoice, { readOnly: true });
+          return ctx.step("submit-invoice", async () => {
+            await page.locator("id=invoice-number").fill(prepared, { timeoutMs: 1500 });
+            await page.locator("role=textbox[name='Amount']").fill("55.00");
+            await page.locator("id=api-secret").fill(ctx.secrets.ref("PORTAL_API_SECRET"));
+            await page.locator("role=button[name='Submit Invoice']").click();
+            await page.locator("id=submission-status").waitFor({ hasText: prepared });
+            return page.locator("id=submission-status").textContent();
+          }, { idempotencyKey: "mcp-repair-submit" });
+        },
+      };\n`,
+    );
+
+    const prevSecret = process.env["PORTAL_API_SECRET"];
+    process.env["PORTAL_API_SECRET"] = SECRET;
+
+    const kernel = new TaskwrightKernel();
+    const secretsPlugin = definePlugin({
+      id: "mcp-repair-secrets",
+      provides: {
+        services: [
+          defineService("secrets", "1.0.0", {
+            resolve: async (name: string) => {
+              if (name === "PORTAL_API_SECRET") return SECRET;
+              throw new Error(`Missing secret ${name}`);
+            },
+          }),
+        ],
+      },
+    });
+    const secretResolver = kernel.createDriverSecretResolver();
+    const playwrightPlugin = definePlugin({
+      id: "mcp-repair-playwright",
+      provides: { driver: createPlaywrightProvider({ headless: true, secretResolver }) },
+    });
+    await kernel.registerPlugin(secretsPlugin);
+    await kernel.registerPlugin(playwrightPlugin);
+    await kernel.registerPlugin(journalExecutorPlugin({ path: dbPath }));
+
+    const server = createAuthoringMcpServer({
+      kernel,
+      cwd: repairDir,
+      dbPath,
+      allowedOrigins: [new URL(fixture.url).origin],
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "mcp-repair-browser-client", version: "0.0.0" });
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+
+    try {
+      // 1. Record the lockfile on the original page, then run against the mutated page (?variant=renamed-id) with --trace.
+      const recorded = await executeFlow({
+        cwd: repairDir,
+        flowFile: "mutated.flow.mjs",
+        input: { url: fixture.url, invoice: "INV-REC-1" },
+        runId: "rec-1",
+        dbPath,
+        updateLockfile: true,
+      });
+      expect(recorded.outcome.status).toBe("completed");
+
+      const failed = await executeFlow({
+        cwd: repairDir,
+        flowFile: "mutated.flow.mjs",
+        input: { url: `${fixture.url}?variant=renamed-id`, invoice: "INV-REPAIR-1" },
+        runId: "repair-web-1",
+        dbPath,
+        traceDir: traceDirFor(repairDir, dbPath),
+      });
+      expect(failed.outcome.status).toBe("failed");
+
+      // 2. Agent diagnoses the failed run through MCP `diagnose_run`.
+      const diagRes = await client.callTool({
+        name: "diagnose_run",
+        arguments: { run_id: "repair-web-1", flow: "mutated.flow.mjs" },
+      });
+      expect(diagRes.isError).toBeUndefined();
+      expect(JSON.stringify(diagRes)).not.toContain(SECRET);
+      const diagnosis = structured(diagRes) as {
+        status: string;
+        step?: string;
+        failedAction?: { selector?: string; location?: string };
+        trace?: { screen?: string };
+        candidates: Array<{ selector: string }>;
+      };
+      expect(diagnosis.status).toBe("failed");
+      expect(diagnosis.step).toBe("submit-invoice");
+      expect(diagnosis.failedAction?.selector).toBe("id=invoice-number");
+      expect(diagnosis.failedAction?.location).toContain("mutated.flow.mjs");
+      expect(diagnosis.trace?.screen).toBeTruthy();
+      expect(diagnosis.candidates.length).toBeGreaterThan(0);
+
+      // 3. Agent patches the broken selector using the top ranked candidate from `diagnose_run`.
+      const suggested = diagnosis.candidates[0]?.selector;
+      expect(suggested).toBeTruthy();
+      const patchedSource = readFileSync(flowPath, "utf8").replace('"id=invoice-number"', JSON.stringify(suggested));
+      writeFileSync(flowPath, patchedSource);
+
+      // 4. Agent retries the exact same run_id through MCP `retry_run` (under the server allow-list).
+      const retryRes = await client.callTool({
+        name: "retry_run",
+        arguments: { run_id: "repair-web-1", flow: "mutated.flow.mjs" },
+      });
+      expect(retryRes.isError, JSON.stringify(retryRes)).toBeUndefined();
+      expect(JSON.stringify(retryRes)).not.toContain(SECRET);
+      expect(structured(retryRes)).toMatchObject({
+        runId: "repair-web-1",
+        outcome: { status: "completed" },
+        summary: { model_calls: 0 },
+      });
+      expect(fixture.submissions.some((s) => s.invoiceNumber === "INV-REPAIR-1" && s.apiSecret === SECRET)).toBe(true);
+    } finally {
+      await client.close();
+      await server.dispose();
+      await kernel.dispose();
+      rmSync(repairDir, { recursive: true, force: true });
+      if (prevSecret === undefined) delete process.env["PORTAL_API_SECRET"];
+      else process.env["PORTAL_API_SECRET"] = prevSecret;
     }
   }, 60_000);
 });
