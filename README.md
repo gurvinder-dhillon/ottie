@@ -35,6 +35,8 @@ uv sync --all-packages && uv run pytest      # Python packages
 pnpm new pack my-pack                        # a new activity pack from a template (or: driver-plugin)
 ```
 
+To install and use it rather than develop it, see the [Install guide](docs/guides/install.md); `taskwright doctor` checks the machine.
+
 [AGENTS.md](AGENTS.md) lists every check that CI runs, and the rules for humans and coding agents.
 
 ## Extend it

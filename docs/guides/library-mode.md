@@ -108,8 +108,8 @@ This example serves both UiPath routes. Our CI runs it against the web fixture i
 
 To set it up in UiPath, install the Taskwright Python package and Node.js on the robot machine. Then use the Python activities, for example Python Scope, Load Python Script and Invoke Python Method, to call `submit_invoice`. Check the activity names against your UiPath version. Set `PORTAL_API_SECRET` in the robot's environment, never as an argument.
 
-::: info Until the wheels bundle the kernel
-For now, the Python SDK starts the kernel from the Taskwright CLI: `taskwright` on PATH, or `TASKWRIGHT_KERNEL`. The platform wheels will bundle the kernel, so `pip install` alone will be enough (PH1-T01, slice 4).
+::: info The robot needs Node.js and the CLI
+The Python SDK starts the kernel from the Taskwright CLI: `taskwright` on PATH, or `TASKWRIGHT_KERNEL` (ADR-001, amended 2026-12-03). Install both on the robot machine and run `taskwright doctor` there; see the [Install guide](./install.md).
 :::
 
 ## What is tested

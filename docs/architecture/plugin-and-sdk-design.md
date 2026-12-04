@@ -145,14 +145,16 @@ One engine, two first-class SDKs, following Playwright's architecture:
 
 - **TypeScript SDK (`@taskwright/sdk`):** in-process interface to the kernel.
 - **Python SDK (`taskwright` on PyPI):** idiomatic sync and async client speaking JSON-RPC over stdio to the kernel, which ships *inside the wheel* as a single executable, so `pip install taskwright` needs no separate Node install (proven by spike G-S03).
+  > **Amended 2026-12-03 (ADR-001):** the kernel is not bundled. The SDK starts the Taskwright CLI installed from npm, which needs Node.js 22.13 or later. `taskwright doctor` and the install guide cover setup.
 - **No hand-written drift:** the Python client and Pydantic models are generated from the protocol schemas; a parity test runs the same reference flows through both SDKs.
 - **Python steps run in Python:** a step body written in Python executes in the Python process and its result is journaled by the kernel (ADR-004). Pytest, Pydantic, Pandas and Airflow work natively.
 - **Timing:** the Python SDK ships in the first public release (Phase 1), not later.
 
-> **As built (PH1-T01, slice 1):**
-> - **Python** (`python/taskwright`, standard library only): the client starts `taskwright kernel --stdio` and speaks the kernel protocol (`@taskwright/protocol` `kernel-rpc.ts`, plus the `journal/*` methods). The flow's code, step bodies, checks and post-conditions run in Python, and every step is journaled by the kernel.
+> **As built (PH1-T01, slices 1 to 4a):**
+> - **Python** (`python/taskwright`): the client starts `taskwright kernel --stdio` and speaks the kernel protocol (`@taskwright/protocol` `kernel-rpc.ts`, plus the `journal/*` methods). The flow's code, step bodies, checks and post-conditions run in Python, and every step is journaled by the kernel.
 > - **Kernel:** it drives targets through the locator engine on the project's configured plugins, and secret references are resolved by the driver, never in Python.
-> - **Still to come:** generated models and the async API, library mode, platform wheels with the bundled kernel, and the parity test.
+> - **Also built:** Pydantic protocol models generated from the JSON Schemas, the async API, library mode, and healing with parity against the TypeScript SDK (the Phase 1 exit suite).
+> - **Delivery:** the kernel comes from the npm CLI (`taskwright` on PATH, or `TASKWRIGHT_KERNEL`), not from the wheel; `taskwright doctor` checks the machine (ADR-001, amended 2026-12-03; PH1-T43).
 
 ## 6. Plugin Verification: The Provider TCK
 

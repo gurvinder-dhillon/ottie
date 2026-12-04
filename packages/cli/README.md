@@ -1,6 +1,6 @@
 # `@taskwright/cli`
 
-Command line interface for local Taskwright development (`init`, `run`, `runs`, `dev`).
+Command line interface for local Taskwright development (`init`, `run`, `runs`, `trace`, `fix`, `doctor`, `dev`), and the kernel the Python SDK runs on (`kernel --stdio`). See the [Install guide](../../docs/guides/install.md).
 
 ## Commands
 
@@ -11,6 +11,15 @@ Scaffolds a minimal Taskwright project with `package.json`, `taskwright.config.j
 ```bash
 taskwright init my-flows
 cd my-flows && npm test
+```
+
+### `taskwright doctor [--json]`
+
+Checks the machine and the project, and prints the exact fix for anything missing: Node.js 22.13 or later (required), the project's `taskwright.config.json` and its plugins (loaded against a scratch journal; nothing is written), the web driver and whether headless Chromium starts, the desktop driver and, on macOS, the Accessibility and Screen Recording permissions, and the Python SDK. It exits with 1 only when a required check fails.
+
+```bash
+taskwright doctor
+taskwright doctor --json
 ```
 
 ### `taskwright run <flow-file> [options]`

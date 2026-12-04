@@ -70,6 +70,7 @@ pnpm check:templates                                # examples/ still match the 
 pnpm check:packages --pack                          # publish metadata and npm pack contents (after build)
 pnpm test:e2e-create                                # a generated pack and driver install from tarballs and pass
 pnpm docs:api && pnpm check:api                      # regenerate / check the SDK API reference (after build)
+node packages/cli/dist/bin.js doctor                 # check this machine: Node, drivers, Chromium, macOS permissions, Python SDK
 pnpm --filter @taskwright/sdk test:browser          # SDK end to end in Chromium (needs the Playwright browser)
 pnpm --filter @taskwright/sdk test:macos            # SDK library mode and desktop traces against the macOS fixture app (on a Mac)
 pnpm new pack my-pack                               # new example from a template (or driver-plugin)

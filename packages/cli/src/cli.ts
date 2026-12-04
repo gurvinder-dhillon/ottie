@@ -1,11 +1,11 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { formatRunEventsJsonl } from "@taskwright/protocol";
 import { startDevServer } from "./commands/dev.js";
 import { initProject } from "./commands/init.js";
-import { executeFlow, traceDirFor } from "./commands/run.js";
+import { createLocalKernel, executeFlow, traceDirFor } from "./commands/run.js";
 import {
   formatEventsCsv,
   formatRunsCsv,
@@ -16,6 +16,8 @@ import {
 } from "./commands/runs.js";
 import { applyHeals, diagnoseRun, runInput } from "./commands/fix.js";
 import { runKernelServer } from "./commands/kernel.js";
+import { formatDoctor, machineProbes, runDoctor } from "./commands/doctor.js";
+import { tmpdir } from "node:os";
 import { safeName, writeTraceViewer } from "@taskwright/trace";
 
 export interface CliIo {
@@ -35,6 +37,7 @@ Usage:
   taskwright trace <run-id> [--open] [--db <path>]
   taskwright kernel --stdio [--db <path>] [--library]   (SDK clients in other languages: JSON-RPC on stdin/stdout)
   taskwright fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]
+  taskwright doctor [--json]   (checks Node.js, drivers, browsers, permissions and the Python SDK)
   taskwright dev [--port <port>] [--host <host>] [--env <name>] [--db <path>]
 `;
 
@@ -165,6 +168,29 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         if (res.outcome.status === "completed") return 0;
         if (res.outcome.status === "paused") return 2;
         return 1;
+      }
+
+      case "doctor": {
+        const parsed = parseArgs({ args: rest, options: { json: { type: "boolean", default: false } } });
+        const checks = await runDoctor(
+          machineProbes(cwd, async () => {
+            // A scratch journal: doctor never writes to the project.
+            const dir = mkdtempSync(join(tmpdir(), "taskwright-doctor-"));
+            try {
+              const kernel = await createLocalKernel(join(dir, "doctor.db"), cwd);
+              try {
+                return kernel.router.list().map((driver) => driver.id);
+              } finally {
+                await kernel.dispose();
+              }
+            } finally {
+              rmSync(dir, { recursive: true, force: true });
+            }
+          }),
+        );
+        if (parsed.values.json) out(JSON.stringify({ ok: !checks.some((c) => c.status === "fail"), checks }, null, 2));
+        else for (const line of formatDoctor(checks)) out(line);
+        return checks.some((c) => c.status === "fail") ? 1 : 0;
       }
 
       case "kernel": {

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The kernel process: the TypeScript kernel as a child process, spoken to in JSON-RPC 2.0, one message per line.
 
-How the kernel is found, in order:
+How the kernel is found, in order (ADR-001 amendment of 2026-12-03: the kernel is the CLI installed from npm, not
+bundled in the wheel):
   1. ``TASKWRIGHT_KERNEL``: a kernel executable, or a ``.js``/``.mjs`` CLI entry point run with ``node``;
-  2. a kernel bundled inside this package (the platform wheels, G-S03);
-  3. ``taskwright`` on PATH (the CLI from npm).
+  2. ``taskwright`` on PATH: the Taskwright CLI from npm, which needs Node.js 22.13 or later.
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ import shutil
 import subprocess
 import sys
 import threading
-from pathlib import Path
 from typing import Any, Protocol
 
 from ._errors import KernelError, KernelNotFoundError, kernel_error
@@ -43,16 +42,20 @@ def kernel_command() -> list[str]:
                 raise KernelNotFoundError(f"TASKWRIGHT_KERNEL is {configured}, which needs `node` on PATH")
             return [node, configured]
         return [configured]
-    bundled = Path(__file__).parent / "_kernel" / ("taskwright-kernel.exe" if os.name == "nt" else "taskwright-kernel")
-    if bundled.is_file():
-        return [str(bundled)]
     cli = shutil.which("taskwright")
     if cli:
         return [cli]
-    raise KernelNotFoundError(
-        "no Taskwright kernel found: set TASKWRIGHT_KERNEL to the kernel (or to the CLI's bin.js), "
-        "install a wheel that bundles it, or install the CLI so `taskwright` is on PATH"
-    )
+    raise KernelNotFoundError(KERNEL_MISSING)
+
+
+#: What to do when no kernel is found: the exact commands (the package names are provisional until PH1-T26).
+KERNEL_MISSING = (
+    "the Taskwright kernel was not found. The Python SDK runs flows on the Taskwright CLI, which needs Node.js.\n"
+    "  1. Install Node.js 22.13 or later: https://nodejs.org (or your package manager)\n"
+    "  2. Install the CLI and the web driver:  npm install -g @taskwright/cli @taskwright/provider-playwright\n"
+    "  3. Check the machine:                   taskwright doctor\n"
+    "Or set TASKWRIGHT_KERNEL to a kernel (for example the CLI's bin.js). See the Install guide."
+)
 
 
 class KernelProcess:

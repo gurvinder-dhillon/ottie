@@ -22,6 +22,22 @@ Defines the core implementation language, internal plugin container, user extens
 **Python wheel delivery confirmed (G-S03, #61):** Option A (Node SEA kernel bundled inside per-platform wheels: 39–55 MB, well under PyPI's 100 MB limit; warm `hello()` start-up 21–52 ms; macOS signing and Windows Mark-of-the-Web checks passed) is selected, keeping `TASKWRIGHT_KERNEL` for air-gapped or managed-Node overrides. Signing, notarization, SBOM and Node patching are tracked in PH1-T23 (#77).
 :::
 
+::: warning Amendment — 2026-12-03: the Python SDK uses the kernel installed from npm (maintainer decision)
+**Replaces the Python-delivery part of the G-S03 update above.** The Python SDK does **not** bundle Node or the kernel in its wheels. It starts the kernel from the Taskwright CLI installed from npm, the same package JavaScript users install, so Playwright and agent-desktop reach Python users exactly as they reach JavaScript users.
+
+- **Requirements:** Node.js 22.13 or later (the kernel uses `node:sqlite`), and the CLI from npm.
+- **Finding the kernel:** the SDK looks for `taskwright` on PATH. `TASKWRIGHT_KERNEL` still points it at a specific kernel, for managed or offline machines.
+- **When the kernel is missing:** the SDK names the exact install commands, and `taskwright doctor` checks a machine and prints the fix for anything missing.
+- **Installing:**
+  - **Manual:** a documented install, one step at a time.
+  - **Offline:** an internal npm mirror, or pre-downloaded packages.
+  - **One-line script:** an install script for macOS, Linux and Windows. It does only what the manual steps do, and never installs Node without consent (PH1-T43).
+
+Why: bundling meant building our own Node executable for each platform, packing Playwright and agent-desktop into it, and owning every Node security update (PH1-T23). Requiring Node plus the CLI ships nothing we have to rebuild or patch. Node from PyPI (`nodejs-wheel-binaries`) and downloading Node at run time (`nodeenv`) were considered and not chosen: the first relies on one unofficial upstream, and the second downloads outside pip.
+
+The G-S03 spike (`spikes/python-delivery`) is deleted under the spike lifecycle rule; its code and results remain in git history.
+:::
+
 ::: info Spike removed (2026-12-02)
 The G-S01 spike (`spikes/agent-desktop`) was deleted under the spike lifecycle rule. Its production replacement is `plugins/provider-agent-desktop` (PH0-T08, #18). The spike's code and results remain in git history, at commit `0c9fad9` on `main`.
 :::
