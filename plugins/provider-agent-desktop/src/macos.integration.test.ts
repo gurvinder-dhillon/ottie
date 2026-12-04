@@ -315,5 +315,64 @@ describe.skipIf(process.platform !== "darwin")(
         await provider.dispose?.();
       }
     }, 60_000);
+
+    it("snapshots secondary surfaces (--surface menubar) and reports headless refusals without focus theft (PH1-T41)", async () => {
+      const provider = createAgentDesktopProvider();
+      try {
+        const target = await provider.launchApp(fixture.bundleId, {
+          appName: fixture.appName,
+          forceCloseOnDispose: true,
+        });
+
+        // 1. Secondary surface snapshot: menubar succeeds via --app + --surface menubar.
+        const menuSnap = await provider.snapshot(target.id, { surface: "menubar" });
+        expect(menuSnap.root.role).toBe("menu");
+        expect(menuSnap.root.children?.length ?? 0).toBeGreaterThan(0);
+
+        // 2. Headless refusals (hover, right-click, double-click) return structured PERMISSION_DENIED with --headed guidance,
+        //    and default actions (click) leave the frontmost app unchanged.
+        const btnNode = await createLocator(provider, target.id, "id=submit-invoice").resolve();
+        const frontBefore = getFrontmostAppName();
+
+        const hoverRes = await provider.perform(target.id, btnNode.ref, { kind: "hover" });
+        expect(hoverRes.ok).toBe(false);
+        if (!hoverRes.ok) {
+          expect(hoverRes.error.code).toBe("PERMISSION_DENIED");
+          expect(hoverRes.error.retryable).toBe(false);
+          expect(hoverRes.error.message).toContain("--headed");
+        }
+
+        const rightClickRes = await provider.perform(target.id, btnNode.ref, { kind: "click", button: "right" });
+        expect(rightClickRes.ok).toBe(false);
+        if (!rightClickRes.ok) {
+          expect(rightClickRes.error.code).toBe("PERMISSION_DENIED");
+          expect(rightClickRes.error.message).toContain("--headed");
+        }
+
+        const dblClickRes = await provider.perform(target.id, btnNode.ref, { kind: "click", clickCount: 2 });
+        expect(dblClickRes.ok).toBe(false);
+        if (!dblClickRes.ok) {
+          expect(dblClickRes.error.code).toBe("PERMISSION_DENIED");
+          expect(dblClickRes.error.message).toContain("--headed");
+        }
+
+        // Scroll on a non-scrollable button returns UNSUPPORTED_ACTION.
+        const scrollRes = await provider.perform(target.id, btnNode.ref, { kind: "scroll", deltaY: 100 });
+        expect(scrollRes.ok).toBe(false);
+        if (!scrollRes.ok) {
+          expect(scrollRes.error.code).toBe("UNSUPPORTED_ACTION");
+        }
+
+        // Default semantic click still succeeds with zero focus theft.
+        const clickRes = await provider.perform(target.id, btnNode.ref, { kind: "click" });
+        expect(clickRes.ok).toBe(true);
+        const frontAfter = getFrontmostAppName();
+        if (frontBefore !== fixture.appName) {
+          expect(frontAfter).toBe(frontBefore);
+        }
+      } finally {
+        await provider.dispose?.();
+      }
+    }, 60_000);
   },
 );

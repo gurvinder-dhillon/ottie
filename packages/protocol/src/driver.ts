@@ -25,10 +25,16 @@ export type ScreenshotOptions = z.infer<typeof ScreenshotOptionsSchema>;
 
 export type DriverCapabilities = z.infer<typeof DriverCapabilitiesSchema>;
 
+export const DesktopSurfaceSchema = z.enum(["window", "sheet", "popover", "menu", "menubar", "alert"]);
+
+export type DesktopSurface = z.infer<typeof DesktopSurfaceSchema>;
+
 export const SnapshotOptionsSchema = z.object({
   skeleton: z.boolean().optional(),
   rootRef: z.string().min(1).optional(),
   maxDepth: z.number().int().nonnegative().optional(),
+  /** Desktop surface to snapshot (default: `"window"`). Secondary surfaces (`sheet`, `popover`, `menu`, `menubar`, `alert`) target app-level surfaces. */
+  surface: DesktopSurfaceSchema.optional(),
 });
 
 export type SnapshotOptions = z.infer<typeof SnapshotOptionsSchema>;

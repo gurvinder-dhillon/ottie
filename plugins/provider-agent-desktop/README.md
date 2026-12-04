@@ -24,7 +24,8 @@ npx agent-desktop status
 `agent-desktop` executes ref actions (`click`, `set-value`, `get`, `check`, `uncheck`, `select`, `focus`) using **headless semantic accessibility delivery** by default:
 
 - Launching an app without `--activate` and clicking or setting values on its elements **does not steal OS focus** from the user's frontmost application.
-- Physical pointer/keyboard actions (`double-click`, `hover`, coordinate input) require `--headed` mode and will change focus/cursor state; opt in explicitly via `createAgentDesktopProvider({ headed: true })` only when needed.
+- Physical pointer/keyboard actions (`double-click`, `triple-click`, `right-click`, `hover`) are refused in headless mode (`POLICY_DENIED` / `HEADED_REQUIRED`) and surface as structured `PERMISSION_DENIED` results explaining that explicit opt-in `--headed` (`createAgentDesktopProvider({ headed: true })`) is required. The adapter never auto-switches to `--headed`.
+- Secondary surfaces (`sheet`, `popover`, `menu`, `menubar`, `alert`) can be snapshotted via `provider.snapshot(targetId, { surface })`, forwarding `--surface <name>` scoped to the app.
 
 ## Safety guarantees
 
