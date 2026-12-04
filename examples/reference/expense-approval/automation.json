@@ -1,9 +1,22 @@
 {
   "id": "expense-approval",
   "title": "Submit an expense report and enforce manager approval on high amounts",
-  "targets": ["web"],
+  "targets": [
+    "web"
+  ],
   "tests": {
-    "ts": ["pnpm", "--filter", "reference-automations", "exec", "vitest", "run", "expense-approval/ts/flow.test.ts"],
-    "py": ["uv", "run", "--all-packages", "pytest", "examples/reference/expense-approval/python/test_flow.py"]
+    "ts": [
+      "node",
+      "packages/cli/dist/bin.js",
+      "test",
+      "examples/reference/expense-approval/ts/flow.test.ts"
+    ],
+    "py": [
+      "uv",
+      "run",
+      "--all-packages",
+      "pytest",
+      "examples/reference/expense-approval/python/test_flow.py"
+    ]
   }
 }

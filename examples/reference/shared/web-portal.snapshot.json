@@ -1,0 +1,59 @@
+{
+  "screens": [
+    {
+      "snapshotId": "web-portal-form",
+      "url": "http://127.0.0.1:4100",
+      "root": {
+        "role": "window",
+        "name": "Taskwright Invoice Portal",
+        "children": [
+          {
+            "role": "textbox",
+            "name": "Invoice Number",
+            "automationId": "invoice-number",
+            "value": ""
+          },
+          {
+            "role": "textbox",
+            "name": "Amount",
+            "automationId": "invoice-amount",
+            "value": ""
+          },
+          {
+            "role": "textbox",
+            "name": "API Secret",
+            "automationId": "api-secret",
+            "value": ""
+          },
+          {
+            "role": "button",
+            "name": "Submit Invoice",
+            "automationId": "submit-invoice"
+          },
+          {
+            "role": "text",
+            "name": "Ready",
+            "automationId": "submission-status",
+            "value": "Ready"
+          }
+        ]
+      }
+    },
+    {
+      "snapshotId": "web-portal-submitted",
+      "url": "http://127.0.0.1:4100",
+      "root": {
+        "role": "window",
+        "name": "Taskwright Invoice Portal",
+        "children": [
+          {
+            "role": "text",
+            "name": "Submitted: INV-SNAP-1001 (245.00)",
+            "automationId": "submission-status",
+            "value": "Submitted: INV-SNAP-1001 (245.00)"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -336,6 +336,9 @@ importers:
 
   examples/reference:
     dependencies:
+      '@taskwright/cli':
+        specifier: workspace:*
+        version: link:../../packages/cli
       '@taskwright/core':
         specifier: workspace:*
         version: link:../../packages/core

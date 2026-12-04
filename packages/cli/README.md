@@ -1,6 +1,6 @@
 # `@taskwright/cli`
 
-Command line interface for local Taskwright development (`init`, `run`, `runs`, `trace`, `fix`, `doctor`, `dev`), and the kernel the Python SDK runs on (`kernel --stdio`). See the [Install guide](../../docs/guides/install.md).
+Command line interface for local Taskwright development (`init`, `run`, `runs`, `trace`, `fix`, `test`, `doctor`, `dev`), and the kernel the Python SDK runs on (`kernel --stdio`). See the [Install guide](../../docs/guides/install.md).
 
 ## Commands
 
@@ -91,6 +91,18 @@ taskwright fix run_01J… --flow flows/invoice.mjs --apply-heals  # write the he
 ```
 
 `--apply-heals` is the only way a production run's heals reach the lockfile. It writes them to your working copy, for review as a normal git diff (ADR-005 §7). A flow file edited between runs is reloaded. Modules the flow imports are cached until the process restarts.
+
+### `taskwright test [options]`
+
+Runs flows like code in CI (PH1-T16, CAP-27) in two modes:
+
+1. **Against recorded snapshots** (no browser or desktop app launched): pass `--snapshot <file.json | trace-dir>` to replay a flow deterministically against a recorded `UiNode` tree, a multi-screen JSON sequence (`{ "screens": [...] }`), or a trace bundle recorded with `taskwright run --trace`.
+2. **Against fixture apps** (test suites): pass one or more test files or directories to run them via Vitest from the nearest package root (used by the ten reference automations in `examples/reference/`).
+
+```bash
+taskwright test flows/invoice.mjs --snapshot fixtures/portal.snapshot.json --input '{"invoice":"INV-1"}' --expect '{"ok":true}' --json
+taskwright test examples/reference/invoice-entry/ts/flow.test.ts
+```
 
 ### `taskwright dev [options]`
 
