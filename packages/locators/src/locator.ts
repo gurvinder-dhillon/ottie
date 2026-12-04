@@ -3,6 +3,7 @@ import type {
   ActionResult,
   DriverProvider,
   ParsedSelector,
+  PluginActionEvent,
   TextOrSecret,
   UiNode,
   WaitForState,
@@ -25,6 +26,16 @@ export interface LocatorOptions {
   heal?: LocatorHeal;
   /** Called with the node an action or wait resolved, and the snapshot it came from (absent for native queries). */
   onResolved?: (node: UiNode, root: UiNode | undefined) => void | Promise<void>;
+}
+
+export interface LocatorHooks {
+  beforeAction?(event: PluginActionEvent): Promise<void> | void;
+  performAction?(
+    event: PluginActionEvent,
+    perform: (event: PluginActionEvent) => Promise<ActionResult>,
+  ): Promise<{ event: PluginActionEvent; result: ActionResult }>;
+  afterAction?(event: PluginActionEvent, result: ActionResult): Promise<void> | void;
+  onTargetNotFound?(targetId: string, selector: ParsedSelector): Promise<void> | void;
 }
 
 export interface LocatorHeal {
@@ -95,6 +106,7 @@ export class Locator {
     private readonly targetId: string,
     selector: string | ParsedSelector,
     opts: LocatorOptions = {},
+    private readonly hooks?: LocatorHooks,
   ) {
     this.parsed = typeof selector === "string" ? parseSelector(selector) : selector;
     this.defaultTimeoutMs = opts.timeoutMs ?? 5_000;
@@ -113,12 +125,18 @@ export class Locator {
     const inherited: LocatorOptions = { ...this.opts };
     delete inherited.heal;
     delete inherited.onResolved;
-    return new Locator(this.driver, this.targetId, combined, {
-      ...inherited,
-      timeoutMs: this.defaultTimeoutMs,
-      pollIntervalMs: this.defaultPollIntervalMs,
-      strict: this.defaultStrict,
-    });
+    return new Locator(
+      this.driver,
+      this.targetId,
+      combined,
+      {
+        ...inherited,
+        timeoutMs: this.defaultTimeoutMs,
+        pollIntervalMs: this.defaultPollIntervalMs,
+        strict: this.defaultStrict,
+      },
+      this.hooks,
+    );
   }
 
   nth(index: number): Locator {
@@ -242,6 +260,7 @@ export class Locator {
 
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
+        if (matches.length === 0) await this.hooks?.onTargetNotFound?.(this.targetId, this.parsed);
         throw new LocatorTimeoutError(this.parsed.raw, timeoutMs, lastReason);
       }
       await delay(Math.min(pollIntervalMs, remaining));
@@ -282,6 +301,7 @@ export class Locator {
 
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
+        if (!candidate) await this.hooks?.onTargetNotFound?.(this.targetId, this.parsed);
         throw new LocatorTimeoutError(this.parsed.raw, timeoutMs, lastReason);
       }
       await delay(Math.min(pollIntervalMs, remaining));
@@ -309,7 +329,20 @@ export class Locator {
         actionKind: action.kind,
       });
 
-      const result = await this.driver.perform(this.targetId, node.ref, action);
+      const event: PluginActionEvent = {
+        targetId: this.targetId,
+        ref: node.ref,
+        ...(node.name !== undefined ? { targetName: node.name } : {}),
+        action,
+      };
+      await this.hooks?.beforeAction?.(event);
+      const dispatched = this.hooks?.performAction
+        ? await this.hooks.performAction(event, (current) =>
+            this.driver.perform(current.targetId, current.ref, current.action),
+          )
+        : { event, result: await this.driver.perform(this.targetId, node.ref, action) };
+      const { result } = dispatched;
+      await this.hooks?.afterAction?.(dispatched.event, result);
       if (result.ok) {
         return result;
       }
@@ -372,6 +405,7 @@ export function createLocator(
   targetId: string,
   selector: string | ParsedSelector,
   opts?: LocatorOptions,
+  hooks?: LocatorHooks,
 ): Locator {
-  return new Locator(driver, targetId, selector, opts);
+  return new Locator(driver, targetId, selector, opts, hooks);
 }

@@ -3,6 +3,7 @@
 // `desktop`). Each handle closes its target at most once.
 
 import type { DriverProvider, TargetDescriptor } from "@taskwright/protocol";
+import type { LocatorHooks } from "@taskwright/locators";
 import { locatorOn } from "./locator.js";
 import type { LocatorActionObserver } from "./locator.js";
 import type { LocatorOptions as EngineLocatorOptions } from "@taskwright/locators";
@@ -56,6 +57,7 @@ export interface TargetHooks {
   readonly observe?: (targetId: string) => LocatorActionObserver;
   /** Extra engine options per selector, e.g. healing from the lockfile (PH1-T03). */
   readonly locatorOptions?: (selector: string, driverId: string) => EngineLocatorOptions;
+  readonly locatorHooks?: LocatorHooks;
 }
 
 /** @internal Opens `url` on a web driver (Playwright by default). */
@@ -63,7 +65,7 @@ export async function openWebPage(
   driver: DriverProvider | undefined,
   driverId: string,
   url: string,
-  { mask, observe, locatorOptions }: TargetHooks,
+  { mask, observe, locatorOptions, locatorHooks }: TargetHooks,
 ): Promise<WebPage> {
   if (!has(driver, "openPage", "closePage", "navigate")) throw new DriverUnavailableError("web", driverId, "openPage");
   const web = driver as unknown as WebDriver;
@@ -72,7 +74,15 @@ export async function openWebPage(
   return {
     target,
     locator: (selector, options) =>
-      locatorOn(web, target.id, selector, mask, { ...locatorOptions?.(selector, driverId), ...options }, onAction),
+      locatorOn(
+        web,
+        target.id,
+        selector,
+        mask,
+        { ...locatorOptions?.(selector, driverId), ...options },
+        onAction,
+        locatorHooks,
+      ),
     goto: (to) => web.navigate(target.id, to),
     close: once(() => web.closePage(target.id)),
     playwright: <P>() => {
@@ -89,7 +99,7 @@ export async function launchDesktopApp(
   driverId: string,
   app: string,
   options: LaunchOptions,
-  { mask, observe, locatorOptions }: TargetHooks,
+  { mask, observe, locatorOptions, locatorHooks }: TargetHooks,
 ): Promise<DesktopApp> {
   if (!has(driver, "launchApp", "closeApp")) throw new DriverUnavailableError("desktop", driverId, "launchApp");
   const desktop = driver as unknown as DesktopDriver;
@@ -98,7 +108,15 @@ export async function launchDesktopApp(
   return {
     target,
     locator: (selector, options) =>
-      locatorOn(desktop, target.id, selector, mask, { ...locatorOptions?.(selector, driverId), ...options }, onAction),
+      locatorOn(
+        desktop,
+        target.id,
+        selector,
+        mask,
+        { ...locatorOptions?.(selector, driverId), ...options },
+        onAction,
+        locatorHooks,
+      ),
     close: once(() => desktop.closeApp(target.id)),
   };
 }

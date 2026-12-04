@@ -4,7 +4,13 @@
 
 import { performance } from "node:perf_hooks";
 import { createLocator } from "@taskwright/locators";
-import type { Locator as EngineLocator, LocatorOptions, WaitForOptions, WaitForState } from "@taskwright/locators";
+import type {
+  Locator as EngineLocator,
+  LocatorHooks,
+  LocatorOptions,
+  WaitForOptions,
+  WaitForState,
+} from "@taskwright/locators";
 import type { ActionError, ActionRequest, ActionResult, DriverProvider, TextOrSecret } from "@taskwright/protocol";
 import { callerLocation, markInternal } from "./location.js";
 
@@ -218,6 +224,7 @@ export function locatorOn(
   mask: (text: string) => string,
   options?: LocatorOptions,
   onAction?: LocatorActionObserver,
+  hooks?: LocatorHooks,
 ): Locator {
-  return new Locator(createLocator(driver, targetId, selector, options), mask, onAction);
+  return new Locator(createLocator(driver, targetId, selector, options, hooks), mask, onAction);
 }

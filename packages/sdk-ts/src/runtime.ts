@@ -4,9 +4,20 @@
 import { hostname } from "node:os";
 import { performance } from "node:perf_hooks";
 import type { TaskwrightKernel } from "@taskwright/core";
-import { RunIdentitySchema, summarizeRunEvents } from "@taskwright/protocol";
+import { ACTION_PERFORM_EVENT, RunIdentitySchema, summarizeRunEvents } from "@taskwright/protocol";
 import { findTraceService, latestAttempt } from "@taskwright/trace";
-import type { DriverProvider, RunEvent, RunEventSummary, RunIdentity, RunTrigger, z } from "@taskwright/protocol";
+import type {
+  ActionResult,
+  DriverProvider,
+  ParsedSelector,
+  PluginActionDispatchEvent,
+  PluginActionEvent,
+  RunEvent,
+  RunEventSummary,
+  RunIdentity,
+  RunTrigger,
+  z,
+} from "@taskwright/protocol";
 import { PauseRequestError, assertJson, getExecutor } from "@taskwright/journal";
 import type {
   Json,
@@ -251,6 +262,44 @@ export function createRuntime(options: RuntimeOptions): Runtime {
               const hooks = {
                 mask,
                 observe: observeAction,
+                locatorHooks: {
+                  beforeAction: (event: PluginActionEvent) =>
+                    kernel.runBeforeActionHooks(
+                      { runId, ...(activeStep ? { stepId: activeStep } : {}), targetId: event.targetId },
+                      event,
+                    ),
+                  performAction: async (
+                    event: PluginActionEvent,
+                    perform: (event: PluginActionEvent) => Promise<ActionResult>,
+                  ) => {
+                    let dispatchedEvent = event;
+                    const payload: PluginActionDispatchEvent = {
+                      ...event,
+                      runId,
+                      ...(activeStep ? { stepId: activeStep } : {}),
+                    };
+                    const result = await kernel.events.dispatch<PluginActionDispatchEvent, ActionResult>(
+                      ACTION_PERFORM_EVENT,
+                      payload,
+                      async (current) => {
+                        dispatchedEvent = current;
+                        return perform(current);
+                      },
+                    );
+                    return { event: dispatchedEvent, result };
+                  },
+                  afterAction: (event: PluginActionEvent, result: ActionResult) =>
+                    kernel.runAfterActionHooks(
+                      { runId, ...(activeStep ? { stepId: activeStep } : {}), targetId: event.targetId },
+                      event,
+                      result,
+                    ),
+                  onTargetNotFound: (targetId: string, selector: ParsedSelector) =>
+                    kernel.runOnTargetNotFoundHooks(
+                      { runId, ...(activeStep ? { stepId: activeStep } : {}), targetId },
+                      selector,
+                    ),
+                },
                 ...(healer
                   ? {
                       locatorOptions: (selector: string, driverId: string) =>

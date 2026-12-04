@@ -2,8 +2,8 @@
 // Configured plugin loader for `taskwright.config.json` (PH0-T24, PH1-T29, PH1-T42).
 // Shared by `@taskwright/sdk` (`createLocalRuntime`) and `@taskwright/cli` (`taskwright run` / `dev`).
 
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { computeFileSha256, PluginChecksumError } from "@taskwright/core";
 import type { TaskwrightKernel } from "@taskwright/core";
@@ -82,6 +82,28 @@ function isDefinedPlugin(value: unknown): value is DefinedPlugin {
   );
 }
 
+const SINGLE_FILE_PLUGIN_EXTENSIONS = new Set([".js", ".mjs", ".ts"]);
+
+function singleFilePluginPaths(cwd: string): string[] {
+  const pluginDir = resolve(cwd, ".taskwright", "plugins");
+  if (!existsSync(pluginDir)) return [];
+  return readdirSync(pluginDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && SINGLE_FILE_PLUGIN_EXTENSIONS.has(extname(entry.name)))
+    .map((entry) => entry.name)
+    .sort()
+    .map((name) => join(pluginDir, name));
+}
+
+async function loadSingleFilePlugin(kernel: TaskwrightKernel, pluginPath: string): Promise<void> {
+  const mod = (await import(pathToFileURL(pluginPath).href)) as Record<string, unknown>;
+  if (!isDefinedPlugin(mod["default"])) {
+    throw new Error(
+      `Single-file plugin "${pluginPath}" must default-export a DefinedPlugin created with definePlugin()`,
+    );
+  }
+  await kernel.registerPlugin(mod["default"]);
+}
+
 async function loadPackagePlugin(
   kernel: TaskwrightKernel,
   cwd: string,
@@ -132,6 +154,7 @@ async function loadPackagePlugin(
  *   `options`) or a default `DefinedPlugin` export.
  * - Pinned ADR-003 entries (`PluginConfigEntry`) verify SHA-256 checksums via
  *   `kernel.loadPluginFromConfig`.
+ * - Single-file plugins in `.taskwright/plugins/` are loaded in filename order.
  * - Secrets providers are recognised by the `"secrets"` service they declare
  *   (ADR-006); if none was declared after loading configured plugins, falls
  *   back to `createEnvSecretsPlugin()`.
@@ -152,6 +175,10 @@ export async function loadConfiguredPlugins(
     } else {
       await loadPackagePlugin(kernel, cwd, spec.package, spec.checksum, spec.options);
     }
+  }
+
+  for (const pluginPath of singleFilePluginPaths(cwd)) {
+    await loadSingleFilePlugin(kernel, pluginPath);
   }
 
   if (!kernel.services.has("secrets")) {

@@ -87,6 +87,13 @@ export interface PluginActionEvent {
   readonly action: ActionRequest;
 }
 
+export interface PluginActionDispatchEvent extends PluginActionEvent {
+  readonly runId: string;
+  readonly stepId?: string;
+}
+
+export const ACTION_PERFORM_EVENT = "action.perform";
+
 export interface PluginHooks {
   beforeAction?(ctx: PluginHookContext, event: PluginActionEvent): Promise<void> | void;
   afterAction?(ctx: PluginHookContext, event: PluginActionEvent, result: ActionResult): Promise<void> | void;
