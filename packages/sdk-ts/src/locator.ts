@@ -1,24 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-// Flow-facing locators. They wrap @taskwright/locators (auto-wait, strictness, stale-ref retry) and THROW when an
+// Flow-facing locators. They wrap @ottie-ai/locators (auto-wait, strictness, stale-ref retry) and THROW when an
 // action fails, like Playwright: a flow must never carry on after a click that did not happen.
 
 import { performance } from "node:perf_hooks";
-import { createLocator } from "@taskwright/locators";
+import { createLocator } from "@ottie-ai/locators";
 import type {
   Locator as EngineLocator,
   LocatorHooks,
   LocatorOptions,
   WaitForOptions,
   WaitForState,
-} from "@taskwright/locators";
-import type {
-  ActionError,
-  ActionRequest,
-  ActionResult,
-  DriverProvider,
-  Rect,
-  TextOrSecret,
-} from "@taskwright/protocol";
+} from "@ottie-ai/locators";
+import type { ActionError, ActionRequest, ActionResult, DriverProvider, Rect, TextOrSecret } from "@ottie-ai/protocol";
 import { callerLocation, markInternal } from "./location.js";
 
 markInternal(import.meta.url);

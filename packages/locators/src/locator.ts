@@ -7,7 +7,7 @@ import type {
   TextOrSecret,
   UiNode,
   WaitForState,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import { isActionable, matchSelector } from "./matcher.js";
 import { parseSelector } from "./parser.js";
 
@@ -88,7 +88,7 @@ function formatHasText(hasText: string | RegExp | undefined): string {
 }
 
 /**
- * Playwright-style chained locator over any Taskwright `DriverProvider`.
+ * Playwright-style chained locator over any Ottie `DriverProvider`.
  * Handles auto-wait, actionability checks (visible & enabled), and
  * transparent `STALE_REF` retries within the timeout budget.
  */

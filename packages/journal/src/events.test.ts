@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
-import { RunEventSchema, formatRunEventsJsonl } from "@taskwright/protocol";
+import { RunEventSchema, formatRunEventsJsonl } from "@ottie-ai/protocol";
 import { Journal } from "./journal.js";
 
 const dirs: string[] = [];
@@ -21,7 +21,7 @@ afterEach(() => {
   }
 });
 
-describe("@taskwright/journal structured run events (PH0-T11)", () => {
+describe("@ottie-ai/journal structured run events (PH0-T11)", () => {
   it("records compact run and step lifecycle events with timings and model_calls == 0", async () => {
     let nowMs = Date.parse("2026-12-02T20:00:00.000Z");
     const journal = new Journal(tempDb(), {

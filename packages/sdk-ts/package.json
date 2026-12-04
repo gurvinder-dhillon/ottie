@@ -1,15 +1,15 @@
 {
-  "name": "@taskwright/sdk",
+  "name": "@ottie-ai/sdk",
   "version": "0.0.0",
-  "description": "The Taskwright TypeScript SDK: write durable automation flows with workflow() and ctx.step(), with web, desktop and secrets built in",
+  "description": "The Ottie TypeScript SDK: write durable automation flows with workflow() and ctx.step(), with web, desktop and secrets built in",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "packages/sdk-ts"
   },
   "keywords": [
-    "taskwright",
+    "ottie",
     "rpa",
     "automation",
     "workflow",
@@ -33,30 +33,30 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/core": "workspace:*",
-    "@taskwright/journal": "workspace:*",
-    "@taskwright/locators": "workspace:*",
-    "@taskwright/lockfile": "workspace:*",
-    "@taskwright/protocol": "workspace:*",
-    "@taskwright/secrets-env": "workspace:*",
-    "@taskwright/trace": "workspace:*"
+    "@ottie-ai/core": "workspace:*",
+    "@ottie-ai/journal": "workspace:*",
+    "@ottie-ai/locators": "workspace:*",
+    "@ottie-ai/lockfile": "workspace:*",
+    "@ottie-ai/protocol": "workspace:*",
+    "@ottie-ai/secrets-env": "workspace:*",
+    "@ottie-ai/trace": "workspace:*"
   },
   "devDependencies": {
-    "@taskwright/imaging": "workspace:*",
-    "@taskwright/provider-agent-desktop": "workspace:*",
-    "@taskwright/provider-playwright": "workspace:*",
+    "@ottie-ai/imaging": "workspace:*",
+    "@ottie-ai/provider-agent-desktop": "workspace:*",
+    "@ottie-ai/provider-playwright": "workspace:*",
     "playwright": "1.65.2"
   },
   "peerDependencies": {
-    "@taskwright/provider-agent-desktop": "workspace:*",
-    "@taskwright/provider-playwright": "workspace:*",
+    "@ottie-ai/provider-agent-desktop": "workspace:*",
+    "@ottie-ai/provider-playwright": "workspace:*",
     "playwright": "^1.65.0"
   },
   "peerDependenciesMeta": {
-    "@taskwright/provider-agent-desktop": {
+    "@ottie-ai/provider-agent-desktop": {
       "optional": true
     },
-    "@taskwright/provider-playwright": {
+    "@ottie-ai/provider-playwright": {
       "optional": true
     },
     "playwright": {

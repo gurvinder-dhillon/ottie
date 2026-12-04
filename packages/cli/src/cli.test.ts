@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { RunEventSchema } from "@taskwright/protocol";
+import { RunEventSchema } from "@ottie-ai/protocol";
 import { runCli, startDevServer } from "./index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -38,17 +38,17 @@ afterEach(() => {
   }
 });
 
-describe("@taskwright/cli (PH0-T12)", () => {
+describe("ottie (PH0-T12)", () => {
   it("init scaffolds a project whose example test passes, and refuses overwrite without --force", async () => {
     const root = tempDir();
     const projectDir = join(root, "my-demo");
 
     const init = await captureCli(["init", "my-demo"], root);
     expect(init.code, init.stderr).toBe(0);
-    expect(init.stdout).toContain("Initialized Taskwright project");
+    expect(init.stdout).toContain("Initialized Ottie project");
     expect(existsSync(join(projectDir, "flows/hello.mjs"))).toBe(true);
     expect(existsSync(join(projectDir, "test/hello.test.mjs"))).toBe(true);
-    expect(existsSync(join(projectDir, "taskwright.config.json"))).toBe(true);
+    expect(existsSync(join(projectDir, "ottie.config.json"))).toBe(true);
 
     // The scaffolded project's own example test passes out of the box.
     const testOut = execFileSync(process.execPath, ["--test", "test/hello.test.mjs"], {
@@ -72,12 +72,12 @@ describe("@taskwright/cli (PH0-T12)", () => {
     expect((await captureCli(["init"], dir)).code).toBe(0);
 
     // Run the scaffolded flow in human-readable mode.
-    const run1 = await captureCli(["run", "flows/hello.mjs", "--input", '{"name":"Taskwright"}'], dir);
+    const run1 = await captureCli(["run", "flows/hello.mjs", "--input", '{"name":"Ottie"}'], dir);
     expect(run1.code, run1.stderr).toBe(0);
     expect(run1.stdout).toMatch(/run_id: run_[0-9a-z]{26}/);
     expect(run1.stdout).toContain("status: completed");
     expect(run1.stdout).toContain("model_calls: 0");
-    expect(run1.stdout).toContain('"greeting":"Hello, Taskwright!"');
+    expect(run1.stdout).toContain('"greeting":"Hello, Ottie!"');
 
     // Run with an explicit --run-id, --json, and --events.
     const run2 = await captureCli(
@@ -209,7 +209,7 @@ describe("@taskwright/cli (PH0-T12)", () => {
   it("compiled CLI binary works end to end as a subprocess (init -> test -> run -> runs)", () => {
     const dir = tempDir();
     const out1 = execFileSync(process.execPath, [cliBin, "init"], { cwd: dir, encoding: "utf8" });
-    expect(out1).toContain("Initialized Taskwright project");
+    expect(out1).toContain("Initialized Ottie project");
 
     execFileSync(process.execPath, ["--test", "test/hello.test.mjs"], { cwd: dir, encoding: "utf8" });
 
@@ -307,18 +307,18 @@ describe("@taskwright/cli (PH0-T12)", () => {
     );
     expect(res.code, res.stderr).toBe(0);
     const out = JSON.parse(res.stdout) as { trace: string };
-    expect(out.trace).toBe(join(dir, ".taskwright", "traces", "t-1"));
+    expect(out.trace).toBe(join(dir, ".ottie", "traces", "t-1"));
     const manifest = JSON.parse(readFileSync(join(out.trace, "manifest.json"), "utf8")) as {
       format: string;
       attempts: Array<{ status: string; steps: Array<{ name: string; location?: string }> }>;
     };
-    expect(manifest.format).toBe("taskwright-trace/1");
+    expect(manifest.format).toBe("ottie-trace/1");
     expect(manifest.attempts[0]?.status).toBe("completed");
     expect(manifest.attempts[0]?.steps[0]?.location).toMatch(/^flows\/hello\.mjs:\d+:\d+$/);
     const plain = await captureCli(["run", "flows/hello.mjs", "--input", '{"name":"Trace"}', "--run-id", "t-2"], dir);
     expect(plain.stdout).not.toContain("trace:");
   });
-  it("taskwright trace prints the run's viewer page, and explains a run without a bundle (PH1-T10)", async () => {
+  it("ottie trace prints the run's viewer page, and explains a run without a bundle (PH1-T10)", async () => {
     const root = tempDir();
     expect((await captureCli(["init", "viewer"], root)).code).toBe(0);
     const dir = join(root, "viewer");
@@ -327,11 +327,11 @@ describe("@taskwright/cli (PH0-T12)", () => {
     ).toBe(0);
     const shown = await captureCli(["trace", "v-1"], dir);
     expect(shown.code, shown.stderr).toBe(0);
-    const page = join(dir, ".taskwright", "traces", "v-1", "index.html");
+    const page = join(dir, ".ottie", "traces", "v-1", "index.html");
     expect(shown.stdout).toBe(`trace: ${page}`);
     expect(readFileSync(page, "utf8")).toContain('id="trace-data"');
     const missing = await captureCli(["trace", "nope"], dir);
     expect(missing.code).toBe(1);
-    expect(missing.stderr).toContain("taskwright run --trace");
+    expect(missing.stderr).toContain("ottie run --trace");
   });
 });

@@ -6,7 +6,7 @@ title: "Threat Model"
 
 # Threat Model (v0)
 
-What Taskwright must protect, from whom, and how. Version 0 covers what Phase 0 ships: an MCP server that can control a live browser and desktop, third-party plugin processes, and secrets used during runs. It is extended before healing (Phase 2) and the control plane (Phase 3) ship.
+What Ottie must protect, from whom, and how. Version 0 covers what Phase 0 ships: an MCP server that can control a live browser and desktop, third-party plugin processes, and secrets used during runs. It is extended before healing (Phase 2) and the control plane (Phase 3) ship.
 
 ## 1. Assets
 
@@ -32,7 +32,7 @@ What Taskwright must protect, from whom, and how. Version 0 covers what Phase 0 
 
 - Multi-tenant isolation in the control plane (Phase 3).
 - Hardware-backed key storage and external vault adapters (Phase 3–4).
-- Bypassing CAPTCHAs or bot detection: Taskwright will not build this; such screens go to a person.
+- Bypassing CAPTCHAs or bot detection: Ottie will not build this; such screens go to a person.
 
 ## 4. Proof
 

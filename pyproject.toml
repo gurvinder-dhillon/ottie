@@ -1,13 +1,13 @@
 [project]
-name = "taskwright-workspace"
+name = "ottie-workspace"
 version = "0.0.0"
-description = "Taskwright Python workspace"
+description = "Ottie Python workspace"
 requires-python = ">=3.11"
 dependencies = []
 
 [dependency-groups]
 dev = [
-  # Regenerates python/taskwright/src/taskwright/_protocol.py from packages/protocol/schemas (dev only).
+  # Regenerates python/ottie/src/ottie/_protocol.py from packages/protocol/schemas (dev only).
   "datamodel-code-generator==0.107.0",
   "pytest>=8.3.0",
   "ruff>=0.11.0",

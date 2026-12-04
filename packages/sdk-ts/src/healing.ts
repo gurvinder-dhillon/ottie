@@ -6,7 +6,7 @@
 //   - a run never rewrites the committed lockfile: heals are recorded as run events (and so in the trace);
 //   - only `update: true` (local development) records fingerprints and writes accepted heals to the working copy.
 
-import type { LocatorOptions } from "@taskwright/locators";
+import type { LocatorOptions } from "@ottie-ai/locators";
 import {
   createLockfileSession,
   extractFingerprint,
@@ -15,10 +15,10 @@ import {
   loadLockfile,
   lockfileKey,
   saveLockfile,
-} from "@taskwright/lockfile";
-import type { LockfileFingerprint, LockfileSession } from "@taskwright/lockfile";
-import { parseSelector } from "@taskwright/locators";
-import type { RunEventInput, UiNode } from "@taskwright/protocol";
+} from "@ottie-ai/lockfile";
+import type { LockfileFingerprint, LockfileSession } from "@ottie-ai/lockfile";
+import { parseSelector } from "@ottie-ai/locators";
+import type { RunEventInput, UiNode } from "@ottie-ai/protocol";
 
 export interface LockfileOptions {
   /** The flow's file; its lockfile sits next to it (`invoice.flow.ts` → `invoice.lock.json`, ADR-005 §2.1). */
@@ -58,7 +58,7 @@ export function targetName(selector: string): string {
 
 /**
  * Healing for one run: lockfile fingerprints, rung 1 and rung 2, and the post-condition rule (ADR-005). The SDK's
- * runtime uses it, and so does the kernel server for runs driven from other languages (`taskwright kernel`).
+ * runtime uses it, and so does the kernel server for runs driven from other languages (`ottie kernel`).
  */
 export class RunHealer {
   private readonly session: LockfileSession;

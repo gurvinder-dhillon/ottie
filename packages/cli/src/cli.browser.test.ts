@@ -45,8 +45,8 @@ function captureCli(argv: readonly string[], cwd: string) {
   }));
 }
 
-describe("@taskwright/cli web flow via init config (PH0-T24)", () => {
-  it("runs a web flow from a project scaffolded by taskwright init with Playwright and secrets-env loaded", async () => {
+describe("ottie web flow via init config (PH0-T24)", () => {
+  it("runs a web flow from a project scaffolded by ottie init with Playwright and secrets-env loaded", async () => {
     const init = await captureCli(["init"], dir);
     expect(init.code, init.stderr).toBe(0);
 
@@ -99,7 +99,7 @@ describe("@taskwright/cli web flow via init config (PH0-T24)", () => {
   }, 60_000);
 });
 
-describe("@taskwright/cli healing with the flow's lockfile (PH1-T03)", () => {
+describe("ottie healing with the flow's lockfile (PH1-T03)", () => {
   it("records the lockfile with --update-lockfile, then heals a renamed field without writing it", async () => {
     const project = mkdtempSync(join(tmpdir(), "tw-cli-heal-"));
     try {
@@ -151,7 +151,7 @@ describe("@taskwright/cli healing with the flow's lockfile (PH1-T03)", () => {
   }, 120_000);
 });
 
-describe("taskwright fix on a mutated fixture (PH1-T11)", () => {
+describe("ottie fix on a mutated fixture (PH1-T11)", () => {
   it("diagnoses a failed run from its trace, an agent patches the selector, and --retry completes the same run", async () => {
     const project = mkdtempSync(join(tmpdir(), "tw-cli-fix-"));
     try {

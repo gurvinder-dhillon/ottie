@@ -1,5 +1,5 @@
-// A community plugin that DEFINES a new service, "documents" (ADR-006), using only @taskwright/protocol.
-import { definePlugin, defineService } from "@taskwright/protocol";
+// A community plugin that DEFINES a new service, "documents" (ADR-006), using only @ottie-ai/protocol.
+import { definePlugin, defineService } from "@ottie-ai/protocol";
 
 export default definePlugin({
   id: "community-documents",

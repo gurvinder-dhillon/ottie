@@ -13,8 +13,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 /** Where the lock lives: one per user, shared by every checkout and worktree. */
-export const DESKTOP_LOCK_DIR =
-  process.env["TASKWRIGHT_DESKTOP_LOCK"] ?? join(homedir(), ".taskwright", "desktop-tests.lock");
+export const DESKTOP_LOCK_DIR = process.env["OTTIE_DESKTOP_LOCK"] ?? join(homedir(), ".ottie", "desktop-tests.lock");
 
 function alive(pid) {
   try {

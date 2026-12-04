@@ -7,9 +7,9 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { simpleParser } from "mailparser";
 import { SMTPServer } from "smtp-server";
-import { TaskwrightKernel } from "@taskwright/core";
-import { getExecutor, journalExecutorPlugin } from "@taskwright/journal";
-import { createRuntime, workflow, z } from "@taskwright/sdk";
+import { OttieKernel } from "@ottie-ai/core";
+import { getExecutor, journalExecutorPlugin } from "@ottie-ai/journal";
+import { createRuntime, workflow, z } from "@ottie-ai/sdk";
 import {
   createPlugin,
   markGraphRead,
@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 function makeDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "taskwright-email-"));
+  const dir = mkdtempSync(join(tmpdir(), "ottie-email-"));
   dirs.push(dir);
   return dir;
 }
@@ -87,7 +87,7 @@ interface StoredImapMessage {
 async function startLocalImapServer(expectedUser: string, expectedPass: string, initialMessages: StoredImapMessage[]) {
   const messages = initialMessages.map((m) => ({ ...m, flags: new Set(m.flags) }));
   const server = createTcpServer((socket) => {
-    socket.write("* OK [CAPABILITY IMAP4rev1 AUTH=PLAIN] Taskwright Local IMAP Ready\r\n");
+    socket.write("* OK [CAPABILITY IMAP4rev1 AUTH=PLAIN] Ottie Local IMAP Ready\r\n");
     let buffer = "";
     socket.on("data", (chunk: Buffer) => {
       buffer += chunk.toString("utf8");
@@ -168,7 +168,7 @@ async function startLocalImapServer(expectedUser: string, expectedPass: string, 
         } else if (upper.startsWith("NOOP")) {
           socket.write(`${tag} OK NOOP completed\r\n`);
         } else if (upper.startsWith("LOGOUT")) {
-          socket.write("* BYE Taskwright Local IMAP logging out\r\n");
+          socket.write("* BYE Ottie Local IMAP logging out\r\n");
           socket.write(`${tag} OK LOGOUT completed\r\n`);
           socket.end();
         } else {
@@ -297,7 +297,7 @@ async function startLocalGraphMock(expectedToken: string) {
   };
 }
 
-describe("@taskwright/pack-email (PH1-T15)", () => {
+describe("@ottie-ai/pack-email (PH1-T15)", () => {
   it("sends email with text, HTML, CC, and attachments against a local SMTP server", async () => {
     const smtp = await startLocalSmtpServer("bot@acme.test", "smtp-secret-42");
     try {
@@ -479,11 +479,11 @@ describe("@taskwright/pack-email (PH1-T15)", () => {
     }
   });
 
-  it("runs as a Taskwright activity pack inside a durable workflow with zero model calls", async () => {
+  it("runs as an Ottie activity pack inside a durable workflow with zero model calls", async () => {
     const dir = makeDir();
     const smtp = await startLocalSmtpServer("bot@acme.test", "smtp-pass");
     const graph = await startLocalGraphMock("graph-tok");
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
 
     try {
       await kernel.registerPlugin(journalExecutorPlugin({ path: join(dir, "journal.db") }));

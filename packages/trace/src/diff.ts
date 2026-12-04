@@ -2,7 +2,7 @@
 // UI tree diffs for trace bundles (PH1-T09): what a step changed on screen, keyed by a stable path of role, name and
 // automation id (refs are ephemeral, so they are never part of a key).
 
-import type { UiNode, UiNodeStates } from "@taskwright/protocol";
+import type { UiNode, UiNodeStates } from "@ottie-ai/protocol";
 
 /** A node as stored in a trace: no ephemeral ref, children nested. */
 export interface TraceNode {

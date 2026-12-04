@@ -1,15 +1,15 @@
 {
-  "name": "@taskwright/mcp",
+  "name": "@ottie-ai/mcp",
   "version": "0.0.0",
-  "description": "Taskwright authoring MCP server (stdio) with compact snapshots, try_step, run, and session target allow-lists",
+  "description": "Ottie authoring MCP server (stdio) with compact snapshots, try_step, run, and session target allow-lists",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "packages/mcp"
   },
   "keywords": [
-    "taskwright",
+    "ottie",
     "mcp",
     "rpa",
     "automation"
@@ -19,7 +19,7 @@
   },
   "type": "module",
   "bin": {
-    "taskwright-mcp": "./dist/bin.js"
+    "ottie-mcp": "./dist/bin.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -36,16 +36,16 @@
   ],
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@taskwright/cli": "workspace:*",
-    "@taskwright/core": "workspace:*",
-    "@taskwright/journal": "workspace:*",
-    "@taskwright/locators": "workspace:*",
-    "@taskwright/protocol": "workspace:*",
-    "@taskwright/sdk": "workspace:*"
+    "ottie": "workspace:*",
+    "@ottie-ai/core": "workspace:*",
+    "@ottie-ai/journal": "workspace:*",
+    "@ottie-ai/locators": "workspace:*",
+    "@ottie-ai/protocol": "workspace:*",
+    "@ottie-ai/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@taskwright/provider-agent-desktop": "workspace:*",
-    "@taskwright/provider-playwright": "workspace:*"
+    "@ottie-ai/provider-agent-desktop": "workspace:*",
+    "@ottie-ai/provider-playwright": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

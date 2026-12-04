@@ -7,7 +7,7 @@
 /* global console, process */
 import { appendFileSync, closeSync, existsSync, fsyncSync, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { TaskwrightKernel } from "@taskwright/core";
+import { OttieKernel } from "@ottie-ai/core";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "../dist/index.js";
 
 const dir = process.argv[2];
@@ -61,7 +61,7 @@ const invoice = workflow({
   },
 });
 
-const kernel = new TaskwrightKernel();
+const kernel = new OttieKernel();
 await kernel.registerPlugin(journalExecutorPlugin({ path: join(dir, "journal.db"), faultInjection }));
 const runtime = createRuntime({ kernel });
 try {

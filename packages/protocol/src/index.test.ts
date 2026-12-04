@@ -31,7 +31,7 @@ import type { ProtocolSchemaName, UiNode } from "./index.js";
 const here = dirname(fileURLToPath(import.meta.url));
 const schemasDir = resolve(here, "../schemas");
 
-describe("@taskwright/protocol", () => {
+describe("@ottie-ai/protocol", () => {
   it("exports a semantic protocol version", () => {
     expect(SemverSchema.parse(PROTOCOL_VERSION)).toBe(PROTOCOL_VERSION);
     expect(SemverSchema.safeParse("not-a-version").success).toBe(false);

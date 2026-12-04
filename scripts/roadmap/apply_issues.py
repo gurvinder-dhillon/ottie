@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from issues_spec import CLOSE, MILESTONES, NEW_LABELS, I  # noqa: E402
 
-REPO = "gurvinder-dhillon/taskwright"
+REPO = "gurvinder-dhillon/ottie"
 STATE = os.path.join(os.path.dirname(__file__), "issues_state.json")
 DRY = "--apply" not in sys.argv
 # --only=KEY,KEY limits rewrites to those issues (new issues are always created), so edits that other

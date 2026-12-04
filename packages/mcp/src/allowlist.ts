@@ -1,4 +1,4 @@
-import type { TargetDescriptor } from "@taskwright/protocol";
+import type { TargetDescriptor } from "@ottie-ai/protocol";
 
 export interface TargetAllowListOptions {
   /** Allowed web origins (e.g. `http://127.0.0.1:4100` or `https://portal.example`). */

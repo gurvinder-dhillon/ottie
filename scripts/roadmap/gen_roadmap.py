@@ -13,7 +13,7 @@ out_path = (
     if len(sys.argv) > 1
     else os.path.join(os.path.dirname(__file__), "..", "..", "docs", "sdlc", "roadmap.md")
 )
-REPO = "https://github.com/gurvinder-dhillon/taskwright/issues/"
+REPO = "https://github.com/gurvinder-dhillon/ottie/issues/"
 
 
 def md_cell(s: str) -> str:
@@ -50,7 +50,7 @@ _issues = json.loads(
             "issue",
             "list",
             "-R",
-            "gurvinder-dhillon/taskwright",
+            "gurvinder-dhillon/ottie",
             "--state",
             "all",
             "--limit",
@@ -104,7 +104,7 @@ title: "Phased Roadmap & Tasks"
 
 # Phased Roadmap & High-Level Tasks
 
-Taskwright is built as a series of thin, working slices. Each phase ends with an **automated exit test** in CI (see [Testing & Proof](testing-and-proof.md)). Every task ID maps one-to-one to a GitHub issue, which holds the acceptance checks, the proof plan and the evidence.
+Ottie is built as a series of thin, working slices. Each phase ends with an **automated exit test** in CI (see [Testing & Proof](testing-and-proof.md)). Every task ID maps one-to-one to a GitHub issue, which holds the acceptance checks, the proof plan and the evidence.
 
 ```mermaid
 flowchart LR

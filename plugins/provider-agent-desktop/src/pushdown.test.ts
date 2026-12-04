@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createLocator, LocatorTimeoutError, parseSelector } from "@taskwright/locators";
+import { createLocator, LocatorTimeoutError, parseSelector } from "@ottie-ai/locators";
 import type { AgentDesktopEnvelope, AgentDesktopRunner } from "./cli.js";
 import { createAgentDesktopProvider } from "./provider.js";
 
@@ -21,7 +21,7 @@ function createPushdownMockRunner() {
           data: {
             app: "TaskwrightFixture",
             pid: 424242,
-            window: { id: "w-100", title: "Taskwright macOS Fixture" },
+            window: { id: "w-100", title: "Ottie macOS Fixture" },
           } as unknown as T,
         };
       }
@@ -132,7 +132,7 @@ function createPushdownMockRunner() {
             command: "find",
             data: {
               matches: [
-                { ref_id: null, role: "window", name: "Taskwright macOS Fixture", states: [], value: null },
+                { ref_id: null, role: "window", name: "Ottie macOS Fixture", states: [], value: null },
                 { ref_id: null, role: "statictext", name: "Ready", states: [], value: "Ready" },
               ],
               total_matches: 2,
@@ -176,7 +176,7 @@ function createPushdownMockRunner() {
             snapshot_id: "snap-fallback",
             tree: {
               role: "window",
-              name: "Taskwright macOS Fixture",
+              name: "Ottie macOS Fixture",
               children: [
                 {
                   ref_id: "@s9:e99",
@@ -210,7 +210,7 @@ function createPushdownMockRunner() {
   };
 }
 
-describe("@taskwright/provider-agent-desktop native query & wait pushdown (PH1-T40)", () => {
+describe("@ottie-ai/provider-agent-desktop native query & wait pushdown (PH1-T40)", () => {
   it("pushes id=, role=, name=, text= through agent-desktop find with zero snapshots", async () => {
     const mock = createPushdownMockRunner();
     const provider = createAgentDesktopProvider({ runner: mock.runner });

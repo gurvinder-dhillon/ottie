@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// `taskwright kernel --stdio` (PH1-T01): the kernel as a server for SDKs in other languages, Python first. One
-// JSON-RPC 2.0 message per line on stdin and stdout (the kernel protocol, `@taskwright/protocol` kernel-rpc.ts):
+// `ottie kernel --stdio` (PH1-T01): the kernel as a server for SDKs in other languages, Python first. One
+// JSON-RPC 2.0 message per line on stdin and stdout (the kernel protocol, `@ottie-ai/protocol` kernel-rpc.ts):
 //   - `journal/*`: the client runs the flow's code and the kernel journals each step (ADR-004);
 //   - `target/*` and `locator/*`: pages and apps on the project's configured drivers, through the locator engine;
 //   - secret values never leave the kernel: a client passes `{ "$secret": name }`, the driver resolves it, and every
@@ -13,8 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-import { Journal, createJournalRpcHandler } from "@taskwright/journal";
-import { LocatorTimeoutError, StrictModeViolationError, createLocator } from "@taskwright/locators";
+import { Journal, createJournalRpcHandler } from "@ottie-ai/journal";
+import { LocatorTimeoutError, StrictModeViolationError, createLocator } from "@ottie-ai/locators";
 import {
   AiGenerateParamsSchema,
   JournalEventsParamsSchema,
@@ -28,10 +28,10 @@ import {
   TargetCloseParamsSchema,
   TargetLaunchDesktopParamsSchema,
   TargetOpenWebParamsSchema,
-} from "@taskwright/protocol";
-import type { DriverProvider, KernelErrorCode, TargetDescriptor } from "@taskwright/protocol";
-import { TaskwrightKernel } from "@taskwright/core";
-import { z } from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
+import type { DriverProvider, KernelErrorCode, TargetDescriptor } from "@ottie-ai/protocol";
+import { OttieKernel } from "@ottie-ai/core";
+import { z } from "@ottie-ai/protocol";
 import {
   AiProviderMissingError,
   DEFAULT_MODEL_CALL_BUDGET,
@@ -39,7 +39,7 @@ import {
   RunHealer,
   aiRequest,
   callModel,
-} from "@taskwright/sdk";
+} from "@ottie-ai/sdk";
 import { resolve } from "node:path";
 import { resolveJournalPath, resolveRunScope } from "../config.js";
 import { loadConfiguredPlugins } from "../plugins.js";
@@ -63,8 +63,8 @@ export interface KernelServerOptions {
 
 /** The driver package library mode loads for each kind of target, on first use. */
 const LIBRARY_DRIVERS = {
-  web: "@taskwright/provider-playwright",
-  desktop: "@taskwright/provider-agent-desktop",
+  web: "@ottie-ai/provider-playwright",
+  desktop: "@ottie-ai/provider-agent-desktop",
 } as const;
 
 interface OpenTarget {
@@ -99,8 +99,8 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
   // Library mode keeps its journal in a temporary folder, removed on exit: nothing is written to the caller's folder.
   const scratch = options.library ? mkdtempSync(join(tmpdir(), "tw-kernel-library-")) : undefined;
   const dbPath = scratch ? join(scratch, "journal.db") : resolveJournalPath(options.cwd, options.dbPath);
-  const kernel: TaskwrightKernel = scratch ? new TaskwrightKernel() : await createLocalKernel(dbPath, options.cwd);
-  if (scratch) await loadConfiguredPlugins(kernel, options.cwd, ["@taskwright/secrets-env"]);
+  const kernel: OttieKernel = scratch ? new OttieKernel() : await createLocalKernel(dbPath, options.cwd);
+  if (scratch) await loadConfiguredPlugins(kernel, options.cwd, ["@ottie-ai/secrets-env"]);
   const journal = new Journal(dbPath);
   const journalRpc = createJournalRpcHandler(journal);
   const mask = (text: string) => kernel.masker.maskString(text);
@@ -125,7 +125,7 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
       driver = kernel.getDriver(id) as Driverish | undefined;
     }
     if (!driver || typeof driver[method] !== "function") {
-      throw new KernelError("DRIVER_UNAVAILABLE", `the "${id}" driver is not loaded: add it to taskwright.config.json`);
+      throw new KernelError("DRIVER_UNAVAILABLE", `the "${id}" driver is not loaded: add it to ottie.config.json`);
     }
     return driver;
   };

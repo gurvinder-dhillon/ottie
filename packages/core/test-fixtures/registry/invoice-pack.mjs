@@ -1,5 +1,5 @@
-// An activity pack that CONSUMES the "documents" service, whoever provides it, using only @taskwright/protocol.
-import { defineActivity, definePlugin, z } from "@taskwright/protocol";
+// An activity pack that CONSUMES the "documents" service, whoever provides it, using only @ottie-ai/protocol.
+import { defineActivity, definePlugin, z } from "@ottie-ai/protocol";
 
 export default definePlugin({
   id: "invoice-pack",

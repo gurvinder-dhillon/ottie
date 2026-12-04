@@ -14,7 +14,7 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     // Safety auto-exit after 5 minutes so the fixture never lingers if killed externally.
-    let timeoutSec: Double = Double(ProcessInfo.processInfo.environment["TASKWRIGHT_FIXTURE_TTL_SECONDS"] ?? "300") ?? 300
+    let timeoutSec: Double = Double(ProcessInfo.processInfo.environment["OTTIE_FIXTURE_TTL_SECONDS"] ?? "300") ?? 300
     DispatchQueue.main.asyncAfter(deadline: .now() + timeoutSec) {
       NSApplication.shared.terminate(nil)
     }
@@ -26,7 +26,7 @@ final class FixtureAppDelegate: NSObject, NSApplicationDelegate {
       backing: .buffered,
       defer: false
     )
-    window.title = "Taskwright macOS Fixture"
+    window.title = "Ottie macOS Fixture"
     window.isReleasedWhenClosed = false
 
     let content = NSView(frame: rect)

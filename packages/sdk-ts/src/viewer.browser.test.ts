@@ -5,11 +5,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium } from "playwright";
 import type { Browser, Page } from "playwright";
-import { TaskwrightKernel } from "@taskwright/core";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import type { RunEventSummary, UiNode } from "@taskwright/protocol";
-import { createPlaywrightProvider } from "@taskwright/provider-playwright";
-import { TraceBundleWriter, diffTrees, toTraceNode, writeTraceViewer } from "@taskwright/trace";
+import { OttieKernel } from "@ottie-ai/core";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import type { RunEventSummary, UiNode } from "@ottie-ai/protocol";
+import { createPlaywrightProvider } from "@ottie-ai/provider-playwright";
+import { TraceBundleWriter, diffTrees, toTraceNode, writeTraceViewer } from "@ottie-ai/trace";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 
 // PH1-T10: the trace viewer, tested as a user sees it: index.html opened from disk in Chromium (web-fixtures CI job).
@@ -61,7 +61,7 @@ const flow = (check: boolean) =>
   });
 
 async function run(variant: string, runId: string, opts: { update?: boolean; check?: boolean } = {}) {
-  const kernel = new TaskwrightKernel();
+  const kernel = new OttieKernel();
   try {
     await kernel.registerPlugin(
       definePlugin({

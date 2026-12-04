@@ -2,9 +2,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { LLM_CONTRACT_VERSION, LLM_SERVICE, defineService, definePlugin } from "@taskwright/protocol";
-import type { LlmGenerateRequest, LlmGenerateResult } from "@taskwright/protocol";
+import { OttieKernel } from "@ottie-ai/core";
+import { LLM_CONTRACT_VERSION, LLM_SERVICE, defineService, definePlugin } from "@ottie-ai/protocol";
+import type { LlmGenerateRequest, LlmGenerateResult } from "@ottie-ai/protocol";
 import {
   AiOutputError,
   AiProviderMissingError,
@@ -50,7 +50,7 @@ function recorded(answers: (Answer | Error)[]) {
 async function setup(answers: (Answer | Error)[], opts: { budget?: number; provider?: boolean } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "tw-ai-"));
   dirs.push(dir);
-  const kernel = new TaskwrightKernel();
+  const kernel = new OttieKernel();
   await kernel.registerPlugin(journalExecutorPlugin({ path: join(dir, "journal.db") }));
   const llm = recorded(answers);
   if (opts.provider !== false) await kernel.registerPlugin(llm.plugin);
@@ -189,8 +189,8 @@ describe("ctx.ai (PH1-T17)", () => {
   it("says how to configure a provider when none is loaded", async () => {
     const { runtime } = await setup([], { provider: false });
     const outcome = await runtime.run(invoiceFlow, { email }, { runId: "ai-6" });
-    expect(outcome.status === "failed" && outcome.error).toContain("@taskwright/llm-ai-sdk");
-    expect(new AiProviderMissingError().message).toContain("taskwright.config.json");
+    expect(outcome.status === "failed" && outcome.error).toContain("@ottie-ai/llm-ai-sdk");
+    expect(new AiProviderMissingError().message).toContain("ottie.config.json");
   });
 
   it("records a failed call as model.failed, not counted, and fails the step", async () => {
@@ -217,7 +217,7 @@ describe("ctx.ai (PH1-T17)", () => {
   });
 
   it("rejects a bad budget and an out-of-range minConfidence", async () => {
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     expect(() => createRuntime({ kernel, modelCallBudget: -1 })).toThrow("modelCallBudget");
     const { runtime } = await setup([]);
     const flow = workflow({

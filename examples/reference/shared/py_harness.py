@@ -14,7 +14,7 @@ from pathlib import Path
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _WORKSPACE_KERNEL = _REPO_ROOT / "packages" / "cli" / "dist" / "bin.js"
 if _WORKSPACE_KERNEL.exists():
-    os.environ.setdefault("TASKWRIGHT_KERNEL", str(_WORKSPACE_KERNEL))
+    os.environ.setdefault("OTTIE_KERNEL", str(_WORKSPACE_KERNEL))
 
 HandlerFn = Callable[[BaseHTTPRequestHandler], None]
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import plugin, { createPlaywrightProvider, normaliseDomRole, redactActionForEvent, scoreWebTarget } from "./index.js";
 
-describe("@taskwright/provider-playwright unit tests", () => {
+describe("@ottie-ai/provider-playwright unit tests", () => {
   it("exports a valid definePlugin manifest", () => {
     expect(plugin.manifest.id).toBe("provider-playwright");
     expect(plugin.manifest.provides.driver?.id).toBe("playwright");

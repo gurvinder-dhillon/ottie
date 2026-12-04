@@ -1,17 +1,17 @@
 {
-  "name": "@taskwright/pack-documents",
+  "name": "@ottie-ai/pack-documents",
   "version": "0.0.0",
-  "description": "Document activity pack (pdf.parse, pdf.toMarkdown, pdf.needsOcr, pdf.screenshot) built on Taskwright's replaceable documents service",
+  "description": "Document activity pack (pdf.parse, pdf.toMarkdown, pdf.needsOcr, pdf.screenshot) built on Ottie's replaceable documents service",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "plugins/pack-documents"
   },
   "keywords": [
-    "taskwright",
-    "taskwright-plugin",
-    "taskwright-pack",
+    "ottie",
+    "ottie-plugin",
+    "ottie-pack",
     "documents",
     "pdf",
     "ocr",
@@ -35,13 +35,13 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/protocol": "workspace:*"
+    "@ottie-ai/protocol": "workspace:*"
   },
   "devDependencies": {
-    "@taskwright/core": "workspace:*",
-    "@taskwright/documents-liteparse": "workspace:*",
-    "@taskwright/journal": "workspace:*",
-    "@taskwright/sdk": "workspace:*"
+    "@ottie-ai/core": "workspace:*",
+    "@ottie-ai/documents-liteparse": "workspace:*",
+    "@ottie-ai/journal": "workspace:*",
+    "@ottie-ai/sdk": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

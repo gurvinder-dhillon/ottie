@@ -1,17 +1,17 @@
-# @taskwright/trace-otel
+# @ottie-ai/trace-otel
 
-Exports Taskwright runs to OpenTelemetry as both **traces** (PH1-T09) and **metrics** (PH1-T24). It is the `trace` service of ADR-006, and a thin mapping onto the official [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api).
+Exports Ottie runs to OpenTelemetry as both **traces** (PH1-T09) and **metrics** (PH1-T24). It is the `trace` service of ADR-006, and a thin mapping onto the official [`@opentelemetry/api`](https://www.npmjs.com/package/@opentelemetry/api).
 
 Your application owns the OpenTelemetry SDK, the exporter and the backend (Grafana, Datadog, Honeycomb, Jaeger, Prometheus, …), as OpenTelemetry recommends for libraries. `@opentelemetry/api` is a peer dependency, so the plugin and your app share one API instance.
 
 ```ts
-import { createOtelTracePlugin } from "@taskwright/trace-otel";
+import { createOtelTracePlugin } from "@ottie-ai/trace-otel";
 
 // After your OpenTelemetry SDK is set up (for example NodeSDK with OTLP trace + metric exporters):
 await kernel.registerPlugin(createOtelTracePlugin()); // uses the global tracer and meter providers
 ```
 
-Or list it in `taskwright.config.json`; it then uses the global tracer and meter providers.
+Or list it in `ottie.config.json`; it then uses the global tracer and meter providers.
 
 ## Traces
 
@@ -26,36 +26,36 @@ Each run attempt becomes one trace:
 
 ## Metrics (PH1-T24)
 
-Each run attempt also records low-cardinality OpenTelemetry metrics (no per-run IDs or file paths on metric labels). All metrics share the attributes `taskwright.project`, `taskwright.environment`, `taskwright.flow.id`, `taskwright.run.status`, and `taskwright.trigger.kind`.
+Each run attempt also records low-cardinality OpenTelemetry metrics (no per-run IDs or file paths on metric labels). All metrics share the attributes `ottie.project`, `ottie.environment`, `ottie.flow.id`, `ottie.run.status`, and `ottie.trigger.kind`.
 
-| Metric                    | Instrument | Unit     | Meaning                                             |
-| ------------------------- | ---------- | -------- | --------------------------------------------------- |
-| `taskwright.runs`         | Counter    | `{run}`  | Total run attempts                                  |
-| `taskwright.runs.failed`  | Counter    | `{run}`  | Run attempts that ended in `failed` status          |
-| `taskwright.runs.paused`  | Counter    | `{run}`  | Run attempts that paused for human intervention     |
-| `taskwright.run.duration` | Histogram  | `ms`     | Run attempt duration in milliseconds                |
-| `taskwright.model.calls`  | Counter    | `{call}` | Model calls made during the attempt (`0` when pure) |
-| `taskwright.model.cost`   | Counter    | `USD`    | Reported model cost in USD                          |
+| Metric               | Instrument | Unit     | Meaning                                             |
+| -------------------- | ---------- | -------- | --------------------------------------------------- |
+| `ottie.runs`         | Counter    | `{run}`  | Total run attempts                                  |
+| `ottie.runs.failed`  | Counter    | `{run}`  | Run attempts that ended in `failed` status          |
+| `ottie.runs.paused`  | Counter    | `{run}`  | Run attempts that paused for human intervention     |
+| `ottie.run.duration` | Histogram  | `ms`     | Run attempt duration in milliseconds                |
+| `ottie.model.calls`  | Counter    | `{call}` | Model calls made during the attempt (`0` when pure) |
+| `ottie.model.cost`   | Counter    | `USD`    | Reported model cost in USD                          |
 
 ### Example PromQL / Grafana dashboard queries
 
-Taskwright does not ship its own analytics engine (ADR-007 §2.3); scrape or OTLP-export into Prometheus / Grafana and build panels directly on these metrics:
+Ottie does not ship its own analytics engine (ADR-007 §2.3); scrape or OTLP-export into Prometheus / Grafana and build panels directly on these metrics:
 
 ```promql
 # Failure rate by flow (over 15m)
-sum by (taskwright_flow_id) (rate(taskwright_runs_failed_total[15m]))
-  / sum by (taskwright_flow_id) (rate(taskwright_runs_total[15m]))
+sum by (ottie_flow_id) (rate(ottie_runs_failed_total[15m]))
+  / sum by (ottie_flow_id) (rate(ottie_runs_total[15m]))
 
 # Pause rate (human-intervention rate) by environment
-sum by (taskwright_environment) (rate(taskwright_runs_paused_total[15m]))
-  / sum by (taskwright_environment) (rate(taskwright_runs_total[15m]))
+sum by (ottie_environment) (rate(ottie_runs_paused_total[15m]))
+  / sum by (ottie_environment) (rate(ottie_runs_total[15m]))
 
 # p95 run duration (ms) by flow
-histogram_quantile(0.95, sum by (le, taskwright_flow_id) (rate(taskwright_run_duration_milliseconds_bucket[15m])))
+histogram_quantile(0.95, sum by (le, ottie_flow_id) (rate(ottie_run_duration_milliseconds_bucket[15m])))
 
 # Model calls and USD spend over 24h
-sum by (taskwright_project, taskwright_flow_id) (increase(taskwright_model_calls_total[24h]))
-sum by (taskwright_project, taskwright_flow_id) (increase(taskwright_model_cost_USD_total[24h]))
+sum by (ottie_project, ottie_flow_id) (increase(ottie_model_calls_total[24h]))
+sum by (ottie_project, ottie_flow_id) (increase(ottie_model_cost_USD_total[24h]))
 ```
 
 The plugin reads only the journaled events, which are already masked (Threat Model T1). An exporter that fails never changes a run's outcome.

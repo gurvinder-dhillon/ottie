@@ -15,7 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const webFixturePath = resolve(here, "../../../fixtures/web/server.mjs");
 
 describe("createLocalRuntime in Chromium (PH1-T42)", () => {
-  it("runs a real web flow end to end with only @taskwright/sdk imported", async () => {
+  it("runs a real web flow end to end with only @ottie-ai/sdk imported", async () => {
     const SECRET = "tw-local-rt-web-secret-99d1";
     const prevSecret = process.env["PORTAL_API_SECRET"];
     process.env["PORTAL_API_SECRET"] = SECRET;

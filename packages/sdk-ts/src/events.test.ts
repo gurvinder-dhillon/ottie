@@ -2,15 +2,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { definePlugin, RunEventSchema } from "@taskwright/protocol";
-import type {
-  ActionRequest,
-  ActionResult,
-  DriverProvider,
-  SnapshotResult,
-  TargetDescriptor,
-} from "@taskwright/protocol";
+import { OttieKernel } from "@ottie-ai/core";
+import { definePlugin, RunEventSchema } from "@ottie-ai/protocol";
+import type { ActionRequest, ActionResult, DriverProvider, SnapshotResult, TargetDescriptor } from "@ottie-ai/protocol";
 import { createRuntime, formatRunEventsJsonl, journalExecutorPlugin, workflow, z } from "./index.js";
 
 const dirs: string[] = [];
@@ -127,10 +121,10 @@ function createFakeWebDriver(secretResolver: (name: string) => Promise<string>):
   };
 }
 
-describe("@taskwright/sdk structured run events (PH0-T11)", () => {
+describe("@ottie-ai/sdk structured run events (PH0-T11)", () => {
   it("records run, step and action events with model_calls == 0 and zero secret leakage", async () => {
     const SECRET_VALUE = "tw-super-secret-token-778899";
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     const secretStore = definePlugin({
       id: "test-secrets",
       provides: {
@@ -212,7 +206,7 @@ describe("@taskwright/sdk structured run events (PH0-T11)", () => {
 
   it("records action.failed events with masked errors when a locator times out", async () => {
     const SECRET_VALUE = "tw-secret-in-selector-4455";
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     kernel.masker.register(SECRET_VALUE);
     const driverResolver = kernel.createDriverSecretResolver();
 

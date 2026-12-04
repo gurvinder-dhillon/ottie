@@ -6,14 +6,14 @@ title: "Usage & Extensibility"
 
 # Usage & Extensibility Playbook
 
-How developers, QA teams, RPA engineers, AI coding agents, startups, and enterprises use Taskwright day-to-day—and how anyone can extend it for proprietary apps without waiting on the core team.
+How developers, QA teams, RPA engineers, AI coding agents, startups, and enterprises use Ottie day-to-day—and how anyone can extend it for proprietary apps without waiting on the core team.
 
 ## 1. Real-World Hybrid Workflow (One Script, All Surfaces)
 
-In Taskwright, one workflow can cross web, native desktop, legacy Java, screenshots and human approvals with shared state, secrets, durability and one trace timeline. This is the **target state**; the comments show the phase in which each part arrives (see [Roadmap](../sdlc/roadmap.md)).
+In Ottie, one workflow can cross web, native desktop, legacy Java, screenshots and human approvals with shared state, secrets, durability and one trace timeline. This is the **target state**; the comments show the phase in which each part arrives (see [Roadmap](../sdlc/roadmap.md)).
 
 ```
-import { workflow, z } from "@taskwright/sdk";
+import { workflow, z } from "@ottie-ai/sdk";
 
 const InvoiceSchema = z.object({
   vendor: z.string(),
@@ -75,48 +75,48 @@ export const reconcileVendorInvoice = workflow({
 
 ### A. AI Coding Agent + Developer
 
-1. Developer runs `npx taskwright init` and enables the built-in **Taskwright MCP Server** in Claude Code, Cursor, Codex or another MCP-capable agent.
+1. Developer runs `npx ottie init` and enables the built-in **Ottie MCP Server** in Claude Code, Cursor, Codex or another MCP-capable agent.
 2. Developer tells the agent: *"Log into our staging portal, export the monthly CSV, open it in LibreOffice/Excel, and upload the summary."*
-3. The agent uses Taskwright's **MCP tools** (`snapshot`, `try_step`, `run`) to explore both the browser and the desktop app, verifies each step, and writes typed TypeScript or Python code plus the flow's lockfile into Git.
-4. The workflow runs deterministically with no model calls. If a button moves next month, Taskwright heals it, checks the post-condition, and proposes the fix as a pull request.
+3. The agent uses Ottie's **MCP tools** (`snapshot`, `try_step`, `run`) to explore both the browser and the desktop app, verifies each step, and writes typed TypeScript or Python code plus the flow's lockfile into Git.
+4. The workflow runs deterministically with no model calls. If a button moves next month, Ottie heals it, checks the post-condition, and proposes the fix as a pull request.
 
 ### B. QA & Test Automation Teams
 
-- Use Taskwright directly inside Vitest, Jest, Playwright Test, or Pytest to validate **cross-boundary E2E journeys** (e.g., Web onboarding → native macOS/Windows desktop installer → Electron app sync).
+- Use Ottie directly inside Vitest, Jest, Playwright Test, or Pytest to validate **cross-boundary E2E journeys** (e.g., Web onboarding → native macOS/Windows desktop installer → Electron app sync).
 - Inspect failures using the **Time-Travel Trace Viewer** (synchronized code line, DOM/Accessibility tree diff, screenshots, and network HAR).
 
 ### C. Enterprise RPA & Ops Teams
 
-- Deploy Taskwright Control Plane via Docker/Kubernetes with **Work Queues**, **Cron/Event Triggers**, **CyberArk/HashiCorp Vault**, and **Slack/Teams HITL approvals**.
-- When an unattended bot hits unexpected 2FA or a CAPTCHA, an operator clicks **Take Control** in the Web Action Center (live WebRTC/noVNC takeover), resolves the prompt, and hands control back to the bot. Taskwright does not try to bypass CAPTCHAs.
+- Deploy Ottie Control Plane via Docker/Kubernetes with **Work Queues**, **Cron/Event Triggers**, **CyberArk/HashiCorp Vault**, and **Slack/Teams HITL approvals**.
+- When an unattended bot hits unexpected 2FA or a CAPTCHA, an operator clicks **Take Control** in the Web Action Center (live WebRTC/noVNC takeover), resolves the prompt, and hands control back to the bot. Ottie does not try to bypass CAPTCHAs.
 
 ### D. Platform Teams Already Running Temporal, Airflow, or Google ADK
 
-- **Temporal users:** Add `@taskwright/executor-temporal` in `taskwright.config.ts`—every `ctx.step()` runs as a Temporal Activity, and the executor passes the same ADR-004 contract suite as the built-in journal.
-- **Airflow / Dagster / Kestra users:** Invoke Taskwright flows from existing DAGs via the thin `TaskwrightOperator`, Python SDK, or CLI.
-- **Google ADK / LangGraph users:** Mount Taskwright's MCP server via `McpToolset` to give existing AI agents reliable web and desktop hands.
+- **Temporal users:** Add `@ottie-ai/executor-temporal` in `ottie.config.ts`—every `ctx.step()` runs as a Temporal Activity, and the executor passes the same ADR-004 contract suite as the built-in journal.
+- **Airflow / Dagster / Kestra users:** Invoke Ottie flows from existing DAGs via the thin `OttieOperator`, Python SDK, or CLI.
+- **Google ADK / LangGraph users:** Mount Ottie's MCP server via `McpToolset` to give existing AI agents reliable web and desktop hands.
 
-## 3. How Users Extend Taskwright
+## 3. How Users Extend Ottie
 
-Users never wait on core maintainers to support a proprietary enterprise app, custom guardrail, or internal tool. Taskwright has **one plugin contract** (ADR-003), used three ways:
+Users never wait on core maintainers to support a proprietary enterprise app, custom guardrail, or internal tool. Ottie has **one plugin contract** (ADR-003), used three ways:
 
 ### 1. Single-File Plugins
 
-Drop a `.ts` file into `.taskwright/plugins/` for approval gates, domain allow-lists, masking rules or custom telemetry hooks.
+Drop a `.ts` file into `.ottie/plugins/` for approval gates, domain allow-lists, masking rules or custom telemetry hooks.
 
 ### 2. Driver Plugins in Any Language
 
-Write a small **Python or TypeScript** driver that runs over stdio (for example SAP GUI Scripting via `win32com`, mainframe 3270, an in-house ERP) and register it, pinned, in `taskwright.config.ts`.
+Write a small **Python or TypeScript** driver that runs over stdio (for example SAP GUI Scripting via `win32com`, mainframe 3270, an in-house ERP) and register it, pinned, in `ottie.config.ts`.
 
 ### 3. Reusable Domain Packs
 
-Publish versioned npm/PyPI packs (e.g., `@acme/taskwright-sap`) bundling reusable sub-flows, their lockfiles and tests, and MCP tool descriptions.
+Publish versioned npm/PyPI packs (e.g., `@acme/ottie-sap`) bundling reusable sub-flows, their lockfiles and tests, and MCP tool descriptions.
 
 ### Example: A Security Guard in One File
 
 ```
-// .taskwright/plugins/wire-transfer-guard.ts
-import { definePlugin } from "@taskwright/sdk";
+// .ottie/plugins/wire-transfer-guard.ts
+import { definePlugin } from "@ottie-ai/sdk";
 
 export default definePlugin({
   id: "wire-transfer-guard",
@@ -137,7 +137,7 @@ export default definePlugin({
 ```
 # plugins/sap_gui.py — runs out-of-process, speaks the same contract over stdio
 import win32com.client
-from taskwright_plugin import Driver, define_plugin
+from ottie_plugin import Driver, define_plugin
 
 class SapGui(Driver):
     def can_handle(self, target):

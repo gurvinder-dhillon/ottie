@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { matchSelector, parseSelector } from "@taskwright/locators";
-import type { UiNode } from "@taskwright/protocol";
+import { matchSelector, parseSelector } from "@ottie-ai/locators";
+import type { UiNode } from "@ottie-ai/protocol";
 import { extractFingerprint } from "./fingerprint.js";
 import {
   LOCKFILE_VERSION,

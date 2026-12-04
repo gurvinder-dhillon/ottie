@@ -1,4 +1,4 @@
-import { definePlugin } from "@taskwright/sdk";
+import { definePlugin } from "@ottie-ai/sdk";
 
 export default definePlugin({
   id: "wire-transfer-guard",

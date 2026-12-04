@@ -3,7 +3,7 @@ import { editPng, pixelAt, pngSize, solidPng } from "./index.js";
 
 // PH1-T07: masks are painted in target coordinates, whatever the image scale, before any crop.
 
-describe("@taskwright/imaging", () => {
+describe("@ottie-ai/imaging", () => {
   it("paints masked regions over, opaque, and leaves the rest", () => {
     const png = solidPng(100, 50, "#ffffff");
     const out = editPng(png, { mask: [{ x: 10, y: 10, w: 20, h: 5 }] });

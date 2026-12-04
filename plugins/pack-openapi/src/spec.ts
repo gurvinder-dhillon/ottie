@@ -2,7 +2,7 @@
 // OpenAPI 3.x parser, local `$ref` resolver, and JSON Schema -> Zod compiler (PH1-T12, CAP-25).
 
 import { readFileSync } from "node:fs";
-import { z } from "@taskwright/protocol";
+import { z } from "@ottie-ai/protocol";
 
 export type HttpMethod = "get" | "post" | "put" | "patch" | "delete" | "head";
 
@@ -218,7 +218,7 @@ export function parseOpenApiSpec(raw: unknown): ParsedOpenApiSpec {
   };
 }
 
-/** Converts a namespace and OpenAPI `operationId` into a valid lowercase Taskwright activity id (e.g. `billing.create-invoice`). */
+/** Converts a namespace and OpenAPI `operationId` into a valid lowercase Ottie activity id (e.g. `billing.create-invoice`). */
 export function toActivityId(namespace: string, operationId: string): string {
   const kebab = (value: string) =>
     value

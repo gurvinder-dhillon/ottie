@@ -115,7 +115,7 @@ export interface DriverWaitForOptions {
 }
 
 /**
- * Runtime contract implemented by every Taskwright driver plugin
+ * Runtime contract implemented by every Ottie driver plugin
  * (Playwright, agent-desktop, Java JAB, Vision, or community plugins).
  */
 export interface DriverProvider {

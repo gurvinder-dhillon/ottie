@@ -1,6 +1,6 @@
 """A Python plugin that provides the existing "documents" service over stdio, replacing the TypeScript one."""
 
-from taskwright_plugin import define_plugin, service
+from ottie_plugin import define_plugin, service
 
 
 class Documents:

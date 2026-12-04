@@ -6,6 +6,10 @@ title: "ADR-004: Step Execution Contract"
 
 # ADR-004: Step Execution Contract — Journaled, At-Least-Once, Verified Before Retry
 
+::: info Renamed
+Taskwright is now **Ottie** (ADR-008, 2026-12-04). This record keeps the names of its time.
+:::
+
 Defines what `ctx.step()` guarantees, so workflow code is safe to resume after a crash and safe to run on any executor (built-in journal now, Temporal later). This is decided before Phase 0 code because it shapes the public SDK and is very hard to change later.
 
 ## 1. Context

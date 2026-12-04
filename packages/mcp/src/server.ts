@@ -3,13 +3,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { diagnoseRun, generateRunId, loadWorkflowModule, runInput, traceDirFor } from "@taskwright/cli";
-import type { TaskwrightKernel } from "@taskwright/core";
-import { getExecutor } from "@taskwright/journal";
-import { createLocator } from "@taskwright/locators";
-import { z } from "@taskwright/protocol";
-import type { ActionRequest, DriverProvider, TargetDescriptor, UiNode } from "@taskwright/protocol";
-import { createRuntime } from "@taskwright/sdk";
+import { diagnoseRun, generateRunId, loadWorkflowModule, runInput, traceDirFor } from "ottie";
+import type { OttieKernel } from "@ottie-ai/core";
+import { getExecutor } from "@ottie-ai/journal";
+import { createLocator } from "@ottie-ai/locators";
+import { z } from "@ottie-ai/protocol";
+import type { ActionRequest, DriverProvider, TargetDescriptor, UiNode } from "@ottie-ai/protocol";
+import { createRuntime } from "@ottie-ai/sdk";
 import { TargetAllowList, TargetNotAllowedError } from "./allowlist.js";
 import type { TargetAllowListOptions } from "./allowlist.js";
 import { formatCompactSnapshot, resolveShortRef } from "./snapshot.js";
@@ -17,10 +17,10 @@ import type { CompactSnapshot } from "./snapshot.js";
 
 export interface AuthoringMcpOptions extends TargetAllowListOptions {
   /** Kernel with drivers and executor loaded. */
-  readonly kernel: TaskwrightKernel;
+  readonly kernel: OttieKernel;
   /** Working directory used to resolve relative flow file paths in `run`, `diagnose_run`, and `retry_run`. */
   readonly cwd?: string;
-  /** SQLite journal path used by `diagnose_run` and `retry_run` (default: resolved from `cwd` / `taskwright.config.json`). */
+  /** SQLite journal path used by `diagnose_run` and `retry_run` (default: resolved from `cwd` / `ottie.config.json`). */
   readonly dbPath?: string;
   /** Web driver id (default: `"playwright"`). */
   readonly webDriverId?: string;
@@ -60,7 +60,7 @@ const TRY_STEP_INPUT_SHAPE = {
     .string()
     .min(1)
     .optional()
-    .describe("Taskwright selector (e.g. id=invoice-number or role=button[name='Post'])."),
+    .describe("Ottie selector (e.g. id=invoice-number or role=button[name='Post'])."),
   value: SecretOrStringSchema.optional(),
   key: z.string().min(1).optional(),
   checked: z.boolean().optional(),
@@ -164,7 +164,7 @@ function buildActionRequest(parsed: z.infer<typeof TryStepArgsSchema>): ActionRe
 }
 
 /**
- * Creates the Taskwright authoring MCP server backed by the official
+ * Creates the Ottie authoring MCP server backed by the official
  * `@modelcontextprotocol/sdk` `McpServer`, exposing `snapshot`, `try_step`, and `run`.
  */
 export function createAuthoringMcpServer(options: AuthoringMcpOptions): AuthoringMcpServer {
@@ -182,7 +182,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
   const mask = (text: string) => kernel.masker.maskString(text);
 
   const mcp = new McpServer({
-    name: "@taskwright/mcp",
+    name: "@ottie-ai/mcp",
     version: "0.0.0",
   });
 
@@ -409,7 +409,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
    * session's default-deny `allowList` (Threat Model T2), so `retry_run` can only open allowed URLs
    * and launch allowed apps.
    */
-  function allowListedKernel(): TaskwrightKernel {
+  function allowListedKernel(): OttieKernel {
     const wrappedDrivers = new WeakMap<DriverProvider, DriverProvider>();
     const wrapDriver = (driver: DriverProvider | undefined): DriverProvider | undefined => {
       if (!driver) return undefined;
@@ -563,7 +563,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
     "run",
     {
       description:
-        "Run a Taskwright workflow file through the durable runtime and return its outcome, summary (including model_calls), and events.",
+        "Run an Ottie workflow file through the durable runtime and return its outcome, summary (including model_calls), and events.",
       inputSchema: RUN_INPUT_SHAPE,
     },
     async (args) => {
@@ -579,7 +579,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
     "diagnose_run",
     {
       description:
-        "Diagnose a failed Taskwright run (same output as `taskwright fix --json`): failed step and action, flow file:line:column, failing screen from the trace, ranked candidate selectors, skipped heals, and hints. Applying heals to the lockfile stays a human-reviewed CLI step (`taskwright fix --apply-heals`, ADR-005 §7) and is not exposed by this server.",
+        "Diagnose a failed Ottie run (same output as `ottie fix --json`): failed step and action, flow file:line:column, failing screen from the trace, ranked candidate selectors, skipped heals, and hints. Applying heals to the lockfile stays a human-reviewed CLI step (`ottie fix --apply-heals`, ADR-005 §7) and is not exposed by this server.",
       inputSchema: DIAGNOSE_RUN_INPUT_SHAPE,
     },
     async (args) => {
@@ -595,7 +595,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
     "retry_run",
     {
       description:
-        "Re-run a failed Taskwright run with the same run ID and its original journaled input after patching the flow, enforced under the server's default-deny target allow-list (only allowed URLs and apps). Completed steps replay from the journal. Applying heals to the lockfile stays a human-reviewed CLI step (`taskwright fix --apply-heals`, ADR-005 §7).",
+        "Re-run a failed Ottie run with the same run ID and its original journaled input after patching the flow, enforced under the server's default-deny target allow-list (only allowed URLs and apps). Completed steps replay from the journal. Applying heals to the lockfile stays a human-reviewed CLI step (`ottie fix --apply-heals`, ADR-005 §7).",
       inputSchema: RETRY_RUN_INPUT_SHAPE,
     },
     async (args) => {

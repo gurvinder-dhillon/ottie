@@ -4,14 +4,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { runCli } from "@taskwright/cli";
-import { createRuntime } from "@taskwright/sdk";
+import { runCli } from "ottie";
+import { createRuntime } from "@ottie-ai/sdk";
 import { hybridInvoice } from "./flow.js";
 import { createExitKernel } from "./kernel.js";
 
 // Phase 0 exit check: "Hybrid flow (web fixture → macOS fixture app) runs green on macOS in a local run."
 // Runs only on macOS, with the Accessibility permission granted (AGENTS.md §7: it acts only on the fixture app it
-// launches, closes it, and saves screenshots of nothing but the windows Taskwright launched).
+// launches, closes it, and saves screenshots of nothing but the windows Ottie launched).
 
 interface Fixture {
   url: string;
@@ -21,7 +21,7 @@ interface Fixture {
 
 const SECRET = "tw-phase0-macos-secret-7a2f41";
 const here = fileURLToPath(new URL(".", import.meta.url));
-const evidence = process.env["TASKWRIGHT_EXIT_EVIDENCE_DIR"];
+const evidence = process.env["OTTIE_EXIT_EVIDENCE_DIR"];
 let fixture: Fixture;
 let app: { appName: string; bundleId: string };
 let work: string;
@@ -69,7 +69,7 @@ describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → mac
     const permissions = await desktop.getPermissions();
     expect(permissions.accessibility, "grant Accessibility to the terminal or app running this test").toBe("granted");
 
-    // Evidence: just before Taskwright closes a window it launched, save a screenshot of that window only.
+    // Evidence: just before Ottie closes a window it launched, save a screenshot of that window only.
     // Best effort: window screenshots need the macOS Screen Recording permission, which is not required to pass.
     const shots: Record<string, string> = {};
     const keep = async (name: string, capture: (() => Promise<Uint8Array>) | undefined) => {
@@ -125,16 +125,16 @@ describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → mac
     }
   }, 180_000);
 
-  it("runs the hybrid web -> macOS flow through `taskwright run` with plugins loaded from taskwright.config.json (PH0-T24)", async () => {
+  it("runs the hybrid web -> macOS flow through `ottie run` with plugins loaded from ottie.config.json (PH0-T24)", async () => {
     const cliDir = join(work, "cli-hybrid-project");
     mkdirSync(cliDir, { recursive: true });
     writeFileSync(
-      join(cliDir, "taskwright.config.json"),
+      join(cliDir, "ottie.config.json"),
       JSON.stringify(
         {
           name: "phase0-exit-cli-mac",
           journal: "cli-hybrid.db",
-          plugins: ["@taskwright/secrets-env", "@taskwright/provider-playwright", "@taskwright/provider-agent-desktop"],
+          plugins: ["@ottie-ai/secrets-env", "@ottie-ai/provider-playwright", "@ottie-ai/provider-agent-desktop"],
         },
         null,
         2,

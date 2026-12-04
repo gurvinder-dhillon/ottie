@@ -18,36 +18,36 @@ import {
 
 test("packs every publishable package, and no private one", () => {
   const names = publishableNpmPackages().map((p) => p.name);
-  for (const name of ["@taskwright/cli", "@taskwright/sdk", "@taskwright/llm-ai-sdk", "@taskwright/llm-agent-cli"]) {
+  for (const name of ["ottie", "@ottie-ai/sdk", "@ottie-ai/llm-ai-sdk", "@ottie-ai/llm-agent-cli"]) {
     assert.ok(names.includes(name), `${name} is packed`);
   }
   assert.ok(!names.some((n) => n.startsWith("reference-") || n === "phase1-exit"), "examples are private, not packed");
 });
 
 test("pins our own packages to their tarballs everywhere in the tree", () => {
-  const manifest = treeManifest([{ name: "@taskwright/core", path: "/out/npm/taskwright-core-0.0.0.tgz" }]);
-  assert.equal(manifest.dependencies["@taskwright/core"], "file:/out/npm/taskwright-core-0.0.0.tgz");
+  const manifest = treeManifest([{ name: "@ottie-ai/core", path: "/out/npm/ottie-core-0.0.0.tgz" }]);
+  assert.equal(manifest.dependencies["@ottie-ai/core"], "file:/out/npm/ottie-core-0.0.0.tgz");
   assert.deepEqual(manifest.overrides, manifest.dependencies);
   assert.equal(manifest.private, true);
 });
 
 test("catches one of our packages resolved from the registry instead of its tarball", () => {
-  const own = new Set(["@taskwright/protocol"]);
+  const own = new Set(["@ottie-ai/protocol"]);
   const clean = {
     packages: {
-      "node_modules/@taskwright/protocol": { resolved: "file:../npm/taskwright-protocol-0.0.0.tgz" },
+      "node_modules/@ottie-ai/protocol": { resolved: "file:../npm/ottie-protocol-0.0.0.tgz" },
       "node_modules/zod": { resolved: "https://registry.npmjs.org/zod/-/zod-4.6.7.tgz" },
     },
   };
   assert.deepEqual(registryLeaks(clean, own), []);
   const leaked = {
     packages: {
-      "node_modules/@taskwright/sdk/node_modules/@taskwright/protocol": {
-        resolved: "https://registry.npmjs.org/@taskwright/protocol/-/protocol-0.0.0.tgz",
+      "node_modules/@ottie-ai/sdk/node_modules/@ottie-ai/protocol": {
+        resolved: "https://registry.npmjs.org/@ottie-ai/protocol/-/protocol-0.0.0.tgz",
       },
     },
   };
-  assert.deepEqual(registryLeaks(leaked, own), ["node_modules/@taskwright/sdk/node_modules/@taskwright/protocol"]);
+  assert.deepEqual(registryLeaks(leaked, own), ["node_modules/@ottie-ai/sdk/node_modules/@ottie-ai/protocol"]);
 });
 
 test("reads the project's VEX file, and refuses a not_affected statement without a reason", () => {

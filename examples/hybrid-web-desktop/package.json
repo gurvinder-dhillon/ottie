@@ -6,21 +6,21 @@
   "license": "Apache-2.0",
   "type": "module",
   "dependencies": {
-    "@taskwright/core": "workspace:*",
-    "@taskwright/journal": "workspace:*",
-    "@taskwright/provider-agent-desktop": "workspace:*",
-    "@taskwright/provider-playwright": "workspace:*",
-    "@taskwright/sdk": "workspace:*"
+    "@ottie-ai/core": "workspace:*",
+    "@ottie-ai/journal": "workspace:*",
+    "@ottie-ai/provider-agent-desktop": "workspace:*",
+    "@ottie-ai/provider-playwright": "workspace:*",
+    "@ottie-ai/sdk": "workspace:*"
   },
   "devDependencies": {
-    "@taskwright/cli": "workspace:*",
-    "@taskwright/protocol": "workspace:*",
-    "@taskwright/provider-tck": "workspace:*"
+    "ottie": "workspace:*",
+    "@ottie-ai/protocol": "workspace:*",
+    "@ottie-ai/provider-tck": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run src/tck.exit.test.ts src/agent-eval.exit.test.ts",
-    "test:exit": "TASKWRIGHT_EXIT_FULL=1 vitest run"
+    "test:exit": "OTTIE_EXIT_FULL=1 vitest run"
   }
 }

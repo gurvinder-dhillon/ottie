@@ -1,4 +1,4 @@
-import { satisfiesContract } from "@taskwright/protocol";
+import { satisfiesContract } from "@ottie-ai/protocol";
 import type {
   ServiceCallEvent,
   ServiceDescriptor,
@@ -6,7 +6,7 @@ import type {
   ServiceInfo,
   ServiceLookup,
   ServiceLookupOptions,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import type { EventBus } from "./event-bus.js";
 
 export class ServiceNotFoundError extends Error {

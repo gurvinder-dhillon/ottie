@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// Configured plugin loader for `taskwright.config.json` (PH0-T24, PH1-T29, PH1-T42).
-// Shared by `@taskwright/sdk` (`createLocalRuntime`) and `@taskwright/cli` (`taskwright run` / `dev`).
+// Configured plugin loader for `ottie.config.json` (PH0-T24, PH1-T29, PH1-T42).
+// Shared by `@ottie-ai/sdk` (`createLocalRuntime`) and `ottie` (`ottie run` / `dev`).
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { computeFileSha256, PluginChecksumError } from "@taskwright/core";
-import type { TaskwrightKernel } from "@taskwright/core";
-import { PluginConfigEntrySchema } from "@taskwright/protocol";
-import type { DefinedPlugin, PluginConfigEntry, PluginFactory } from "@taskwright/protocol";
-import { createEnvSecretsPlugin } from "@taskwright/secrets-env";
-import type { TaskwrightPluginSpec } from "./config.js";
+import { computeFileSha256, PluginChecksumError } from "@ottie-ai/core";
+import type { OttieKernel } from "@ottie-ai/core";
+import { PluginConfigEntrySchema } from "@ottie-ai/protocol";
+import type { DefinedPlugin, PluginConfigEntry, PluginFactory } from "@ottie-ai/protocol";
+import { createEnvSecretsPlugin } from "@ottie-ai/secrets-env";
+import type { OttiePluginSpec } from "./config.js";
 
-function isPinnedPluginEntry(spec: TaskwrightPluginSpec): spec is PluginConfigEntry {
+function isPinnedPluginEntry(spec: OttiePluginSpec): spec is PluginConfigEntry {
   return typeof spec === "object" && spec !== null && "host" in spec && "entry" in spec;
 }
 
@@ -85,7 +85,7 @@ function isDefinedPlugin(value: unknown): value is DefinedPlugin {
 const SINGLE_FILE_PLUGIN_EXTENSIONS = new Set([".js", ".mjs", ".ts"]);
 
 function singleFilePluginPaths(cwd: string): string[] {
-  const pluginDir = resolve(cwd, ".taskwright", "plugins");
+  const pluginDir = resolve(cwd, ".ottie", "plugins");
   if (!existsSync(pluginDir)) return [];
   return readdirSync(pluginDir, { withFileTypes: true })
     .filter((entry) => entry.isFile() && SINGLE_FILE_PLUGIN_EXTENSIONS.has(extname(entry.name)))
@@ -94,7 +94,7 @@ function singleFilePluginPaths(cwd: string): string[] {
     .map((name) => join(pluginDir, name));
 }
 
-async function loadSingleFilePlugin(kernel: TaskwrightKernel, pluginPath: string): Promise<void> {
+async function loadSingleFilePlugin(kernel: OttieKernel, pluginPath: string): Promise<void> {
   const mod = (await import(pathToFileURL(pluginPath).href)) as Record<string, unknown>;
   if (!isDefinedPlugin(mod["default"])) {
     throw new Error(
@@ -105,7 +105,7 @@ async function loadSingleFilePlugin(kernel: TaskwrightKernel, pluginPath: string
 }
 
 async function loadPackagePlugin(
-  kernel: TaskwrightKernel,
+  kernel: OttieKernel,
   cwd: string,
   pkgName: string,
   checksum?: string,
@@ -148,21 +148,21 @@ async function loadPackagePlugin(
 }
 
 /**
- * Loads plugins declared in `taskwright.config.json` into `kernel`:
+ * Loads plugins declared in `ottie.config.json` into `kernel`:
  * - Every package plugin uses the standard `createPlugin(context)` factory
  *   (receiving the kernel's lazy masking `secretResolver` and configured
  *   `options`) or a default `DefinedPlugin` export.
  * - Pinned ADR-003 entries (`PluginConfigEntry`) verify SHA-256 checksums via
  *   `kernel.loadPluginFromConfig`.
- * - Single-file plugins in `.taskwright/plugins/` are loaded in filename order.
+ * - Single-file plugins in `.ottie/plugins/` are loaded in filename order.
  * - Secrets providers are recognised by the `"secrets"` service they declare
  *   (ADR-006); if none was declared after loading configured plugins, falls
  *   back to `createEnvSecretsPlugin()`.
  */
 export async function loadConfiguredPlugins(
-  kernel: TaskwrightKernel,
+  kernel: OttieKernel,
   cwd: string,
-  plugins: readonly TaskwrightPluginSpec[] | undefined,
+  plugins: readonly OttiePluginSpec[] | undefined,
 ): Promise<void> {
   const list = plugins ?? [];
 

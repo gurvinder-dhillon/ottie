@@ -2,8 +2,8 @@
 // Reference automation #3 (TypeScript): multi-step employee onboarding with durable replay.
 
 import { describe, expect, it } from "vitest";
-import { getExecutor } from "@taskwright/journal";
-import { workflow, z } from "@taskwright/sdk";
+import { getExecutor } from "@ottie-ai/journal";
+import { workflow, z } from "@ottie-ai/sdk";
 import { createReferenceEnv, startLocalPortal } from "../../shared/harness.js";
 
 const HR_HTML = `<!doctype html>

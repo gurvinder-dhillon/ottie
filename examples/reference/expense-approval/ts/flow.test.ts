@@ -2,8 +2,8 @@
 // Reference automation #4 (TypeScript): expense-approval with threshold check and durable pause/resume.
 
 import { describe, expect, it } from "vitest";
-import { PauseRequestError, getExecutor } from "@taskwright/journal";
-import { workflow, z } from "@taskwright/sdk";
+import { PauseRequestError, getExecutor } from "@ottie-ai/journal";
+import { workflow, z } from "@ottie-ai/sdk";
 import { createReferenceEnv, startLocalPortal } from "../../shared/harness.js";
 
 const EXPENSE_HTML = `<!doctype html>

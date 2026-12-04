@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Unit tests for the Apache Airflow Taskwright helper (examples/orchestrators/src/airflow_task.py)."""
+"""Unit tests for the Apache Airflow Ottie helper (examples/orchestrators/src/airflow_task.py)."""
 
 from __future__ import annotations
 
@@ -58,19 +58,19 @@ def test_submit_invoice_airflow_task_passes_secret_in_env_only_and_returns_xcom(
     assert secret not in json.dumps(result)
 
 
-def test_run_taskwright_script_raises_on_error_or_empty_output(tmp_path: Path) -> None:
+def test_run_ottie_script_raises_on_error_or_empty_output(tmp_path: Path) -> None:
     failing = tmp_path / "fail.mjs"
     failing.write_text(
         "console.log(JSON.stringify({ ok: false, error: 'portal returned 503' })); process.exit(1);\n",
         encoding="utf-8",
     )
     with pytest.raises(RuntimeError, match="portal returned 503"):
-        airflow_task.run_taskwright_script(failing, [])
+        airflow_task.run_ottie_script(failing, [])
 
     silent = tmp_path / "silent.mjs"
     silent.write_text("console.error('boom'); process.exit(2);\n", encoding="utf-8")
     with pytest.raises(RuntimeError, match="no JSON output.*boom"):
-        airflow_task.run_taskwright_script(silent, [])
+        airflow_task.run_ottie_script(silent, [])
 
 
 def test_airflow_task_cli_entrypoint_reads_context_env(tmp_path: Path) -> None:

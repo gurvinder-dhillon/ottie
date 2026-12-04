@@ -1,14 +1,14 @@
 import { performance } from "node:perf_hooks";
-import { isProcessAlive, listProcessTreePids } from "@taskwright/core";
+import { isProcessAlive, listProcessTreePids } from "@ottie-ai/core";
 import {
   ActionResultSchema,
   CanHandleScoreSchema,
   DriverCapabilitiesSchema,
   SnapshotResultSchema,
   TargetDescriptorSchema,
-} from "@taskwright/protocol";
-import type { Rect, UiNode } from "@taskwright/protocol";
-import { pixelAt, pngSize } from "@taskwright/imaging";
+} from "@ottie-ai/protocol";
+import type { Rect, UiNode } from "@ottie-ai/protocol";
+import { pixelAt, pngSize } from "@ottie-ai/imaging";
 import type { TckAdapter, TckCheckResult, TckReport, TckSession } from "./adapter.js";
 
 const DEFAULT_TIMEOUT_BUDGET_MS = 5_000;

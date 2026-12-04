@@ -3,9 +3,9 @@
 
 import { hostname } from "node:os";
 import { performance } from "node:perf_hooks";
-import type { TaskwrightKernel } from "@taskwright/core";
-import { ACTION_PERFORM_EVENT, RunIdentitySchema, summarizeRunEvents } from "@taskwright/protocol";
-import { findTraceService, latestAttempt } from "@taskwright/trace";
+import type { OttieKernel } from "@ottie-ai/core";
+import { ACTION_PERFORM_EVENT, RunIdentitySchema, summarizeRunEvents } from "@ottie-ai/protocol";
+import { findTraceService, latestAttempt } from "@ottie-ai/trace";
 import type {
   ActionResult,
   DriverProvider,
@@ -17,8 +17,8 @@ import type {
   RunIdentity,
   RunTrigger,
   z,
-} from "@taskwright/protocol";
-import { PauseRequestError, assertJson, getExecutor } from "@taskwright/journal";
+} from "@ottie-ai/protocol";
+import { PauseRequestError, assertJson, getExecutor } from "@ottie-ai/journal";
 import type {
   Json,
   PauseResolution,
@@ -27,7 +27,7 @@ import type {
   StepContext,
   StepOptions,
   WorkflowContext,
-} from "@taskwright/journal";
+} from "@ottie-ai/journal";
 import { maskError } from "./locator.js";
 import { launchDesktopApp, openWebPage } from "./targets.js";
 import { callerLocation, markInternal, relativeLocation } from "./location.js";
@@ -90,7 +90,7 @@ export function childRunId(parentRunId: string, name: string): string {
 
 export interface RuntimeOptions {
   /** A kernel with an executor loaded (e.g. `journalExecutorPlugin`) and the drivers the flows use. */
-  readonly kernel: TaskwrightKernel;
+  readonly kernel: OttieKernel;
   /** Driver id for `ctx.web` (default `playwright`). */
   readonly webDriver?: string;
   /** Driver id for `ctx.desktop` (default `provider-agent-desktop`). */

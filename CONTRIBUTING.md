@@ -1,6 +1,6 @@
-# Contributing to Taskwright
+# Contributing to Ottie
 
-Thank you for your interest in contributing to Taskwright! Read `AGENTS.md` and `docs/sdlc/testing-and-proof.md` before starting work.
+Thank you for your interest in contributing to Ottie! Read `AGENTS.md` and `docs/sdlc/testing-and-proof.md` before starting work.
 
 ## Core Principles
 

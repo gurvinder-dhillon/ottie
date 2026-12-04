@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Thin wrapper around `exceljs` (MIT) for reading and writing `.xlsx` spreadsheets in Taskwright flows (PH1-T13).
+// Thin wrapper around `exceljs` (MIT) for reading and writing `.xlsx` spreadsheets in Ottie flows (PH1-T13).
 // Every returned value is plain JSON so results can be journaled directly inside `ctx.step(...)` (ADR-004).
 
 import { existsSync, mkdirSync } from "node:fs";

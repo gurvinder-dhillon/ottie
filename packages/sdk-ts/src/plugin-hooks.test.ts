@@ -2,8 +2,8 @@ import { copyFileSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { definePlugin } from "@taskwright/protocol";
+import { OttieKernel } from "@ottie-ai/core";
+import { definePlugin } from "@ottie-ai/protocol";
 import type {
   ActionRequest,
   ActionResult,
@@ -11,13 +11,13 @@ import type {
   PluginActionDispatchEvent,
   SnapshotResult,
   TargetDescriptor,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import { createLocalRuntime, createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 
 const dirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(dirname(fileURLToPath(import.meta.url)), ".taskwright-plugins-"));
+  const dir = mkdtempSync(join(dirname(fileURLToPath(import.meta.url)), ".ottie-plugins-"));
   dirs.push(dir);
   return dir;
 }
@@ -77,12 +77,12 @@ function createHookDriver(performed: string[]): DriverProvider & {
   };
 }
 
-describe("@taskwright/sdk plugin hooks (PH1-T18)", () => {
+describe("@ottie-ai/sdk plugin hooks (PH1-T18)", () => {
   it("invokes beforeAction, afterAction, and onTargetNotFound for runtime locator operations", async () => {
     const dir = makeTempDir();
     const performed: string[] = [];
     const hookEvents: string[] = [];
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
 
     await kernel.registerPlugin(
       journalExecutorPlugin({
@@ -160,9 +160,9 @@ describe("@taskwright/sdk plugin hooks (PH1-T18)", () => {
     }
   });
 
-  it("discovers and runs a single-file guard plugin from .taskwright/plugins", async () => {
+  it("discovers and runs a single-file guard plugin from .ottie/plugins", async () => {
     const dir = makeTempDir();
-    const pluginDir = join(dir, ".taskwright", "plugins");
+    const pluginDir = join(dir, ".ottie", "plugins");
     mkdirSync(pluginDir, { recursive: true });
     copyFileSync(
       resolve(dirname(fileURLToPath(import.meta.url)), "../examples/wire-transfer-guard.ts"),

@@ -6,6 +6,10 @@ title: "ADR-006: Every RPA Component Is a Replaceable Service"
 
 # ADR-006: Every RPA Component Is a Replaceable Service; Two Kinds of Extension
 
+::: info Renamed
+Taskwright is now **Ottie** (ADR-008, 2026-12-04). This record keeps the names of its time.
+:::
+
 Taskwright's core stays small: a set of versioned service contracts plus the few parts that are genuinely ours (the step contract, lockfile and healing, the locator layer). Every other RPA component is a replaceable service whose default is an existing open-source project behind a thin adapter. The list of services is open: users, partners and the community can add new ones. Business-level *activities* are a second, much simpler kind of extension for automation builders.
 
 ## 1. Context

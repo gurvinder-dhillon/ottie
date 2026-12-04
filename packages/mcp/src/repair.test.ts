@@ -6,10 +6,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { journalExecutorPlugin } from "@taskwright/journal";
-import { definePlugin } from "@taskwright/protocol";
-import type { DriverProvider, TargetDescriptor } from "@taskwright/protocol";
+import { OttieKernel } from "@ottie-ai/core";
+import { journalExecutorPlugin } from "@ottie-ai/journal";
+import { definePlugin } from "@ottie-ai/protocol";
+import type { DriverProvider, TargetDescriptor } from "@ottie-ai/protocol";
 import { createAuthoringMcpServer } from "./index.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -33,11 +33,11 @@ function structured(result: Record<string, unknown>): Record<string, unknown> {
   return (result["structuredContent"] ?? {}) as Record<string, unknown>;
 }
 
-describe("@taskwright/mcp repair tools (PH1-T39)", () => {
+describe("@ottie-ai/mcp repair tools (PH1-T39)", () => {
   it("exposes diagnose_run and retry_run, never exposes apply_heals, and enforces allow-list on retry_run", async () => {
     const dir = makeDir();
-    mkdirSync(join(dir, ".taskwright"), { recursive: true });
-    const dbPath = join(dir, ".taskwright", "journal.db");
+    mkdirSync(join(dir, ".ottie"), { recursive: true });
+    const dbPath = join(dir, ".ottie", "journal.db");
     const SECRET = "tw-mcp-repair-secret-41e9";
 
     const openedUrls: string[] = [];
@@ -72,7 +72,7 @@ describe("@taskwright/mcp repair tools (PH1-T39)", () => {
       perform: async () => ({ ok: true }),
     };
 
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     await kernel.registerPlugin(journalExecutorPlugin({ path: dbPath }));
     await kernel.registerPlugin(definePlugin({ id: "fake-web", provides: { driver: fakeWebDriver } }));
     await kernel.registerPlugin(
@@ -112,8 +112,8 @@ describe("@taskwright/mcp repair tools (PH1-T39)", () => {
       const names = tools.map((t) => t.name);
       expect(names).toEqual(expect.arrayContaining(["snapshot", "try_step", "run", "diagnose_run", "retry_run"]));
       expect(names).not.toContain("apply_heals");
-      expect(tools.find((t) => t.name === "diagnose_run")?.description).toContain("taskwright fix --apply-heals");
-      expect(tools.find((t) => t.name === "retry_run")?.description).toContain("taskwright fix --apply-heals");
+      expect(tools.find((t) => t.name === "diagnose_run")?.description).toContain("ottie fix --apply-heals");
+      expect(tools.find((t) => t.name === "retry_run")?.description).toContain("ottie fix --apply-heals");
 
       // Run with a disallowed URL to produce a failed run in the journal.
       await client.callTool({
@@ -150,9 +150,9 @@ describe("@taskwright/mcp repair tools (PH1-T39)", () => {
 
   it("serves diagnose_run and retry_run over real stdio transport", async () => {
     const dir = makeDir();
-    mkdirSync(join(dir, ".taskwright"), { recursive: true });
-    const dbPath = join(dir, ".taskwright", "journal.db");
-    writeFileSync(join(dir, "taskwright.config.json"), JSON.stringify({ name: "stdio-repair", plugins: [] }));
+    mkdirSync(join(dir, ".ottie"), { recursive: true });
+    const dbPath = join(dir, ".ottie", "journal.db");
+    writeFileSync(join(dir, "ottie.config.json"), JSON.stringify({ name: "stdio-repair", plugins: [] }));
     const flowPath = join(dir, "stdio.flow.mjs");
     writeFileSync(
       flowPath,

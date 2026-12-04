@@ -6,6 +6,10 @@ title: "ADR-003: One Plugin Model, Two Hosts"
 
 # ADR-003: One Plugin Model, Two Hosts (In-Process and stdio)
 
+::: info Renamed
+Taskwright is now **Ottie** (ADR-008, 2026-12-04). This record keeps the names of its time.
+:::
+
 Replaces the three overlapping extension mechanisms in ADR-001 (Cordis services, Pi-style single-file extensions, and a separate JSON-RPC driver protocol) with one plugin contract that can run in-process (TypeScript) or out-of-process over JSON-RPC on stdio (Python or any language).
 
 ::: info Amendment proposed in ADR-006 (2026-12-02)

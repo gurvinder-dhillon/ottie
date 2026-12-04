@@ -6,6 +6,10 @@ title: "ADR-005: Selector Lockfile Format"
 
 # ADR-005: Selector Lockfile Format, Keys and Healing Rules
 
+::: info Renamed
+Taskwright is now **Ottie** (ADR-008, 2026-12-04). This record keeps the names of its time.
+:::
+
 Fixes the parts of the lockfile that are expensive to change once users have them in git: file layout, entry keys, what a fingerprint contains, and when a healed entry may be written. Healing algorithms can evolve freely behind these rules.
 
 ## 1. Context

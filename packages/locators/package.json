@@ -1,15 +1,15 @@
 {
-  "name": "@taskwright/locators",
+  "name": "@ottie-ai/locators",
   "version": "0.0.0",
-  "description": "Taskwright locator layer: parse, match and resolve element locators against UI snapshots",
+  "description": "Ottie locator layer: parse, match and resolve element locators against UI snapshots",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "packages/locators"
   },
   "keywords": [
-    "taskwright",
+    "ottie",
     "rpa",
     "automation"
   ],
@@ -31,7 +31,7 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/protocol": "workspace:*"
+    "@ottie-ai/protocol": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

@@ -6,13 +6,13 @@ title: "AI steps and model providers"
 
 # AI steps and model providers
 
-Taskwright uses AI in two places, and they are paid for differently.
+Ottie uses AI in two places, and they are paid for differently.
 
 | | Writing automations | AI steps in a running flow |
 | --- | --- | --- |
 | What | Your coding agent (Claude Code, Codex, opencode, Cursor…) writes the flow, using the authoring MCP server | A step that needs judgement every time it runs: `ctx.ai.extract`, `ctx.ai.classify` |
 | Who calls the model | The coding agent, on your own login | The flow, through the project's model provider |
-| Cost | Your coding agent's plan; Taskwright makes no model call | Each call, on your API key, cloud account or local model |
+| Cost | Your coding agent's plan; Ottie makes no model call | Each call, on your API key, cloud account or local model |
 
 Both SDKs have them: TypeScript with Zod schemas, and [Python with Pydantic models](#ai-steps-in-python).
 
@@ -21,7 +21,7 @@ Everything else in a flow, the clicks, typing and API calls, runs without a mode
 ## Write an AI step
 
 ```ts
-import { workflow, z } from "@taskwright/sdk";
+import { workflow, z } from "@ottie-ai/sdk";
 
 const Invoice = z.object({ number: z.string(), total: z.number(), currency: z.enum(["EUR", "USD"]) });
 
@@ -54,23 +54,23 @@ export default workflow({
 ### What every AI step does
 
 - **It is a journaled step.** A resumed or replayed run returns the journaled answer and never pays for the call again.
-- **It is counted.** Each call records a `model.called` event with the model, tokens and, when you configure prices, the cost. They show in `taskwright runs`, the trace viewer and the run summary (`model_calls`, `cost_usd`). A call that fails records `model.failed` and is not counted.
+- **It is counted.** Each call records a `model.called` event with the model, tokens and, when you configure prices, the cost. They show in `ottie runs`, the trace viewer and the run summary (`model_calls`, `cost_usd`). A call that fails records `model.failed` and is not counted.
 - **It is limited.** A run makes at most `modelCallBudget` model calls over all its attempts (default 50). A step that would go over fails with `ModelCallBudgetError` instead of spending.
 - **It never sends secrets.** The input and instructions are masked before they leave the process, like errors and traces (Threat Model T1).
 
 ## Choose a model provider
 
-Add the provider plugin to `taskwright.config.json`. It wraps the [Vercel AI SDK](https://ai-sdk.dev) (ADR-006).
+Add the provider plugin to `ottie.config.json`. It wraps the [Vercel AI SDK](https://ai-sdk.dev) (ADR-006).
 
 ```bash
-npm install @taskwright/llm-ai-sdk
+npm install @ottie-ai/llm-ai-sdk
 ```
 
 ```json
 {
   "plugins": [
     {
-      "package": "@taskwright/llm-ai-sdk",
+      "package": "@ottie-ai/llm-ai-sdk",
       "options": {
         "provider": "anthropic",
         "model": "claude-haiku-5-5",
@@ -102,7 +102,7 @@ Every provider also takes `maxRetries` (default 2), `timeoutMs` (default 120 000
 
 ### Costs and budgets
 
-- **Prices:** Taskwright never guesses prices; they change too often. To see costs, add yours per model:
+- **Prices:** Ottie never guesses prices; they change too often. To see costs, add yours per model:
 
   ```json
   "pricing": { "claude-haiku-5-5": { "inputPerMTok": 1, "outputPerMTok": 5 } }
@@ -121,7 +121,7 @@ Every provider also takes `maxRetries` (default 2), `timeoutMs` (default 120 000
 Tests should not call a live model. Register an `llm` provider that replays recorded answers:
 
 ```ts
-import { LLM_CONTRACT_VERSION, LLM_SERVICE, defineService, definePlugin } from "@taskwright/protocol";
+import { LLM_CONTRACT_VERSION, LLM_SERVICE, defineService, definePlugin } from "@ottie-ai/protocol";
 
 const answers = [{ object: { label: "invoice", confidence: 0.97 } }];
 const recordedLlm = definePlugin({
@@ -137,15 +137,15 @@ const recordedLlm = definePlugin({
 // createLocalRuntime({ plugins: [recordedLlm] }), or kernel.registerPlugin(recordedLlm)
 ```
 
-Taskwright's own tests do the same: the SDK with recorded answers, and each provider with recorded HTTP responses.
+Ottie's own tests do the same: the SDK with recorded answers, and each provider with recorded HTTP responses.
 
 ## Try it with your coding agent (local development)
 
-To try AI steps on your laptop without an API key, `@taskwright/llm-agent-cli` runs a coding-agent CLI you are already logged in to:
+To try AI steps on your laptop without an API key, `@ottie-ai/llm-agent-cli` runs a coding-agent CLI you are already logged in to:
 
 ```json
 {
-  "plugins": [{ "package": "@taskwright/llm-agent-cli", "options": { "agent": "claude-code", "model": "haiku" } }]
+  "plugins": [{ "package": "@ottie-ai/llm-agent-cli", "options": { "agent": "claude-code", "model": "haiku" } }]
 }
 ```
 
@@ -163,7 +163,7 @@ To try AI steps on your laptop without an API key, `@taskwright/llm-agent-cli` r
 
 - **Every call:** a new empty folder as the working directory, removed afterwards; no shell, so nothing in a prompt runs as a command; the prompt tells the agent to use no tools; the answer's JSON is found in whatever the agent prints, then validated by the step.
 - **Options:** `model` (in the agent's own naming), `command` (when the executable has another name or is not on `PATH`), `timeoutMs` (default 300 000).
-- **Local development only.** These CLIs are slow to start, rate-limited and need you logged in, and their plans are for personal, interactive use. The plugin refuses to run when `CI` is set, unless you set `"allowInCI": true` after checking your agent's terms. Use `@taskwright/llm-ai-sdk` for scheduled and production runs.
+- **Local development only.** These CLIs are slow to start, rate-limited and need you logged in, and their plans are for personal, interactive use. The plugin refuses to run when `CI` is set, unless you set `"allowInCI": true` after checking your agent's terms. Use `@ottie-ai/llm-ai-sdk` for scheduled and production runs.
 - **What is counted:** calls and, for Claude Code, tokens. No cost is reported: your agent's plan pays.
 - **Privacy:** some agents take the prompt as a command-line argument, which other users of the same machine can see in the process list. The input is masked of secrets first, as always.
 
@@ -175,7 +175,7 @@ The Python SDK has the same steps, with Pydantic models. The model call happens 
 from typing import Literal
 
 from pydantic import BaseModel
-from taskwright import workflow
+from ottie import workflow
 
 
 class Invoice(BaseModel):

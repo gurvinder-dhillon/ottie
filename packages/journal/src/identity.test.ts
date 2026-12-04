@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
-import type { RunIdentity } from "@taskwright/protocol";
+import type { RunIdentity } from "@ottie-ai/protocol";
 import { Journal, RunIdentityMismatchError, createJournalRpcHandler } from "./index.js";
 
 // PH0-T23 / ADR-007 §2.4: run identity on every run and event, and run queries on it.

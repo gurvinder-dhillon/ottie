@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { SnapshotResultSchema, definePlugin, defineService } from "@taskwright/protocol";
-import type { UiNode } from "@taskwright/protocol";
-import { TaskwrightKernel } from "@taskwright/core";
+import { SnapshotResultSchema, definePlugin, defineService } from "@ottie-ai/protocol";
+import type { UiNode } from "@ottie-ai/protocol";
+import { OttieKernel } from "@ottie-ai/core";
 import { createPlugin } from "./index.js";
 
-let kernel: TaskwrightKernel | undefined;
+let kernel: OttieKernel | undefined;
 afterEach(async () => {
   await kernel?.dispose();
   kernel = undefined;
@@ -16,7 +16,7 @@ function must<T>(value: T | undefined, what: string): T {
 }
 
 async function setup() {
-  kernel = new TaskwrightKernel();
+  kernel = new OttieKernel();
   await kernel.registerPlugin(
     createPlugin({
       secretResolver: kernel.createDriverSecretResolver(),

@@ -6,7 +6,7 @@ import type {
   SecretRef,
   TargetDescriptor,
   UiNode,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import type { AgentDesktopErrorEnvelope } from "./cli.js";
 
 const BIDI_MARKS_RE = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
@@ -122,7 +122,7 @@ export function stripBidiMarks(input: string): string {
 
 /**
  * Maps an `agent-desktop` accessibility role (and optional subrole) to a
- * Taskwright `CanonicalRole`.
+ * Ottie `CanonicalRole`.
  */
 export function normaliseDesktopRole(rawRole?: string, rawSubrole?: string): CanonicalRole {
   const candidates = [rawSubrole, rawRole];
@@ -211,7 +211,7 @@ function normaliseTextValue(raw: unknown): string | undefined {
 }
 
 /**
- * Converts a raw `agent-desktop` accessibility tree into a canonical Taskwright `UiNode`
+ * Converts a raw `agent-desktop` accessibility tree into a canonical Ottie `UiNode`
  * tree and registers generation-tagged refs in `ctx.refMap`.
  */
 export function normaliseDesktopTree(raw: RawDesktopNode, ctx: NormaliseContext): UiNode {
@@ -336,7 +336,7 @@ export function scoreDesktopTarget(target: TargetDescriptor): number {
 }
 
 /**
- * Maps an `agent-desktop` error code to a canonical Taskwright `ActionErrorCode`
+ * Maps an `agent-desktop` error code to a canonical Ottie `ActionErrorCode`
  * and retryability flag.
  */
 export function mapAgentDesktopError(rawCode?: string): { code: ActionErrorCode; retryable: boolean } {
@@ -385,7 +385,7 @@ export function isHeadlessPolicyRefusal(err?: AgentDesktopErrorEnvelope): boolea
 }
 
 /**
- * Maps an `agent-desktop` error envelope to a canonical Taskwright `ActionErrorCode`, retryability,
+ * Maps an `agent-desktop` error envelope to a canonical Ottie `ActionErrorCode`, retryability,
  * and human-readable message. Headless refusals explicitly explain that `--headed` (`headed: true`) opt-in is required.
  */
 export function formatAgentDesktopError(

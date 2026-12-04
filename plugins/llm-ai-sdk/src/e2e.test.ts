@@ -5,9 +5,9 @@ import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { createLocalRuntime, workflow, z } from "@taskwright/sdk";
+import { createLocalRuntime, workflow, z } from "@ottie-ai/sdk";
 
-// PH1-T17 end to end: the plugin is loaded from taskwright.config.json, and a flow's AI steps reach a local
+// PH1-T17 end to end: the plugin is loaded from ottie.config.json, and a flow's AI steps reach a local
 // OpenAI-compatible server (standing in for Ollama) over real HTTP. The server replays recorded answers.
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -52,12 +52,12 @@ async function fakeOllama(answers: unknown[]) {
 }
 
 function project(config: object): string {
-  // The plugin is linked into the project's node_modules, as `npm install @taskwright/llm-ai-sdk` would put it.
+  // The plugin is linked into the project's node_modules, as `npm install @ottie-ai/llm-ai-sdk` would put it.
   const dir = mkdtempSync(join(tmpdir(), "tw-llm-e2e-"));
   cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
-  mkdirSync(join(dir, "node_modules", "@taskwright"), { recursive: true });
-  symlinkSync(join(here, ".."), join(dir, "node_modules", "@taskwright", "llm-ai-sdk"), "dir");
-  writeFileSync(join(dir, "taskwright.config.json"), JSON.stringify(config));
+  mkdirSync(join(dir, "node_modules", "@ottie-ai"), { recursive: true });
+  symlinkSync(join(here, ".."), join(dir, "node_modules", "@ottie-ai", "llm-ai-sdk"), "dir");
+  writeFileSync(join(dir, "ottie.config.json"), JSON.stringify(config));
   return dir;
 }
 
@@ -84,7 +84,7 @@ describe("AI steps through a configured provider, end to end (PH1-T17)", () => {
       name: "support",
       plugins: [
         {
-          package: "@taskwright/llm-ai-sdk",
+          package: "@ottie-ai/llm-ai-sdk",
           options: {
             provider: "ollama",
             baseURL: server.url,
@@ -139,9 +139,7 @@ describe("AI steps through a configured provider, end to end (PH1-T17)", () => {
   it("honours a profile's modelCallBudget: 0 turns AI steps off in that environment", async () => {
     const server = await fakeOllama([]);
     const cwd = project({
-      plugins: [
-        { package: "@taskwright/llm-ai-sdk", options: { provider: "ollama", baseURL: server.url, model: "m" } },
-      ],
+      plugins: [{ package: "@ottie-ai/llm-ai-sdk", options: { provider: "ollama", baseURL: server.url, model: "m" } }],
       environments: { prod: { settings: { modelCallBudget: 0 } } },
     });
     const runtime = await createLocalRuntime({ cwd, environment: "prod" });

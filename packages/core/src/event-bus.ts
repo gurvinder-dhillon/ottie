@@ -1,4 +1,4 @@
-import type { ObserveHandler, WrapHandler } from "@taskwright/protocol";
+import type { ObserveHandler, WrapHandler } from "@ottie-ai/protocol";
 
 type AnyObserve = ObserveHandler<unknown>;
 type AnyWrap = WrapHandler<unknown, unknown>;

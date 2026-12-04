@@ -1,13 +1,13 @@
-# `@taskwright/pack-openapi`
+# `@ottie-ai/pack-openapi`
 
-APIs before UIs (`PH1-T12`, `CAP-25`): generates typed Taskwright activities and TypeScript step helpers from OpenAPI 3.x specifications, reusing the flow's `secrets` service with zero third-party runtime dependencies.
+APIs before UIs (`PH1-T12`, `CAP-25`): generates typed Ottie activities and TypeScript step helpers from OpenAPI 3.x specifications, reusing the flow's `secrets` service with zero third-party runtime dependencies.
 
 ## Usage
 
 ### 1. Register generated activities as a plugin
 
 ```ts
-import { createOpenApiPlugin, loadOpenApiSpec } from "@taskwright/pack-openapi";
+import { createOpenApiPlugin, loadOpenApiSpec } from "@ottie-ai/pack-openapi";
 
 const spec = loadOpenApiSpec("./openapi/billing.json");
 
@@ -34,7 +34,7 @@ const created = await ctx.step("create-invoice", () =>
 ### 2. Generate checked-in TypeScript step wrappers
 
 ```ts
-import { generateOpenApiStepsFile } from "@taskwright/pack-openapi";
+import { generateOpenApiStepsFile } from "@ottie-ai/pack-openapi";
 
 generateOpenApiStepsFile("./openapi/billing.json", "./src/generated/billing-steps.ts", {
   namespace: "billing",

@@ -19,7 +19,7 @@ body:
     id: env
     attributes:
       label: Environment
-      placeholder: "Taskwright version, OS, driver (web/desktop), target app"
+      placeholder: "Ottie version, OS, driver (web/desktop), target app"
   - type: textarea
     id: fix-proof
     attributes:

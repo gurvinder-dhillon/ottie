@@ -7,18 +7,18 @@ import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { getExecutor, journalExecutorPlugin } from "@taskwright/journal";
-import { createPlugin as createPlaywrightPlugin } from "@taskwright/provider-playwright";
-import { createPlugin as createEnvSecretsPlugin } from "@taskwright/secrets-env";
-import { createRuntime } from "@taskwright/sdk";
+import { OttieKernel } from "@ottie-ai/core";
+import { getExecutor, journalExecutorPlugin } from "@ottie-ai/journal";
+import { createPlugin as createPlaywrightPlugin } from "@ottie-ai/provider-playwright";
+import { createPlugin as createEnvSecretsPlugin } from "@ottie-ai/secrets-env";
+import { createRuntime } from "@ottie-ai/sdk";
 import {
-  createTaskwrightActivity,
-  createTaskwrightStep,
+  createOttieActivity,
+  createOttieStep,
   submitInvoiceFlow,
   submitInvoiceLibrary,
-  taskwrightNode,
-  taskwrightTool,
+  ottieNode,
+  ottieTool,
 } from "./index.js";
 
 interface WebFixture {
@@ -36,7 +36,7 @@ const SECRET = "tw-orch-browser-secret-99xx11";
 
 let fixture: WebFixture;
 let dir: string;
-let kernel: TaskwrightKernel;
+let kernel: OttieKernel;
 
 beforeAll(async () => {
   const mod = (await import(pathToFileURL(fixturePath).href)) as {
@@ -45,7 +45,7 @@ beforeAll(async () => {
   fixture = await mod.startWebFixtureServer();
   dir = mkdtempSync(join(tmpdir(), "tw-orch-browser-"));
 
-  kernel = new TaskwrightKernel();
+  kernel = new OttieKernel();
   await kernel.registerPlugin(journalExecutorPlugin({ path: join(dir, "journal.db") }));
   await kernel.registerPlugin(
     createEnvSecretsPlugin({
@@ -78,7 +78,7 @@ describe("Orchestrator examples in Chromium against web fixture (PH1-T36)", () =
       amount: number;
       confirmation?: string;
     }
-    const lgNode = taskwrightNode(submitInvoiceFlow, {
+    const lgNode = ottieNode(submitInvoiceFlow, {
       runtime,
       mapInput: (s: State) => ({ portal: fixture.url, invoice: s.invoice, amount: s.amount }),
       mapOutput: (res) => ({ confirmation: res.confirmation }),
@@ -90,7 +90,7 @@ describe("Orchestrator examples in Chromium against web fixture (PH1-T36)", () =
     expect(lgPatch.confirmation).toContain("INV-LG-WEB");
 
     // 2. Google ADK FunctionTool
-    const adkTool = taskwrightTool(submitInvoiceFlow, { runtime });
+    const adkTool = ottieTool(submitInvoiceFlow, { runtime });
     const adkRes = await adkTool.execute(
       { portal: fixture.url, invoice: "INV-ADK-WEB", amount: 220 },
       { sessionId: "adk-session-1" },
@@ -98,7 +98,7 @@ describe("Orchestrator examples in Chromium against web fixture (PH1-T36)", () =
     expect(adkRes.confirmation).toContain("INV-ADK-WEB");
 
     // 3. Temporal activity + simulated retry (same workflowId + runId + activityId => zero duplicate submission!)
-    const temporalActivity = createTaskwrightActivity(submitInvoiceFlow, {
+    const temporalActivity = createOttieActivity(submitInvoiceFlow, {
       runtime,
       getActivityInfo: () => ({
         workflowExecution: { workflowId: "wf-tmp-1", runId: "exec-web-1" },
@@ -112,7 +112,7 @@ describe("Orchestrator examples in Chromium against web fixture (PH1-T36)", () =
     expect(fixture.submissions.filter((s) => s.invoiceNumber === "INV-TMP-WEB")).toHaveLength(1);
 
     // 4. Vercel Workflow SDK step
-    const vercelStep = createTaskwrightStep(submitInvoiceFlow, { runtime });
+    const vercelStep = createOttieStep(submitInvoiceFlow, { runtime });
     const vclRes = await vercelStep(
       { portal: fixture.url, invoice: "INV-VCL-WEB", amount: 440 },
       { workflowRunId: "wrun_web_1", stepId: "step_invoice" },

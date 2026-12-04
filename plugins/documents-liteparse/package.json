@@ -1,16 +1,16 @@
 {
-  "name": "@taskwright/documents-liteparse",
+  "name": "@ottie-ai/documents-liteparse",
   "version": "0.0.0",
-  "description": "Local document parser provider for Taskwright's documents service, wrapping @llamaindex/liteparse (Apache-2.0) with worker-pool isolation and hard timeouts",
+  "description": "Local document parser provider for Ottie's documents service, wrapping @llamaindex/liteparse (Apache-2.0) with worker-pool isolation and hard timeouts",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "plugins/documents-liteparse"
   },
   "keywords": [
-    "taskwright",
-    "taskwright-plugin",
+    "ottie",
+    "ottie-plugin",
     "documents",
     "pdf",
     "ocr",
@@ -36,12 +36,12 @@
   ],
   "dependencies": {
     "@llamaindex/liteparse": "2.21.5",
-    "@taskwright/protocol": "workspace:*"
+    "@ottie-ai/protocol": "workspace:*"
   },
   "devDependencies": {
-    "@taskwright/core": "workspace:*",
-    "@taskwright/journal": "workspace:*",
-    "@taskwright/sdk": "workspace:*"
+    "@ottie-ai/core": "workspace:*",
+    "@ottie-ai/journal": "workspace:*",
+    "@ottie-ai/sdk": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

@@ -10,11 +10,11 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { RunEvent, RunEventSummary, RunIdentity } from "@taskwright/protocol";
+import type { RunEvent, RunEventSummary, RunIdentity } from "@ottie-ai/protocol";
 import type { TreeDiff } from "./diff.js";
 import { writeTraceViewer } from "./viewer.js";
 
-export const TRACE_FORMAT = "taskwright-trace/1";
+export const TRACE_FORMAT = "ottie-trace/1";
 
 export interface TargetCapture {
   readonly target_id: string;
@@ -65,7 +65,7 @@ export interface TraceHeal {
   readonly target: string;
   readonly strategy: string;
   readonly score?: number;
-  /** The healed target's new lockfile fingerprint (masked), for `taskwright fix --apply-heals`. */
+  /** The healed target's new lockfile fingerprint (masked), for `ottie fix --apply-heals`. */
   readonly fingerprint: unknown;
 }
 
@@ -175,7 +175,7 @@ export class TraceBundleWriter {
     try {
       writeTraceViewer(this.dir);
     } catch {
-      // the bundle stays complete without it; `taskwright trace <run-id>` can write it again
+      // the bundle stays complete without it; `ottie trace <run-id>` can write it again
     }
   }
 

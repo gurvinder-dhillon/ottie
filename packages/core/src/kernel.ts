@@ -1,4 +1,4 @@
-import { PluginConfigEntrySchema } from "@taskwright/protocol";
+import { PluginConfigEntrySchema } from "@ottie-ai/protocol";
 import type {
   ActionResult,
   DefinedPlugin,
@@ -11,7 +11,7 @@ import type {
   PluginManifest,
   SecretStoreProvider,
   TargetDescriptor,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import { ActivityRegistry } from "./activity-registry.js";
 import { verifyPluginChecksum } from "./checksum.js";
 import { DisposalStack } from "./disposal.js";
@@ -53,14 +53,14 @@ export interface StepScope extends ScopedContext {
 }
 
 /**
- * The Taskwright Automation Kernel (ADR-003):
+ * The Ottie Automation Kernel (ADR-003):
  * - Loads in-process and stdio plugins pinned by version and checksum.
  * - Routes targets to the highest-scoring DriverProvider.
  * - Invokes plugin hooks in registration order.
  * - Manages LIFO disposal stacks per plugin, run, and step.
  * - Holds the open service registry, observe-or-wrap events and activities (ADR-006).
  */
-export class TaskwrightKernel implements AsyncDisposable {
+export class OttieKernel implements AsyncDisposable {
   readonly router = new TargetRouter();
   readonly events = new EventBus();
   readonly services = new ServiceRegistry(this.events);
@@ -88,7 +88,7 @@ export class TaskwrightKernel implements AsyncDisposable {
 
   async loadPluginFromConfig(rawEntry: PluginConfigEntry, opts: LoadPluginOptions = {}): Promise<LoadedPlugin> {
     if (this.disposed) {
-      throw new Error("Cannot load plugin into a disposed TaskwrightKernel");
+      throw new Error("Cannot load plugin into a disposed OttieKernel");
     }
     const entry = PluginConfigEntrySchema.parse(rawEntry);
     if (this.loadedPlugins.has(entry.id)) {
@@ -122,7 +122,7 @@ export class TaskwrightKernel implements AsyncDisposable {
 
     if (this.disposed) {
       await host.dispose();
-      throw new Error(`TaskwrightKernel was disposed while loading plugin "${entry.id}"`);
+      throw new Error(`OttieKernel was disposed while loading plugin "${entry.id}"`);
     }
 
     return this.attachHost(host);

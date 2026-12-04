@@ -5,11 +5,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { executeFlow, traceDirFor } from "@taskwright/cli";
-import { TaskwrightKernel } from "@taskwright/core";
-import { getExecutor, journalExecutorPlugin } from "@taskwright/journal";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import { createPlaywrightProvider } from "@taskwright/provider-playwright";
+import { executeFlow, traceDirFor } from "ottie";
+import { OttieKernel } from "@ottie-ai/core";
+import { getExecutor, journalExecutorPlugin } from "@ottie-ai/journal";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import { createPlaywrightProvider } from "@ottie-ai/provider-playwright";
 import { createAuthoringMcpServer } from "./index.js";
 
 function structured(result: Record<string, unknown>): Record<string, unknown> {
@@ -42,7 +42,7 @@ afterAll(async () => {
   if (dir) rmSync(dir, { recursive: true, force: true });
 });
 
-describe("@taskwright/mcp stdio integration against web fixture (PH0-T14)", () => {
+describe("@ottie-ai/mcp stdio integration against web fixture (PH0-T14)", () => {
   it("drives snapshot, try_step (non-journaled), allow-list enforcement, and run through an MCP client in Chromium", async () => {
     const dbPath = join(dir, "journal.db");
     const flowPath = join(dir, "submit.flow.mjs");
@@ -65,7 +65,7 @@ describe("@taskwright/mcp stdio integration against web fixture (PH0-T14)", () =
       "utf8",
     );
 
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     await kernel.registerPlugin(journalExecutorPlugin({ path: dbPath }));
     await kernel.registerPlugin(
       definePlugin({
@@ -87,7 +87,7 @@ describe("@taskwright/mcp stdio integration against web fixture (PH0-T14)", () =
     });
 
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "taskwright-mcp-browser-test", version: "0.0.1" });
+    const client = new Client({ name: "ottie-mcp-browser-test", version: "0.0.1" });
 
     try {
       await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -183,14 +183,14 @@ describe("@taskwright/mcp stdio integration against web fixture (PH0-T14)", () =
 
   it("diagnoses a failed run on a mutated web fixture, patches the selector, and completes via retry_run (PH1-T39)", async () => {
     const repairDir = mkdtempSync(join(tmpdir(), "tw-mcp-repair-web-"));
-    mkdirSync(join(repairDir, ".taskwright"), { recursive: true });
-    const dbPath = join(repairDir, ".taskwright", "journal.db");
+    mkdirSync(join(repairDir, ".ottie"), { recursive: true });
+    const dbPath = join(repairDir, ".ottie", "journal.db");
     const flowPath = join(repairDir, "mutated.flow.mjs");
     writeFileSync(
-      join(repairDir, "taskwright.config.json"),
+      join(repairDir, "ottie.config.json"),
       JSON.stringify({
         name: "mcp-repair-web",
-        plugins: ["@taskwright/secrets-env", "@taskwright/provider-playwright"],
+        plugins: ["@ottie-ai/secrets-env", "@ottie-ai/provider-playwright"],
       }),
     );
     writeFileSync(
@@ -216,7 +216,7 @@ describe("@taskwright/mcp stdio integration against web fixture (PH0-T14)", () =
     const prevSecret = process.env["PORTAL_API_SECRET"];
     process.env["PORTAL_API_SECRET"] = SECRET;
 
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     const secretsPlugin = definePlugin({
       id: "mcp-repair-secrets",
       provides: {

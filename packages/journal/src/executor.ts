@@ -2,7 +2,7 @@
 // The journal as the default `executor` service (ADR-006 §2.9, G-S06). Another executor (Workflow SDK, Temporal,
 // DBOS) replaces it with a plugin that declares `replaces: ["executor"]` and passes the ADR-004 contract suite.
 
-import { definePlugin, defineService } from "@taskwright/protocol";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
 import type {
   DefinedPlugin,
   RunEvent,
@@ -11,7 +11,7 @@ import type {
   ServiceImplementation,
   ServiceLookup,
   RunIdentity,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import { Journal } from "./journal.js";
 import type {
   Json,
@@ -54,7 +54,7 @@ export function getExecutor(services: ServiceLookup): ExecutorService {
 }
 
 export interface JournalExecutorOptions extends JournalOptions {
-  /** SQLite file for the journal, for example `.taskwright/journal.db`. */
+  /** SQLite file for the journal, for example `.ottie/journal.db`. */
   readonly path: string;
 }
 

@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION } from "@taskwright/protocol";
+import { PROTOCOL_VERSION } from "@ottie-ai/protocol";
 import type {
   ActionRequest,
   ActionResult,
@@ -6,7 +6,7 @@ import type {
   SnapshotResult,
   TargetDescriptor,
   UiNode,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 
 export const MOCK_TARGET: TargetDescriptor = {
   id: "mock-target-1",

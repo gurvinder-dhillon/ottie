@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 // PH1-T33: runs the sample Playwright Test project in example/ with the real runner, and checks its JSON report:
-// plain Playwright and a Taskwright flow pass together, and a retried test resumes its run (it is "flaky": the first
+// plain Playwright and an Ottie flow pass together, and a retried test resumes its run (it is "flaky": the first
 // attempt fails on purpose after submitting, the retry passes because the submit step is replayed, not repeated).
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -20,8 +20,8 @@ function specs(suite: { specs?: Spec[]; suites?: unknown[] }): Spec[] {
   return [...(suite.specs ?? []), ...((suite.suites ?? []) as Array<typeof suite>).flatMap(specs)];
 }
 
-describe("@taskwright/playwright-test in a real Playwright Test run", () => {
-  it("runs Taskwright flows from Playwright tests, and a retry resumes the run", () => {
+describe("@ottie-ai/playwright-test in a real Playwright Test run", () => {
+  it("runs Ottie flows from Playwright tests, and a retry resumes the run", () => {
     const out = mkdtempSync(join(tmpdir(), "tw-pwt-"));
     try {
       const run = spawnSync(
@@ -33,7 +33,7 @@ describe("@taskwright/playwright-test in a real Playwright Test run", () => {
       const report = JSON.parse(run.stdout) as { suites: Array<{ specs?: Spec[]; suites?: unknown[] }> };
       const all = report.suites.flatMap(specs);
       const byTitle = Object.fromEntries(all.map((s) => [s.title, s.tests[0]]));
-      expect(byTitle["plain Playwright and a durable Taskwright flow in one test"]).toMatchObject({
+      expect(byTitle["plain Playwright and a durable Ottie flow in one test"]).toMatchObject({
         status: "expected",
       });
       const retried = byTitle["a Playwright retry resumes the run instead of repeating it"];

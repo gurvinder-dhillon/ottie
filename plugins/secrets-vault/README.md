@@ -1,23 +1,23 @@
-# @taskwright/secrets-vault
+# @ottie-ai/secrets-vault
 
-An age-encrypted local secrets provider for Taskwright. It wraps `age-encryption`
+An age-encrypted local secrets provider for Ottie. It wraps `age-encryption`
 0.3.1, including its authenticated encryption and scrypt passphrase derivation;
 it implements the ADR-003 capability and ADR-006 service.
 
-Install the package in the project and configure it in `taskwright.config.json`:
+Install the package in the project and configure it in `ottie.config.json`:
 
 ```json
 {
   "plugins": [
     {
-      "package": "@taskwright/secrets-vault",
-      "options": { "path": "/private/path/vault.age", "passphraseEnv": "TASKWRIGHT_VAULT_KEY" }
+      "package": "@ottie-ai/secrets-vault",
+      "options": { "path": "/private/path/vault.age", "passphraseEnv": "OTTIE_VAULT_KEY" }
     }
   ]
 }
 ```
 
-Set `TASKWRIGHT_VAULT_KEY` in the worker's environment using your deployment's
+Set `OTTIE_VAULT_KEY` in the worker's environment using your deployment's
 secret delivery mechanism, not in the config, command line, shell history,
 logs, or source files. Use a high-entropy passphrase; encryption cannot protect
 a weak one against offline guessing. Protect the vault file and its containing

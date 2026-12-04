@@ -13,8 +13,8 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import type { LlmGenerateRequest } from "@taskwright/protocol";
-import { createLocalRuntime, workflow, z } from "@taskwright/sdk";
+import type { LlmGenerateRequest } from "@ottie-ai/protocol";
+import { createLocalRuntime, workflow, z } from "@ottie-ai/sdk";
 import { PRESETS, agentPrompt, createLlmService, extractJson } from "./index.js";
 import type { AgentName, LlmAgentCliOptions } from "./index.js";
 
@@ -107,7 +107,7 @@ process.stdin.on("end", () => {
   return { dir, env, calls };
 }
 
-describe("@taskwright/llm-agent-cli (PH1-T17)", () => {
+describe("@ottie-ai/llm-agent-cli (PH1-T17)", () => {
   it.each([
     [
       "claude-code",
@@ -235,12 +235,12 @@ describe("@taskwright/llm-agent-cli (PH1-T17)", () => {
     const fake = fakeAgents();
     const cwd = mkdtempSync(join(tmpdir(), "tw-agent-e2e-"));
     cleanup.push(() => rmSync(cwd, { recursive: true, force: true }));
-    mkdirSync(join(cwd, "node_modules", "@taskwright"), { recursive: true });
-    symlinkSync(join(here, ".."), join(cwd, "node_modules", "@taskwright", "llm-agent-cli"), "dir");
+    mkdirSync(join(cwd, "node_modules", "@ottie-ai"), { recursive: true });
+    symlinkSync(join(here, ".."), join(cwd, "node_modules", "@ottie-ai", "llm-agent-cli"), "dir");
     writeFileSync(
-      join(cwd, "taskwright.config.json"),
+      join(cwd, "ottie.config.json"),
       JSON.stringify({
-        plugins: [{ package: "@taskwright/llm-agent-cli", options: { agent: "claude-code", model: "haiku" } }],
+        plugins: [{ package: "@ottie-ai/llm-agent-cli", options: { agent: "claude-code", model: "haiku" } }],
       }),
     );
     const previous = { PATH: process.env.PATH, CI: process.env.CI };

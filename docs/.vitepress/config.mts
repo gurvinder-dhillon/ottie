@@ -1,13 +1,13 @@
 import { withMermaid } from "vitepress-plugin-mermaid";
 
 export default withMermaid({
-  title: "Taskwright Docs",
+  title: "Ottie Docs",
   description:
     "Open-source, code-first, AI-native RPA — architecture, ADRs, roadmap and delivery docs.",
   ignoreDeadLinks: false,
   lastUpdated: false,
   themeConfig: {
-    siteTitle: "Taskwright Docs",
+    siteTitle: "Ottie Docs",
     search: {
       provider: "local",
     },
@@ -18,7 +18,7 @@ export default withMermaid({
       { text: "Roadmap", link: "/sdlc/roadmap" },
     ],
     socialLinks: [
-      { icon: "github", link: "https://github.com/gurvinder-dhillon/taskwright" },
+      { icon: "github", link: "https://github.com/gurvinder-dhillon/ottie" },
     ],
     sidebar: [
       {
@@ -76,13 +76,14 @@ export default withMermaid({
             text: "ADR-007: Scale-Out & Operations",
             link: "/architecture/adr/ADR-007-scale-out-and-operations",
           },
+          { text: "ADR-008: Rename to Ottie", link: "/architecture/adr/ADR-008-rename-to-ottie" },
         ],
       },
       {
         text: "Guides",
         items: [
-          { text: "Install Taskwright", link: "/guides/install" },
-          { text: "From Playwright to Taskwright", link: "/guides/from-playwright" },
+          { text: "Install Ottie", link: "/guides/install" },
+          { text: "From Playwright to Ottie", link: "/guides/from-playwright" },
           { text: "Library mode and UiPath", link: "/guides/library-mode" },
           { text: "AI steps and model providers", link: "/guides/ai-steps" },
           { text: "Use from your orchestrator", link: "/guides/orchestrators" },

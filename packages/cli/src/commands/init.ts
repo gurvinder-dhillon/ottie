@@ -17,7 +17,7 @@ function sanitisePackageName(raw: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return cleaned || "taskwright-project";
+  return cleaned || "ottie-project";
 }
 
 function buildFiles(projectName: string): Record<string, string> {
@@ -35,16 +35,16 @@ function buildFiles(projectName: string): Record<string, string> {
       null,
       2,
     )}\n`,
-    "taskwright.config.json": `${JSON.stringify(
+    "ottie.config.json": `${JSON.stringify(
       {
         name: projectName,
-        journal: ".taskwright/journal.db",
-        plugins: ["@taskwright/secrets-env", "@taskwright/provider-playwright"],
+        journal: ".ottie/journal.db",
+        plugins: ["@ottie-ai/secrets-env", "@ottie-ai/provider-playwright"],
       },
       null,
       2,
     )}\n`,
-    "flows/hello.mjs": `// Example Taskwright workflow (run with \`taskwright run flows/hello.mjs\`).
+    "flows/hello.mjs": `// Example Ottie workflow (run with \`ottie run flows/hello.mjs\`).
 export default {
   id: "example.hello",
   description: "Greets a name inside a durable step.",
@@ -71,7 +71,7 @@ import test from "node:test";
 import helloFlow from "../flows/hello.mjs";
 
 test("hello workflow validates input and executes its durable step", async () => {
-  const parsed = helloFlow.input.safeParse({ name: "Taskwright" });
+  const parsed = helloFlow.input.safeParse({ name: "Ottie" });
   assert.equal(parsed.success, true);
 
   const steps = [];
@@ -87,15 +87,15 @@ test("hello workflow validates input and executes its durable step", async () =>
   );
 
   assert.deepEqual(steps, ["greet"]);
-  assert.deepEqual(result, { greeting: "Hello, Taskwright!" });
+  assert.deepEqual(result, { greeting: "Hello, Ottie!" });
 });
 `,
-    ".gitignore": `node_modules/\n.taskwright/\n`,
+    ".gitignore": `node_modules/\n.ottie/\n`,
   };
 }
 
 /**
- * Scaffolds a minimal Taskwright project with an example flow and passing test.
+ * Scaffolds a minimal Ottie project with an example flow and passing test.
  */
 export function initProject(options: InitOptions): InitResult {
   const dir = resolve(options.cwd, options.targetDir ?? ".");

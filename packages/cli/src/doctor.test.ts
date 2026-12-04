@@ -36,7 +36,7 @@ async function capture(argv: string[], cwd: string) {
   return { code, text: lines.join("\n") };
 }
 
-describe("taskwright doctor (PH1-T43)", () => {
+describe("ottie doctor (PH1-T43)", () => {
   it("compares Node.js versions against 22.13", () => {
     expect(nodeSatisfies("v22.13.0")).toBe(true);
     expect(nodeSatisfies("v22.12.9")).toBe(false);
@@ -86,11 +86,11 @@ describe("taskwright doctor (PH1-T43)", () => {
       }),
     );
     const byId = new Map(checks.map((c) => [c.id, c]));
-    expect(byId.get("project")).toMatchObject({ status: "skip", fix: "taskwright init" });
+    expect(byId.get("project")).toMatchObject({ status: "skip", fix: "ottie init" });
     expect(byId.get("chromium")).toMatchObject({ status: "warn", fix: "npx playwright install chromium" });
     expect(byId.get("desktop-driver")).toMatchObject({
       status: "warn",
-      fix: "npm install -g @taskwright/provider-agent-desktop",
+      fix: "npm install -g @ottie-ai/provider-agent-desktop",
     });
     expect(byId.has("macos-accessibility")).toBe(false); // no desktop driver, nothing to ask about
     expect(byId.get("python-sdk")?.status).toBe("skip");
@@ -138,8 +138,8 @@ describe("taskwright doctor (PH1-T43)", () => {
     const project = mkdtempSync(join(cliPackageDir, ".doctor-test-"));
     dirs.push(project);
     writeFileSync(
-      join(project, "taskwright.config.json"),
-      JSON.stringify({ plugins: ["@taskwright/secrets-env", "@taskwright/provider-playwright"] }),
+      join(project, "ottie.config.json"),
+      JSON.stringify({ plugins: ["@ottie-ai/secrets-env", "@ottie-ai/provider-playwright"] }),
     );
     const json = await capture(["doctor", "--json", "--offline"], project);
     expect(json.code, json.text).toBe(0);
@@ -150,20 +150,20 @@ describe("taskwright doctor (PH1-T43)", () => {
     expect(byId.get("project")).toMatchObject({ status: "ok", detail: expect.stringContaining("playwright") });
     expect(byId.get("web-driver")?.status).toBe("ok");
     expect(byId.get("desktop-driver")?.status).toBe("ok");
-    expect(readdirSync(project)).toEqual(["taskwright.config.json"]); // no journal or anything else written
+    expect(readdirSync(project)).toEqual(["ottie.config.json"]); // no journal or anything else written
 
     const text = await capture(["doctor", "--offline"], project);
     expect(text.code).toBe(0);
-    expect(text.text).toMatch(/^taskwright doctor\n {2}✓ Node\.js: v\d+/);
+    expect(text.text).toMatch(/^ottie doctor\n {2}✓ Node\.js: v\d+/);
   });
 
   it("exits 1 when the project's plugins cannot be loaded", async () => {
     const project = mkdtempSync(join(tmpdir(), "tw-doctor-"));
     dirs.push(project);
-    writeFileSync(join(project, "taskwright.config.json"), JSON.stringify({ plugins: ["@acme/not-installed"] }));
+    writeFileSync(join(project, "ottie.config.json"), JSON.stringify({ plugins: ["@acme/not-installed"] }));
     const res = await capture(["doctor", "--offline"], project);
     expect(res.code).toBe(1);
-    expect(res.text).toContain("✗ Project: taskwright.config.json does not load");
+    expect(res.text).toContain("✗ Project: ottie.config.json does not load");
     expect(res.text).toContain("@acme/not-installed");
   });
 });

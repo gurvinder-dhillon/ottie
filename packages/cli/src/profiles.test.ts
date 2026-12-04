@@ -30,7 +30,7 @@ afterEach(() => {
   }
 });
 
-describe("@taskwright/cli environment profiles (PH1-T25)", () => {
+describe("ottie environment profiles (PH1-T25)", () => {
   it("runs the same flow with a different secrets plugin per environment and records each run's environment", async () => {
     const dir = tempDir();
     const devSecret = "tw-dev-env-secret-11aa";
@@ -124,7 +124,7 @@ describe("@taskwright/cli environment profiles (PH1-T25)", () => {
       "utf8",
     );
 
-    // 2. A custom production vault secrets plugin (distinct from @taskwright/secrets-env).
+    // 2. A custom production vault secrets plugin (distinct from @ottie-ai/secrets-env).
     const vaultDir = join(dir, "node_modules", "acme-prod-vault");
     mkdirSync(vaultDir, { recursive: true });
     writeFileSync(
@@ -184,7 +184,7 @@ describe("@taskwright/cli environment profiles (PH1-T25)", () => {
 
     // 4. Project config with dev (env secrets with prefix) and prod (custom vault).
     writeFileSync(
-      join(dir, "taskwright.config.json"),
+      join(dir, "ottie.config.json"),
       JSON.stringify(
         {
           name: "acme-finance",
@@ -193,7 +193,7 @@ describe("@taskwright/cli environment profiles (PH1-T25)", () => {
           settings: { timeoutMs: 5000 },
           environments: {
             dev: {
-              secrets: { package: "@taskwright/secrets-env", options: { prefix: "DEV_" } },
+              secrets: { package: "@ottie-ai/secrets-env", options: { prefix: "DEV_" } },
               settings: { portalUrl: "http://127.0.0.1:4100" },
             },
             prod: {
@@ -260,16 +260,16 @@ describe("@taskwright/cli environment profiles (PH1-T25)", () => {
   it("resolves per-environment journal and merged settings, and rejects unknown --env names", () => {
     const dir = tempDir();
     writeFileSync(
-      join(dir, "taskwright.config.json"),
+      join(dir, "ottie.config.json"),
       JSON.stringify(
         {
           name: "acme-ops",
           environment: "dev",
           settings: { timeoutMs: 5000, region: "us-east" },
           environments: {
-            dev: { journal: ".taskwright/dev.db" },
+            dev: { journal: ".ottie/dev.db" },
             staging: {
-              journal: ".taskwright/staging.db",
+              journal: ".ottie/staging.db",
               settings: { timeoutMs: 15000, portalUrl: "https://staging.acme.example" },
             },
           },
@@ -282,7 +282,7 @@ describe("@taskwright/cli environment profiles (PH1-T25)", () => {
 
     const staging = resolveEnvironmentProfile(dir, "staging");
     expect(staging.environment).toBe("staging");
-    expect(staging.journal).toBe(".taskwright/staging.db");
+    expect(staging.journal).toBe(".ottie/staging.db");
     expect(staging.settings).toEqual({
       timeoutMs: 15000,
       region: "us-east",
@@ -292,12 +292,12 @@ describe("@taskwright/cli environment profiles (PH1-T25)", () => {
     expect(() => resolveEnvironmentProfile(dir, "unknown-env")).toThrow(/Unknown environment "unknown-env"/);
   });
 
-  it("refuses inline secret values in taskwright.config.json while allowing $secret references (Threat Model T1)", () => {
+  it("refuses inline secret values in ottie.config.json while allowing $secret references (Threat Model T1)", () => {
     const dir = tempDir();
 
     // 1. Plain string under a secret key in environment settings -> rejected.
     writeFileSync(
-      join(dir, "taskwright.config.json"),
+      join(dir, "ottie.config.json"),
       JSON.stringify({
         name: "bad-secret",
         environments: {
@@ -310,13 +310,13 @@ describe("@taskwright/cli environment profiles (PH1-T25)", () => {
 
     // 2. Inline options.env map in plugin config -> rejected.
     writeFileSync(
-      join(dir, "taskwright.config.json"),
+      join(dir, "ottie.config.json"),
       JSON.stringify({
         name: "bad-env-map",
         environments: {
           dev: {
             secrets: {
-              package: "@taskwright/secrets-env",
+              package: "@ottie-ai/secrets-env",
               options: { env: { PORTAL_API_SECRET: "hardcoded-secret" } },
             },
           },
@@ -328,12 +328,12 @@ describe("@taskwright/cli environment profiles (PH1-T25)", () => {
 
     // 3. Reference `{ "$secret": "PORTAL_API_KEY" }` + non-secret `prefix` -> accepted!
     writeFileSync(
-      join(dir, "taskwright.config.json"),
+      join(dir, "ottie.config.json"),
       JSON.stringify({
         name: "good-refs",
         environments: {
           prod: {
-            secrets: { package: "@taskwright/secrets-env", options: { prefix: "PROD_" } },
+            secrets: { package: "@ottie-ai/secrets-env", options: { prefix: "PROD_" } },
             settings: { apiKey: { $secret: "PORTAL_API_KEY" }, portalUrl: "https://portal.acme.example" },
           },
         },
@@ -342,6 +342,6 @@ describe("@taskwright/cli environment profiles (PH1-T25)", () => {
     );
     const loaded = loadProjectConfig(dir);
     expect(loaded.name).toBe("good-refs");
-    expect(existsSync(join(dir, "taskwright.config.json"))).toBe(true);
+    expect(existsSync(join(dir, "ottie.config.json"))).toBe(true);
   });
 });

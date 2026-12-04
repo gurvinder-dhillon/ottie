@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { getExecutor, journalExecutorPlugin } from "@taskwright/journal";
-import { createRuntime, workflow, z } from "@taskwright/sdk";
+import { OttieKernel } from "@ottie-ai/core";
+import { getExecutor, journalExecutorPlugin } from "@ottie-ai/journal";
+import { createRuntime, workflow, z } from "@ottie-ai/sdk";
 import {
   appendRows,
   createPlugin,
@@ -31,12 +31,12 @@ afterEach(() => {
 });
 
 function makeDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "taskwright-excel-"));
+  const dir = mkdtempSync(join(tmpdir(), "ottie-excel-"));
   dirs.push(dir);
   return dir;
 }
 
-describe("@taskwright/pack-excel (PH1-T13)", () => {
+describe("@ottie-ai/pack-excel (PH1-T13)", () => {
   it("reads sheets, ranges, and formulas from the committed invoices.xlsx fixture", async () => {
     expect(await listSheets(FIXTURE)).toEqual(["Invoices", "Metadata"]);
 
@@ -148,10 +148,10 @@ describe("@taskwright/pack-excel (PH1-T13)", () => {
     ]);
   });
 
-  it("runs as a Taskwright activity pack inside a durable workflow with zero model calls", async () => {
+  it("runs as an Ottie activity pack inside a durable workflow with zero model calls", async () => {
     const dir = makeDir();
     const outPath = join(dir, "summary.xlsx");
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     try {
       await kernel.registerPlugin(journalExecutorPlugin({ path: join(dir, "journal.db") }));
       await kernel.registerPlugin(createPlugin());

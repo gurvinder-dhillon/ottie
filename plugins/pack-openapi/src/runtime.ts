@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Runtime activity generator for OpenAPI 3.x specs (PH1-T12, CAP-25), reusing flow secrets via the `secrets` service.
 
-import { defineActivity, definePlugin, z } from "@taskwright/protocol";
-import type { ActivityContext, ActivityDefinition, DefinedPlugin, SecretStoreProvider } from "@taskwright/protocol";
+import { defineActivity, definePlugin, z } from "@ottie-ai/protocol";
+import type { ActivityContext, ActivityDefinition, DefinedPlugin, SecretStoreProvider } from "@ottie-ai/protocol";
 import { jsonSchemaToZod, parseOpenApiSpec, toActivityId } from "./spec.js";
 import type { OpenApiOperation, OpenApiParameter, ParsedOpenApiSpec } from "./spec.js";
 
@@ -87,7 +87,7 @@ function scrubSecrets(text: string, secrets: readonly string[]): string {
 function resolveSecretService(ctx: ActivityContext): SecretStoreProvider {
   const svc = ctx.services.get("secrets") as unknown as SecretStoreProvider | undefined;
   if (!svc || typeof svc.resolve !== "function") {
-    throw new Error('OpenAPI auth requires a registered "secrets" service in the Taskwright kernel');
+    throw new Error('OpenAPI auth requires a registered "secrets" service in the Ottie kernel');
   }
   return svc;
 }
@@ -142,7 +142,7 @@ function isParsedSpec(spec: ParsedOpenApiSpec | Record<string, unknown>): spec i
 }
 
 /**
- * Generates typed Taskwright `ActivityDefinition`s for every operation in an OpenAPI 3.x spec.
+ * Generates typed Ottie `ActivityDefinition`s for every operation in an OpenAPI 3.x spec.
  */
 export function createOpenApiActivities(options: OpenApiPackOptions): ActivityDefinition[] {
   const parsed = isParsedSpec(options.spec) ? options.spec : parseOpenApiSpec(options.spec);
@@ -257,7 +257,7 @@ export function createOpenApiActivities(options: OpenApiPackOptions): ActivityDe
   });
 }
 
-/** Creates a Taskwright activity-pack plugin registering every operation in an OpenAPI 3.x spec. */
+/** Creates an Ottie activity-pack plugin registering every operation in an OpenAPI 3.x spec. */
 export function createOpenApiPlugin(options: OpenApiPackOptions): DefinedPlugin {
   const activities = createOpenApiActivities(options);
   return definePlugin({

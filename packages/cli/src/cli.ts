@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { formatRunEventsJsonl } from "@taskwright/protocol";
+import { formatRunEventsJsonl } from "@ottie-ai/protocol";
 import { startDevServer } from "./commands/dev.js";
 import { initProject } from "./commands/init.js";
 import { createLocalKernel, executeFlow, traceDirFor } from "./commands/run.js";
@@ -19,7 +19,7 @@ import { runFlowSnapshotTest, runVitestTarget } from "./commands/test.js";
 import { runKernelServer } from "./commands/kernel.js";
 import { formatDoctor, machineProbes, runDoctor } from "./commands/doctor.js";
 import { tmpdir } from "node:os";
-import { safeName, writeTraceViewer } from "@taskwright/trace";
+import { safeName, writeTraceViewer } from "@ottie-ai/trace";
 
 export interface CliIo {
   readonly cwd?: string;
@@ -29,20 +29,20 @@ export interface CliIo {
   readonly signal?: AbortSignal;
 }
 
-const HELP_TEXT = `taskwright — local CLI for Taskwright automations
+const HELP_TEXT = `ottie — local CLI for Ottie automations
 
 Usage:
-  taskwright init [dir] [--force]
-  taskwright run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--env <name>] [--export <name>] [--db <path>] [--trace] [--update-lockfile] [--json] [--events]
-  taskwright runs [run-id] [--project <name>] [--env <name>] [--flow <id>] [--status <status>] [--parent <run-id>] [--since <iso>] [--until <iso>] [--limit <n>] [--db <path>] [--json | --csv] [--steps | --events]
-  taskwright trace <run-id> [--open] [--db <path>]
-  taskwright kernel --stdio [--db <path>] [--library]   (SDK clients in other languages: JSON-RPC on stdin/stdout)
-  taskwright fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]
-  taskwright test <flow-file> --snapshot <path> [--input <json> | --input-file <path>] [--export <name>] [--expect <json>] [--json]
-  taskwright test [test-file-or-dir ...] [--json]
-  taskwright doctor [--json] [--offline]   (checks Node.js and its security releases, drivers, browsers, permissions
+  ottie init [dir] [--force]
+  ottie run <flow-file> [--input <json> | --input-file <path>] [--run-id <id>] [--env <name>] [--export <name>] [--db <path>] [--trace] [--update-lockfile] [--json] [--events]
+  ottie runs [run-id] [--project <name>] [--env <name>] [--flow <id>] [--status <status>] [--parent <run-id>] [--since <iso>] [--until <iso>] [--limit <n>] [--db <path>] [--json | --csv] [--steps | --events]
+  ottie trace <run-id> [--open] [--db <path>]
+  ottie kernel --stdio [--db <path>] [--library]   (SDK clients in other languages: JSON-RPC on stdin/stdout)
+  ottie fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]
+  ottie test <flow-file> --snapshot <path> [--input <json> | --input-file <path>] [--export <name>] [--expect <json>] [--json]
+  ottie test [test-file-or-dir ...] [--json]
+  ottie doctor [--json] [--offline]   (checks Node.js and its security releases, drivers, browsers, permissions
                                            and the Python SDK; --offline skips the one network check)
-  taskwright dev [--port <port>] [--host <host>] [--env <name>] [--db <path>]
+  ottie dev [--port <port>] [--host <host>] [--env <name>] [--db <path>]
 `;
 
 export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<number> {
@@ -77,7 +77,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           ...(targetDir !== undefined ? { targetDir } : {}),
           force: Boolean(parsed.values.force),
         });
-        out(`Initialized Taskwright project in ${result.dir}`);
+        out(`Initialized Ottie project in ${result.dir}`);
         for (const file of result.created) {
           out(`  create ${file}`);
         }
@@ -104,7 +104,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
 
         const flowFile = parsed.positionals[0];
         if (!flowFile) {
-          err("Usage: taskwright run <flow-file> [--input <json>] [--run-id <id>] [--db <path>] [--json] [--events]");
+          err("Usage: ottie run <flow-file> [--input <json>] [--run-id <id>] [--db <path>] [--json] [--events]");
           return 1;
         }
 
@@ -122,7 +122,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           ...(parsed.values.export !== undefined ? { exportName: parsed.values.export } : {}),
           ...(parsed.values.db !== undefined ? { dbPath: parsed.values.db } : {}),
           ...(parsed.values.env !== undefined ? { environment: parsed.values.env } : {}),
-          // Trace bundles live next to the journal: .taskwright/traces/<run id>/ (PH1-T09).
+          // Trace bundles live next to the journal: .ottie/traces/<run id>/ (PH1-T09).
           ...(parsed.values.trace ? { traceDir: traceDirFor(cwd, parsed.values.db) } : {}),
           ...(parsed.values["update-lockfile"] ? { updateLockfile: true } : {}),
         });
@@ -184,7 +184,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
             cwd,
             async () => {
               // A scratch journal: doctor never writes to the project.
-              const dir = mkdtempSync(join(tmpdir(), "taskwright-doctor-"));
+              const dir = mkdtempSync(join(tmpdir(), "ottie-doctor-"));
               try {
                 const kernel = await createLocalKernel(join(dir, "doctor.db"), cwd);
                 try {
@@ -214,7 +214,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           },
         });
         if (!parsed.values.stdio) {
-          err("Usage: taskwright kernel --stdio [--db <path>]");
+          err("Usage: ottie kernel --stdio [--db <path>]");
           return 1;
         }
         // stdout carries protocol messages only: anything else (plugins included) logs to stderr.
@@ -238,12 +238,12 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         });
         const runId = parsed.positionals[0];
         if (!runId) {
-          err("Usage: taskwright trace <run-id> [--open] [--db <path>]");
+          err("Usage: ottie trace <run-id> [--open] [--db <path>]");
           return 1;
         }
         const dir = join(traceDirFor(cwd, parsed.values.db), safeName(runId));
         if (!existsSync(join(dir, "manifest.json"))) {
-          err(`No trace bundle for run "${runId}" in ${dir}: run it with \`taskwright run --trace\`.`);
+          err(`No trace bundle for run "${runId}" in ${dir}: run it with \`ottie run --trace\`.`);
           return 1;
         }
         const viewer = writeTraceViewer(dir);
@@ -266,7 +266,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         });
         const runId = parsed.positionals[0];
         if (!runId) {
-          err("Usage: taskwright fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]");
+          err("Usage: ottie fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]");
           return 1;
         }
         const flowFile = parsed.values.flow;
@@ -506,7 +506,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           ...(parsed.values.env !== undefined ? { environment: parsed.values.env } : {}),
           ...(parsed.values.db !== undefined ? { dbPath: parsed.values.db } : {}),
         });
-        out(`Taskwright dev server listening at ${handle.url}`);
+        out(`Ottie dev server listening at ${handle.url}`);
         out(`Journal: ${handle.dbPath}`);
 
         await new Promise<void>((resolveStop) => {
@@ -548,7 +548,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           const flowFile = parsed.positionals[0];
           if (!flowFile) {
             err(
-              "Usage: taskwright test <flow-file> --snapshot <path> [--input <json> | --input-file <path>] [--expect <json>] [--json]",
+              "Usage: ottie test <flow-file> --snapshot <path> [--input <json> | --input-file <path>] [--expect <json>] [--json]",
             );
             return 1;
           }

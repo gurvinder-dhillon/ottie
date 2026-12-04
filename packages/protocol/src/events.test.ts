@@ -8,7 +8,7 @@ import {
 } from "./events.js";
 import type { RunEvent } from "./events.js";
 
-describe("@taskwright/protocol run events (PH0-T11)", () => {
+describe("@ottie-ai/protocol run events (PH0-T11)", () => {
   it("validates compact RunEvent records including model_calls", () => {
     const ev = RunEventSchema.parse({
       seq: 1,

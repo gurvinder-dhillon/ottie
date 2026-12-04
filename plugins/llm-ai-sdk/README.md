@@ -1,18 +1,18 @@
-# @taskwright/llm-ai-sdk
+# @ottie-ai/llm-ai-sdk
 
-The model provider for Taskwright AI steps (`ctx.ai.extract`, `ctx.ai.classify`; PH1-T17). It implements the `llm` service on the [Vercel AI SDK](https://ai-sdk.dev), as a thin adapter (ADR-006).
+The model provider for Ottie AI steps (`ctx.ai.extract`, `ctx.ai.classify`; PH1-T17). It implements the `llm` service on the [Vercel AI SDK](https://ai-sdk.dev), as a thin adapter (ADR-006).
 
 **Supported:** Anthropic, OpenAI, Google Gemini, AWS Bedrock, Microsoft Azure OpenAI, GitHub Models, Ollama, any OpenAI-compatible server (LM Studio, vLLM, LiteLLM, OpenRouter), the Vercel AI Gateway, and any other AI SDK provider package (`"provider": "module"`).
 
 ```bash
-npm install @taskwright/llm-ai-sdk
+npm install @ottie-ai/llm-ai-sdk
 ```
 
 ```json
 {
   "plugins": [
     {
-      "package": "@taskwright/llm-ai-sdk",
+      "package": "@ottie-ai/llm-ai-sdk",
       "options": {
         "provider": "anthropic",
         "model": "claude-haiku-5-5",
@@ -32,6 +32,6 @@ Each provider's options are listed in the guide [AI steps and model providers](.
 
 ## Tests
 
-No test calls a live model. Each provider runs its real AI SDK code against recorded HTTP responses, and an end-to-end test loads the plugin from `taskwright.config.json` and calls a local OpenAI-compatible server.
+No test calls a live model. Each provider runs its real AI SDK code against recorded HTTP responses, and an end-to-end test loads the plugin from `ottie.config.json` and calls a local OpenAI-compatible server.
 
 Licence: Apache-2.0.

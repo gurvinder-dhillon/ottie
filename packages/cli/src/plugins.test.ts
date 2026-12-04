@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel, computeFileSha256 } from "@taskwright/core";
+import { OttieKernel, computeFileSha256 } from "@ottie-ai/core";
 import { loadConfiguredPlugins, runCli, startDevServer } from "./index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -37,15 +37,15 @@ afterEach(() => {
   }
 });
 
-describe("@taskwright/cli plugin configuration loading (PH0-T24)", () => {
-  it("taskwright init scaffolds taskwright.config.json with secrets-env and provider-playwright", async () => {
+describe("ottie plugin configuration loading (PH0-T24)", () => {
+  it("ottie init scaffolds ottie.config.json with secrets-env and provider-playwright", async () => {
     const dir = tempDir();
     const res = await captureCli(["init"], dir);
     expect(res.code, res.stderr).toBe(0);
-    const config = JSON.parse(readFileSync(join(dir, "taskwright.config.json"), "utf8")) as {
+    const config = JSON.parse(readFileSync(join(dir, "ottie.config.json"), "utf8")) as {
       plugins?: unknown[];
     };
-    expect(config.plugins).toEqual(["@taskwright/secrets-env", "@taskwright/provider-playwright"]);
+    expect(config.plugins).toEqual(["@ottie-ai/secrets-env", "@ottie-ai/provider-playwright"]);
   });
 
   it("loads a pinned in-process plugin with matching checksum for run and dev, and refuses a tampered checksum (T4)", async () => {
@@ -80,11 +80,11 @@ describe("@taskwright/cli plugin configuration loading (PH0-T24)", () => {
 
     const validChecksum = computeFileSha256(pluginFile);
     writeFileSync(
-      join(dir, "taskwright.config.json"),
+      join(dir, "ottie.config.json"),
       JSON.stringify(
         {
           name: "plugin-test",
-          journal: ".taskwright/journal.db",
+          journal: ".ottie/journal.db",
           plugins: [
             {
               id: "custom-echo",
@@ -118,11 +118,11 @@ describe("@taskwright/cli plugin configuration loading (PH0-T24)", () => {
     // Tampered checksum MUST be refused with a clear error (Threat Model T4).
     const badChecksum = `sha256:${"0".repeat(64)}`;
     writeFileSync(
-      join(dir, "taskwright.config.json"),
+      join(dir, "ottie.config.json"),
       JSON.stringify(
         {
           name: "plugin-test",
-          journal: ".taskwright/journal.db",
+          journal: ".ottie/journal.db",
           plugins: [
             {
               id: "custom-echo",
@@ -147,7 +147,7 @@ describe("@taskwright/cli plugin configuration loading (PH0-T24)", () => {
   it("loads a pinned stdio Python plugin from config and refuses it if its checksum is wrong (T4)", async () => {
     const dir = tempDir();
     const pluginScript = join(repoRoot, "examples", "python-plugin", "plugin.py");
-    const pythonHelperSrc = join(repoRoot, "python", "taskwright-plugin", "src");
+    const pythonHelperSrc = join(repoRoot, "python", "ottie-plugin", "src");
     const checksum = computeFileSha256(pluginScript);
     const pythonCmd = process.platform === "win32" ? "python" : "python3";
 
@@ -165,11 +165,11 @@ describe("@taskwright/cli plugin configuration loading (PH0-T24)", () => {
     );
 
     writeFileSync(
-      join(dir, "taskwright.config.json"),
+      join(dir, "ottie.config.json"),
       JSON.stringify(
         {
           name: "stdio-test",
-          journal: ".taskwright/journal.db",
+          journal: ".ottie/journal.db",
           plugins: [
             {
               id: "python-fixture-driver",
@@ -310,7 +310,7 @@ describe("@taskwright/cli plugin configuration loading (PH0-T24)", () => {
       "utf8",
     );
 
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     try {
       await loadConfiguredPlugins(kernel, dir, [
         { package: "acme-notes-driver", options: { prefix: "tok:" } },

@@ -1,9 +1,9 @@
-# @taskwright/sdk
+# @ottie-ai/sdk
 
-The Taskwright TypeScript SDK. You write a flow with `workflow()`, and each `ctx.step` is durable (ADR-004). Web, desktop and secrets are built in.
+The Ottie TypeScript SDK. You write a flow with `workflow()`, and each `ctx.step` is durable (ADR-004). Web, desktop and secrets are built in.
 
 ```ts
-import { createLocalRuntime, newRunId, workflow, z } from "@taskwright/sdk";
+import { createLocalRuntime, newRunId, workflow, z } from "@ottie-ai/sdk";
 
 export const submitInvoice = workflow({
   id: "finance.submit-invoice",
@@ -27,9 +27,9 @@ await using runtime = await createLocalRuntime();
 const outcome = await runtime.run(submitInvoice, { portal, invoice: "INV-1" }, { runId: newRunId() });
 ```
 
-`createLocalRuntime()` loads `taskwright.config.json` (plugins and environment profiles, when present), opens the SQLite journal (default `.taskwright/journal.db`), registers environment secrets, and loads web and desktop drivers lazily on first use. For full manual control over a `TaskwrightKernel` (custom hosts, plugins, or executors), use `createRuntime({ kernel })`.
+`createLocalRuntime()` loads `ottie.config.json` (plugins and environment profiles, when present), opens the SQLite journal (default `.ottie/journal.db`), registers environment secrets, and loads web and desktop drivers lazily on first use. For full manual control over a `OttieKernel` (custom hosts, plugins, or executors), use `createRuntime({ kernel })`.
 
-- **One-file plugins:** place a default-exported `definePlugin()` in `.taskwright/plugins/`; local runtime and CLI runs discover `.js`, `.mjs` and `.ts` files automatically. They are trusted code. On Node versions where TypeScript stripping is opt-in, `.ts` files need `--experimental-strip-types`. Python stdio plugins still use explicit, checksum-pinned config entries; ADR-006's broader `.py` auto-discovery remains a follow-up.
+- **One-file plugins:** place a default-exported `definePlugin()` in `.ottie/plugins/`; local runtime and CLI runs discover `.js`, `.mjs` and `.ts` files automatically. They are trusted code. On Node versions where TypeScript stripping is opt-in, `.ts` files need `--experimental-strip-types`. Python stdio plugins still use explicit, checksum-pinned config entries; ADR-006's broader `.py` auto-discovery remains a follow-up.
 - **Action hooks:** plugins can guard or observe actions with `beforeAction`, `afterAction` and `onTargetNotFound`. `setup(ctx)` can also observe or wrap the `action.perform` event; a wrapper calls `next()` to continue the action.
 - **Typed input:** the input is validated with Zod before anything runs or is journaled. A resumed run must have the same input.
 - **Durable steps:** `ctx.step(name, body, options)` takes `check`, `idempotencyKey`, `postCondition`, `retry: "never"` and `readOnly`.
@@ -45,7 +45,7 @@ const outcome = await runtime.run(submitInvoice, { portal, invoice: "INV-1" }, {
   - A failed child throws `ChildRunFailedError`.
   - A paused child pauses the parent until `runtime.resolvePause(childRunId, …)`.
   - `runtime.children(runId)` lists a run's children (ADR-004 §12).
-- **Healing (rungs 1 and 2):** `run(flow, input, { runId, lockfile: { flowPath } })` reads the flow's selector lockfile (ADR-005). When a selector breaks, Taskwright finds the element again with no model call:
+- **Healing (rungs 1 and 2):** `run(flow, input, { runId, lockfile: { flowPath } })` reads the flow's selector lockfile (ADR-005). When a selector breaks, Ottie finds the element again with no model call:
   - first by the fingerprint's other clues (automation id, name, label, anchors, path);
   - then by a structural diff against the last good layout (siblings, ancestors, position), accepted only on a clear lead over the runner-up.
   - A heal is used only in steps with a `postCondition`, and counts only if that check passes.
@@ -55,7 +55,7 @@ const outcome = await runtime.run(submitInvoice, { portal, invoice: "INV-1" }, {
   - Fields a secret was typed into are always hidden in a screenshot; `mask` hides more (rectangles, or elements by their locator). A screenshot is refused if a secret was typed into a target whose driver cannot hide it.
   - Each coordinate action is a run event at its point, with the flow's line. On the desktop they need the driver's `headed: true` opt-in (physical input).
   - `locator.boundingBox()` gives an element's bounds in the same coordinates.
-- **AI steps:** `ctx.ai.extract(name, { input, schema })` and `ctx.ai.classify(name, { input, labels })` make one model call each, through the project's `llm` provider (for example `@taskwright/llm-ai-sdk`).
+- **AI steps:** `ctx.ai.extract(name, { input, schema })` and `ctx.ai.classify(name, { input, labels })` make one model call each, through the project's `llm` provider (for example `@ottie-ai/llm-ai-sdk`).
   - The answer is validated against the Zod schema (or the labels) and comes with the model's confidence; `minConfidence` fails the step below a threshold.
   - Each is a journaled step, so a resumed run never pays for the call again.
   - Each call is a `model.called` event with tokens and cost, and a run makes at most `modelCallBudget` calls (default 50). See [AI steps and model providers](../../docs/guides/ai-steps.md).
@@ -66,15 +66,15 @@ const outcome = await runtime.run(submitInvoice, { portal, invoice: "INV-1" }, {
 To type into one page or app from your own code (a script, a UiPath workflow, a LangGraph node), skip the kernel and journal:
 
 ```ts
-import { desktop, secrets, web } from "@taskwright/sdk";
+import { desktop, secrets, web } from "@ottie-ai/sdk";
 
-await using page = await web.open("https://portal.example.com"); // needs @taskwright/provider-playwright and playwright
+await using page = await web.open("https://portal.example.com"); // needs @ottie-ai/provider-playwright and playwright
 await page.locator("id=api-secret").fill(secrets.ref("PORTAL_API_SECRET")); // from the environment by default
 
-await using app = await desktop.launch("com.example.Invoices"); // needs @taskwright/provider-agent-desktop
+await using app = await desktop.launch("com.example.Invoices"); // needs @ottie-ai/provider-agent-desktop
 ```
 
-Nothing is journaled, so an interrupted call starts over. The browser or app closes when the handle is disposed. The driver packages are optional peer dependencies, loaded only when used. See the guide [Use Taskwright as a library, and from UiPath](../../docs/guides/library-mode.md).
+Nothing is journaled, so an interrupted call starts over. The browser or app closes when the handle is disposed. The driver packages are optional peer dependencies, loaded only when used. See the guide [Use Ottie as a library, and from UiPath](../../docs/guides/library-mode.md).
 
 The full API reference is in [docs/reference/sdk.md](../../docs/reference/sdk.md). It is generated from this package by `pnpm docs:api`.
 

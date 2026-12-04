@@ -1,4 +1,4 @@
-import type { UiNode } from "@taskwright/protocol";
+import type { UiNode } from "@ottie-ai/protocol";
 import type { LockfileAttributeValue, LockfileFingerprint } from "./schema.js";
 
 const SENSITIVE_ATTR_KEYS = new Set(["value", "rawvalue", "innertext", "textcontent", "password", "secret", "token"]);

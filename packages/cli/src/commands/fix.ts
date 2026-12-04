@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// `taskwright fix <run-id>` (PH1-T11): what a person or coding agent needs to repair a failed run, without re-running
+// `ottie fix <run-id>` (PH1-T11): what a person or coding agent needs to repair a failed run, without re-running
 // it. From the journal and the run's trace bundle it rebuilds the failing screen, names the failed action and the line
 // of the flow that called it, and ranks the elements on that screen that the broken selector most likely meant, using
 // the lockfile fingerprint (healing rungs 1 and 2) when there is one. `--apply-heals` writes the heals the run accepted
@@ -7,7 +7,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { Journal } from "@taskwright/journal";
+import { Journal } from "@ottie-ai/journal";
 import {
   findByStructure,
   loadLockfile,
@@ -18,13 +18,13 @@ import {
   saveLockfile,
   textSimilarity,
   createLockfileSession,
-} from "@taskwright/lockfile";
-import type { LockfileFingerprint } from "@taskwright/lockfile";
-import { parseSelector } from "@taskwright/locators";
-import type { RunEvent, UiNode } from "@taskwright/protocol";
-import { targetName } from "@taskwright/sdk";
-import { readTraceBundle, safeName } from "@taskwright/trace";
-import type { TraceBundle, TraceNode } from "@taskwright/trace";
+} from "@ottie-ai/lockfile";
+import type { LockfileFingerprint } from "@ottie-ai/lockfile";
+import { parseSelector } from "@ottie-ai/locators";
+import type { RunEvent, UiNode } from "@ottie-ai/protocol";
+import { targetName } from "@ottie-ai/sdk";
+import { readTraceBundle, safeName } from "@ottie-ai/trace";
+import type { TraceBundle, TraceNode } from "@ottie-ai/trace";
 import { resolveJournalPath } from "../config.js";
 import { traceDirFor } from "./run.js";
 
@@ -210,7 +210,7 @@ export function diagnoseRun(options: FixOptions): FixDiagnosis {
       screen = toUiNode(JSON.parse(readFileSync(join(bundle.dir, capture.tree), "utf8")) as TraceNode);
     }
   } else if (run.status !== "completed") {
-    hints.push("No trace bundle for this run: run it again with `taskwright run --trace` to see the failing screen.");
+    hints.push("No trace bundle for this run: run it again with `ottie run --trace` to see the failing screen.");
   }
 
   // The lockfile fingerprint of the broken target, if the flow has one.
@@ -231,7 +231,7 @@ export function diagnoseRun(options: FixOptions): FixDiagnosis {
     if (best) {
       hints.push(
         `Replace the selector ${failedAction.selector} at ${failedAction.location ?? "its call"} with ${best.selector}, ` +
-          "then re-run with `taskwright fix <run-id> --retry --flow <file>`.",
+          "then re-run with `ottie fix <run-id> --retry --flow <file>`.",
       );
     } else if (screen) {
       hints.push(`Nothing on the failing screen resembles ${failedAction.selector}: the element may be gone.`);

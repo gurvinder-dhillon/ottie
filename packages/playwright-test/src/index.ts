@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
-// Taskwright inside Playwright Test (PH1-T33). A thin fixture over `@playwright/test` (ADR-006 §11): it creates a
+// Ottie inside Playwright Test (PH1-T33). A thin fixture over `@playwright/test` (ADR-006 §11): it creates a
 // kernel with the journal, environment secrets and a Playwright driver bound to the test's own browser, and runs
-// Taskwright flows from a test. Each test journals its run under a stable id, so a Playwright retry RESUMES the run
+// Ottie flows from a test. Each test journals its run under a stable id, so a Playwright retry RESUMES the run
 // from its last completed step instead of repeating side effects.
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test as base } from "@playwright/test";
 import type { TestInfo } from "@playwright/test";
-import { TaskwrightKernel } from "@taskwright/core";
-import { createPlaywrightProvider } from "@taskwright/provider-playwright";
-import { createRuntime, journalExecutorPlugin } from "@taskwright/sdk";
-import type { Json, RunOutcome, Runtime, Workflow, z } from "@taskwright/sdk";
-import { createEnvSecretsPlugin } from "@taskwright/secrets-env";
-import { definePlugin } from "@taskwright/protocol";
+import { OttieKernel } from "@ottie-ai/core";
+import { createPlaywrightProvider } from "@ottie-ai/provider-playwright";
+import { createRuntime, journalExecutorPlugin } from "@ottie-ai/sdk";
+import type { Json, RunOutcome, Runtime, Workflow, z } from "@ottie-ai/sdk";
+import { createEnvSecretsPlugin } from "@ottie-ai/secrets-env";
+import { definePlugin } from "@ottie-ai/protocol";
 
 export { expect } from "@playwright/test";
 
 export interface TaskwrightFixture {
   /** The kernel: load more plugins here, for example the agent-desktop driver for desktop steps. */
-  readonly kernel: TaskwrightKernel;
+  readonly kernel: OttieKernel;
   readonly runtime: Runtime;
   /** The run id this test uses by default; the same on every retry of the test. */
   readonly runId: string;
@@ -36,15 +36,15 @@ function runIdFor(testInfo: TestInfo): string {
   return `pwt-${testInfo.testId}`;
 }
 
-export const test = base.extend<{ taskwright: TaskwrightFixture }>({
-  taskwright: async ({ browser }, use, testInfo) => {
-    const kernel = new TaskwrightKernel();
+export const test = base.extend<{ ottie: TaskwrightFixture }>({
+  ottie: async ({ browser }, use, testInfo) => {
+    const kernel = new OttieKernel();
     try {
       await kernel.registerPlugin(createEnvSecretsPlugin());
       const driver = createPlaywrightProvider({ browser, secretResolver: kernel.createDriverSecretResolver() });
       await kernel.registerPlugin(definePlugin({ id: "provider-playwright", provides: { driver } }));
       // One journal per project, outside the per-attempt output folder, so retries find the run.
-      const journalDir = join(testInfo.project.outputDir, ".taskwright");
+      const journalDir = join(testInfo.project.outputDir, ".ottie");
       mkdirSync(journalDir, { recursive: true });
       await kernel.registerPlugin(journalExecutorPlugin({ path: join(journalDir, "journal.db") }));
       const runtime = createRuntime({

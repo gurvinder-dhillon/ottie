@@ -4,7 +4,7 @@
 // PORTAL_API_SECRET environment variable and never appears in the output.
 // Tested by packages/sdk-ts/src/library.browser.test.ts.
 /* global console, process */
-import { secrets, web } from "@taskwright/sdk";
+import { secrets, web } from "@ottie-ai/sdk";
 
 const [portal, invoice, amount] = process.argv.slice(2);
 

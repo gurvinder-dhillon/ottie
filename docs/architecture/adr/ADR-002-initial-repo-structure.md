@@ -6,6 +6,10 @@ title: "ADR-002: Initial Proposed Repo Structure"
 
 # ADR-002: Initial Proposed Monorepo & Package Boundaries
 
+::: info Renamed
+Taskwright is now **Ottie** (ADR-008, 2026-12-04). This record keeps the names of its time.
+:::
+
 Captures the initial proposed repository structure and package boundaries for `taskwright` so core modules, providers, orchestrators, SDKs, and documentation evolve cleanly without circular dependencies.
 
 ::: info Why This Lives in an ADR

@@ -1,16 +1,16 @@
 {
-  "name": "@taskwright/trace-otel",
+  "name": "@ottie-ai/trace-otel",
   "version": "0.0.0",
-  "description": "OpenTelemetry export for Taskwright runs: runs, steps, actions and model calls as spans, through @opentelemetry/api",
+  "description": "OpenTelemetry export for Ottie runs: runs, steps, actions and model calls as spans, through @opentelemetry/api",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "plugins/trace-otel"
   },
   "keywords": [
-    "taskwright",
-    "taskwright-plugin",
+    "ottie",
+    "ottie-plugin",
     "opentelemetry",
     "tracing",
     "rpa"
@@ -33,8 +33,8 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/protocol": "workspace:*",
-    "@taskwright/trace": "workspace:*"
+    "@ottie-ai/protocol": "workspace:*",
+    "@ottie-ai/trace": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -46,9 +46,9 @@
     "@opentelemetry/exporter-metrics-otlp-http": "0.223.0",
     "@opentelemetry/sdk-metrics": "2.12.0",
     "@opentelemetry/sdk-trace-base": "2.12.0",
-    "@taskwright/core": "workspace:*",
-    "@taskwright/journal": "workspace:*",
-    "@taskwright/sdk": "workspace:*"
+    "@ottie-ai/core": "workspace:*",
+    "@ottie-ai/journal": "workspace:*",
+    "@ottie-ai/sdk": "workspace:*"
   },
   "peerDependencies": {
     "@opentelemetry/api": "^1.9.0"

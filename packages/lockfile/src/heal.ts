@@ -3,7 +3,7 @@
 // fingerprint, cheapest and most specific first. No model is involved. A strategy counts only when it finds exactly
 // one node with the fingerprint's role: an ambiguous or empty match is never a heal.
 
-import type { UiNode } from "@taskwright/protocol";
+import type { UiNode } from "@ottie-ai/protocol";
 import type { LockfileFingerprint } from "./schema.js";
 import { plausibleTarget } from "./structural.js";
 

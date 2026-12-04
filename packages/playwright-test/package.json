@@ -1,15 +1,15 @@
 {
-  "name": "@taskwright/playwright-test",
+  "name": "@ottie-ai/playwright-test",
   "version": "0.0.0",
-  "description": "Use Taskwright inside Playwright Test: a `taskwright` fixture that runs durable flows (web and desktop) from your existing tests",
+  "description": "Use Ottie inside Playwright Test: a `ottie` fixture that runs durable flows (web and desktop) from your existing tests",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "packages/playwright-test"
   },
   "keywords": [
-    "taskwright",
+    "ottie",
     "playwright",
     "playwright-test",
     "rpa",
@@ -33,11 +33,11 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/core": "workspace:*",
-    "@taskwright/protocol": "workspace:*",
-    "@taskwright/provider-playwright": "workspace:*",
-    "@taskwright/sdk": "workspace:*",
-    "@taskwright/secrets-env": "workspace:*"
+    "@ottie-ai/core": "workspace:*",
+    "@ottie-ai/protocol": "workspace:*",
+    "@ottie-ai/provider-playwright": "workspace:*",
+    "@ottie-ai/sdk": "workspace:*",
+    "@ottie-ai/secrets-env": "workspace:*"
   },
   "peerDependencies": {
     "@playwright/test": "^1.65.0"

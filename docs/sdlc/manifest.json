@@ -1,10 +1,10 @@
 {
-  "project": "Taskwright",
+  "project": "Ottie",
   "version": "0.1.0",
   "description": "Machine-readable traceability index linking Strategy, Capabilities (CAP), Architecture Decisions (ADR), Roadmap Tasks (PH) and PRDs. Tasks and stories are GitHub issues.",
   "workTracking": {
     "system": "GitHub Issues",
-    "repository": "gurvinder-dhillon/taskwright",
+    "repository": "gurvinder-dhillon/ottie",
     "milestones": [
       "Gate: Spikes & Decisions",
       "Phase 0",
@@ -40,7 +40,8 @@
       "architecture/adr/ADR-004-step-execution-contract.md",
       "architecture/adr/ADR-005-lockfile-format.md",
       "architecture/adr/ADR-006-replaceable-services.md",
-      "architecture/adr/ADR-007-scale-out-and-operations.md"
+      "architecture/adr/ADR-007-scale-out-and-operations.md",
+      "architecture/adr/ADR-008-rename-to-ottie.md"
     ],
     "sdlc": [
       "sdlc/index.md",
@@ -187,7 +188,7 @@
     },
     {
       "id": "CAP-21",
-      "name": "Time-Travel Trace Viewer & taskwright fix",
+      "name": "Time-Travel Trace Viewer & ottie fix",
       "pillar": "Observability",
       "phase": "PH0-PH1"
     },
@@ -223,7 +224,7 @@
     },
     {
       "id": "CAP-27",
-      "name": "Flow Testing (taskwright test)",
+      "name": "Flow Testing (ottie test)",
       "pillar": "Quality",
       "phase": "PH1"
     },
@@ -276,6 +277,12 @@
       "title": "Scale-Out and Operations Contracts",
       "status": "Accepted",
       "path": "architecture/adr/ADR-007-scale-out-and-operations.md"
+    },
+    {
+      "id": "ADR-008",
+      "title": "Rename the Project to Ottie",
+      "status": "Proposed",
+      "path": "architecture/adr/ADR-008-rename-to-ottie.md"
     }
   ],
   "requirements": []

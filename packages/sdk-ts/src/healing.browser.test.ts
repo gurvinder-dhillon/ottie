@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { lockfilePathForFlow, parseLockfile } from "@taskwright/lockfile";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import { createPlaywrightProvider } from "@taskwright/provider-playwright";
-import { readTraceBundle } from "@taskwright/trace";
+import { OttieKernel } from "@ottie-ai/core";
+import { lockfilePathForFlow, parseLockfile } from "@ottie-ai/lockfile";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import { createPlaywrightProvider } from "@ottie-ai/provider-playwright";
+import { readTraceBundle } from "@ottie-ai/trace";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 import type { RunEvent } from "./index.js";
 
@@ -65,7 +65,7 @@ function invoiceFlow(check: Check) {
 }
 
 async function run(variant: string, invoice: string, check: Check = "status", update = false, traceDir?: string) {
-  const kernel = new TaskwrightKernel();
+  const kernel = new OttieKernel();
   try {
     await kernel.registerPlugin(
       definePlugin({

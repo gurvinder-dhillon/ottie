@@ -11,7 +11,7 @@ import {
   default as plugin,
 } from "./index.js";
 
-describe("@taskwright/secrets-keychain", () => {
+describe("@ottie-ai/secrets-keychain", () => {
   it("exports a configured factory with both secrets capabilities", () => {
     expect(plugin.manifest.id).toBe("secrets-keychain");
     expect(plugin.manifest.provides.secrets).toBe(true);
@@ -60,7 +60,7 @@ describe("@taskwright/secrets-keychain", () => {
     });
 
     await expect(store.resolve("billing/api-token")).resolves.toBe(secretValue);
-    expect(nativeEntryFactory).toHaveBeenCalledWith("taskwright", "billing/api-token");
+    expect(nativeEntryFactory).toHaveBeenCalledWith("ottie", "billing/api-token");
     expect(commandRunner).not.toHaveBeenCalled();
   });
 
@@ -73,19 +73,19 @@ describe("@taskwright/secrets-keychain", () => {
     };
     const store = createKeychainSecretStore({
       platform: "linux",
-      service: "taskwright",
+      service: "ottie",
       commandRunner,
     });
 
-    expect(buildLinuxSecretToolCommand("taskwright", "billing/api-token")).toEqual({
+    expect(buildLinuxSecretToolCommand("ottie", "billing/api-token")).toEqual({
       executable: "secret-tool",
-      args: ["lookup", "service", "taskwright", "account", "billing/api-token"],
+      args: ["lookup", "service", "ottie", "account", "billing/api-token"],
     });
     await expect(store.resolve("billing/api-token")).resolves.toBe(secretValue);
     expect(commands).toEqual([
       {
         executable: "secret-tool",
-        args: ["lookup", "service", "taskwright", "account", "billing/api-token"],
+        args: ["lookup", "service", "ottie", "account", "billing/api-token"],
       },
     ]);
     expect(commands[0]?.args).not.toContain(secretValue);

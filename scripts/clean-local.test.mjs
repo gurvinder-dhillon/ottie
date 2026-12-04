@@ -7,24 +7,18 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { staleLock, staleRegistrations, staleTempFolders } from "./clean-local.mjs";
 
-test("finds only Taskwright's temp folders, and only those older than an hour", () => {
+test("finds only Ottie's temp folders, and only those older than an hour", () => {
   const dir = mkdtempSync(join(tmpdir(), "clean-local-test-"));
   try {
     const old = Date.now() / 1000 - 2 * 3600;
-    for (const name of [
-      "tw-journal-abc",
-      "taskwright-doctor-x",
-      "playwright-artifacts-1",
-      "tw-recent",
-      "my-own-stuff",
-    ]) {
+    for (const name of ["tw-journal-abc", "ottie-doctor-x", "playwright-artifacts-1", "tw-recent", "my-own-stuff"]) {
       mkdirSync(join(dir, name));
       if (name !== "tw-recent") utimesSync(join(dir, name), old, old);
     }
     const found = staleTempFolders(dir)
       .map((p) => p.slice(dir.length + 1))
       .sort();
-    assert.deepEqual(found, ["playwright-artifacts-1", "taskwright-doctor-x", "tw-journal-abc"]);
+    assert.deepEqual(found, ["ottie-doctor-x", "playwright-artifacts-1", "tw-journal-abc"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

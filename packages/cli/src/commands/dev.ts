@@ -1,8 +1,8 @@
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { getExecutor } from "@taskwright/journal";
-import { createRuntime } from "@taskwright/sdk";
+import { getExecutor } from "@ottie-ai/journal";
+import { createRuntime } from "@ottie-ai/sdk";
 import { loadWorkflowModule, resolveJournalPath, resolveRunScope } from "../config.js";
 import { createLocalKernel, generateRunId } from "./run.js";
 
@@ -45,7 +45,7 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
 }
 
 /**
- * Starts the single-process Taskwright local dev runtime (kernel + SQLite journal + HTTP API)
+ * Starts the single-process Ottie local dev runtime (kernel + SQLite journal + HTTP API)
  * with no external services required.
  */
 export async function startDevServer(options: DevServerOptions): Promise<DevServerHandle> {

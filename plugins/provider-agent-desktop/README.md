@@ -1,6 +1,6 @@
-# `@taskwright/provider-agent-desktop`
+# `@ottie-ai/provider-agent-desktop`
 
-Default native desktop driver plugin for Taskwright, wrapping [`vercel-labs/agent-desktop`](https://github.com/vercel-labs/agent-desktop) behind the `@taskwright/protocol` `DriverProvider` contract (ADR-001, ADR-003).
+Default native desktop driver plugin for Ottie, wrapping [`vercel-labs/agent-desktop`](https://github.com/vercel-labs/agent-desktop) behind the `@ottie-ai/protocol` `DriverProvider` contract (ADR-001, ADR-003).
 
 ## Platform support
 
@@ -43,21 +43,21 @@ npx agent-desktop status
 
 ## Native query and wait pushdown (`PH1-T40`)
 
-`provider-agent-desktop` reports `capabilities.nativeQueryPushdown: true` and implements `DriverProvider.query` (via `agent-desktop find`) and `DriverProvider.waitFor` (via `agent-desktop wait`) for `id=`, `role=`, `name=`, and `text=` selectors without taking full accessibility snapshots. Selectors with no native `find` equivalent (such as `role=custom` or multi-parent chains) return `undefined` / `false` so `@taskwright/locators` falls back to snapshot matching.
+`provider-agent-desktop` reports `capabilities.nativeQueryPushdown: true` and implements `DriverProvider.query` (via `agent-desktop find`) and `DriverProvider.waitFor` (via `agent-desktop wait`) for `id=`, `role=`, `name=`, and `text=` selectors without taking full accessibility snapshots. Selectors with no native `find` equivalent (such as `role=custom` or multi-parent chains) return `undefined` / `false` so `@ottie-ai/locators` falls back to snapshot matching.
 
 ## Running tests
 
 ```bash
 # Unit & mocked Provider TCK tests (runs on Linux/macOS in CI)
-pnpm --filter @taskwright/provider-agent-desktop test
+pnpm --filter @ottie-ai/provider-agent-desktop test
 
 # Real macOS Provider TCK, integration & process-leak chaos test (run locally on macOS)
-pnpm --filter @taskwright/provider-agent-desktop test:macos
+pnpm --filter @ottie-ai/provider-agent-desktop test:macos
 ```
 
 To write a JSON proof report during the local macOS run:
 
 ```bash
-TASKWRIGHT_MACOS_REPORT_PATH=macos-tck-report.json \
-  pnpm --filter @taskwright/provider-agent-desktop test:macos
+OTTIE_MACOS_REPORT_PATH=macos-tck-report.json \
+  pnpm --filter @ottie-ai/provider-agent-desktop test:macos
 ```

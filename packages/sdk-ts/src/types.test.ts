@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
+import { OttieKernel } from "@ottie-ai/core";
 import { createRuntime, workflow, z } from "./index.js";
 import type { FlowContext, Json, Locator, RunOutcome, SecretRef, StepContext, WebPage } from "./index.js";
 
@@ -56,7 +56,7 @@ describe("types", () => {
   it("infers input and output types from the workflow definition", () => {
     // Compiled, never called: these lines are type assertions, not a run.
     function typeOnly() {
-      const runtime = createRuntime({ kernel: new TaskwrightKernel() });
+      const runtime = createRuntime({ kernel: new OttieKernel() });
       // z.input: `amount` has a default, so it is optional for the caller.
       expectTypeOf(runtime.run(flow, { invoice: "INV-1" }, { runId: "r" })).toEqualTypeOf<
         Promise<RunOutcome<{ invoice: string; total: number }>>

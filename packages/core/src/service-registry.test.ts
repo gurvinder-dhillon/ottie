@@ -4,15 +4,15 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import type { PluginConfigEntry, ServiceCallEvent } from "@taskwright/protocol";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import type { PluginConfigEntry, ServiceCallEvent } from "@ottie-ai/protocol";
 import {
   ActivityValidationError,
   ServiceConflictError,
   ServiceContractError,
   ServiceNotFoundError,
   StdioPluginHost,
-  TaskwrightKernel,
+  OttieKernel,
   computeFileSha256,
   isProcessAlive,
 } from "./index.js";
@@ -21,10 +21,10 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtures = resolve(here, "../test-fixtures/registry");
-const pythonPath = resolve(here, "../../../python/taskwright-plugin/src");
+const pythonPath = resolve(here, "../../../python/ottie-plugin/src");
 const coreDistEntry = resolve(here, "../dist/index.js");
 
-const kernels: TaskwrightKernel[] = [];
+const kernels: OttieKernel[] = [];
 const tempDirs: string[] = [];
 
 afterEach(async () => {
@@ -32,8 +32,8 @@ afterEach(async () => {
   while (tempDirs.length > 0) rmSync(tempDirs.pop() as string, { recursive: true, force: true });
 });
 
-function newKernel(): TaskwrightKernel {
-  const kernel = new TaskwrightKernel();
+function newKernel(): OttieKernel {
+  const kernel = new OttieKernel();
   kernels.push(kernel);
   return kernel;
 }
@@ -54,7 +54,7 @@ function pythonEntry(): PluginConfigEntry {
   };
 }
 
-async function loadCommunityAndPack(kernel: TaskwrightKernel): Promise<void> {
+async function loadCommunityAndPack(kernel: OttieKernel): Promise<void> {
   await kernel.loadPluginFromConfig(inProcessEntry("community-documents", "documents-community.mjs"), {
     baseDir: fixtures,
   });
@@ -223,15 +223,15 @@ describe("service registry (ADR-006, G-D02)", () => {
   it.each(["SIGKILL", "SIGTERM"] as const)(
     "leaves no Python plugin process alive when the kernel process gets %s",
     async (signal) => {
-      const dir = mkdtempSync(join(tmpdir(), "taskwright-registry-chaos-"));
+      const dir = mkdtempSync(join(tmpdir(), "ottie-registry-chaos-"));
       tempDirs.push(dir);
       const pidFile = join(dir, "pids.json");
       const worker = join(dir, "worker.mjs");
       writeFileSync(
         worker,
         `
-const { TaskwrightKernel } = await import(${JSON.stringify(coreDistEntry)});
-const kernel = new TaskwrightKernel();
+const { OttieKernel } = await import(${JSON.stringify(coreDistEntry)});
+const kernel = new OttieKernel();
 process.on("SIGTERM", async () => { await kernel.dispose(); process.exit(0); });
 const loaded = await kernel.loadPluginFromConfig(${JSON.stringify(pythonEntry())}, { baseDir: ${JSON.stringify(fixtures)} });
 await kernel.services.get("documents").parse("warm-up.pdf");

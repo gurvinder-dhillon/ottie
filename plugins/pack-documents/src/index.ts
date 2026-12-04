@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Document activity pack (`PH1-T14`, `CAP-26`, `ADR-006`): `pdf.parse`, `pdf.toMarkdown`, `pdf.needsOcr`,
-// and `pdf.screenshot`. Depends solely on the `@taskwright/protocol` `documents` contract so switching providers
+// and `pdf.screenshot`. Depends solely on the `@ottie-ai/protocol` `documents` contract so switching providers
 // (LiteParse -> Docling -> Unstructured -> policy-permitted cloud parser) requires zero flow changes.
 
 import {
@@ -13,14 +13,14 @@ import {
   definePlugin,
   findDocumentsService,
   z,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import type {
   ActivityContext,
   DefinedPlugin,
   DocumentSource,
   DocumentsService,
   PluginFactoryContext,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 
 const SourceOrPathFields = {
   source: DocumentSourceSchema.optional(),
@@ -39,7 +39,7 @@ function requireDocumentsService(ctx: ActivityContext): DocumentsService {
   const service = findDocumentsService(ctx.services);
   if (!service) {
     throw new Error(
-      'No "documents" service registered in the kernel; install a provider such as @taskwright/documents-liteparse',
+      'No "documents" service registered in the kernel; install a provider such as @ottie-ai/documents-liteparse',
     );
   }
   return service;
@@ -160,7 +160,7 @@ export function createDocumentsPackPlugin(): DefinedPlugin {
   });
 }
 
-/** Standard plugin factory for configured `@taskwright/pack-documents` loading (ADR-003, ADR-006). */
+/** Standard plugin factory for configured `@ottie-ai/pack-documents` loading (ADR-003, ADR-006). */
 export function createPlugin(context?: PluginFactoryContext): DefinedPlugin {
   void context;
   return createDocumentsPackPlugin();

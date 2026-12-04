@@ -54,11 +54,13 @@ jobs:
         run: pnpm test
       - name: Docs check
         run: pnpm check:docs
+      - name: Old-name check (PH1-T26, ADR-008)
+        run: node scripts/check-old-name.mjs
       - name: Templates check (examples match templates)
         run: pnpm check:templates
       - name: API reference check (docs/reference/sdk.md matches the SDK)
         run: pnpm check:api
       - name: Package check (metadata and npm pack contents)
         run: pnpm check:packages --pack
-      - name: create-taskwright end to end (generate, install offline from tarballs, test, build)
+      - name: create-ottie end to end (generate, install offline from tarballs, test, build)
         run: pnpm test:e2e-create

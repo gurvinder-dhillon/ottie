@@ -1,8 +1,8 @@
-import { pixelAt, pngSize, solidPng } from "@taskwright/imaging";
+import { pixelAt, pngSize, solidPng } from "@ottie-ai/imaging";
 import { describe, expect, it } from "vitest";
-import { formatTckReport, runProviderTck } from "@taskwright/provider-tck";
-import type { TckAdapter } from "@taskwright/provider-tck";
-import type { UiNode } from "@taskwright/protocol";
+import { formatTckReport, runProviderTck } from "@ottie-ai/provider-tck";
+import type { TckAdapter } from "@ottie-ai/provider-tck";
+import type { UiNode } from "@ottie-ai/protocol";
 import type { AgentDesktopEnvelope, AgentDesktopRunner } from "./cli.js";
 import {
   mapAgentDesktopError,
@@ -71,7 +71,7 @@ function createMockAgentDesktopRunner(): { runner: AgentDesktopRunner; state: Mo
           data: {
             app,
             pid: 999999,
-            window: { id: "win-42", title: "Taskwright macOS Fixture" },
+            window: { id: "win-42", title: "Ottie macOS Fixture" },
           } as unknown as T,
         };
       }
@@ -167,7 +167,7 @@ function createMockAgentDesktopRunner(): { runner: AgentDesktopRunner; state: Mo
             snapshot_id: "snap-mock-1",
             tree: {
               role: "window",
-              name: "Taskwright macOS Fixture",
+              name: "Ottie macOS Fixture",
               bounds: { x: 120, y: 120, width: 460, height: 340 },
               children,
             },
@@ -271,8 +271,8 @@ function createMockAgentDesktopRunner(): { runner: AgentDesktopRunner; state: Mo
   return { runner, state };
 }
 
-describe("@taskwright/provider-agent-desktop unit tests", () => {
-  it("normalises platform accessibility roles to Taskwright CanonicalRole", () => {
+describe("@ottie-ai/provider-agent-desktop unit tests", () => {
+  it("normalises platform accessibility roles to Ottie CanonicalRole", () => {
     expect(normaliseDesktopRole("textfield")).toBe("textbox");
     expect(normaliseDesktopRole("AXTextArea")).toBe("textbox");
     expect(normaliseDesktopRole("securetextfield")).toBe("textbox");
@@ -493,7 +493,7 @@ describe("@taskwright/provider-agent-desktop unit tests", () => {
     const root = normaliseDesktopTree(
       {
         role: "window",
-        name: "Taskwright macOS Fixture",
+        name: "Ottie macOS Fixture",
         children: [
           {
             role: "statictext",

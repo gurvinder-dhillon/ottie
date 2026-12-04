@@ -1,6 +1,6 @@
-# @taskwright/provider-playwright
+# @ottie-ai/provider-playwright
 
-Default web and Electron driver plugin for Taskwright, built on [Playwright](https://playwright.dev/) (Apache-2.0).
+Default web and Electron driver plugin for Ottie, built on [Playwright](https://playwright.dev/) (Apache-2.0).
 
 ## Capabilities
 
@@ -12,13 +12,13 @@ Default web and Electron driver plugin for Taskwright, built on [Playwright](htt
 
 ## Dependencies
 
-Depends only on `@taskwright/protocol` and pinned `playwright`—never on `@taskwright/core` internals (ADR-002, ADR-003).
+Depends only on `@ottie-ai/protocol` and pinned `playwright`—never on `@ottie-ai/core` internals (ADR-002, ADR-003).
 
 ## Browser tests
 
 ```bash
 npx playwright install --only-shell chromium
-pnpm --filter @taskwright/provider-playwright run test:browser
+pnpm --filter @ottie-ai/provider-playwright run test:browser
 ```
 
 ## Locator pushdown
@@ -29,6 +29,6 @@ Selectors resolve through Playwright's own locator engine (`getByRole`, `getByTe
 - its ARIA role mapping;
 - its hidden-element rules.
 
-This follows ADR-006 §3 and PH1-T30. Selectors Playwright has no equivalent for (the roles `text`, `window` and `custom`) fall back to Taskwright's snapshot matching, so the selector syntax stays the same for web and desktop.
+This follows ADR-006 §3 and PH1-T30. Selectors Playwright has no equivalent for (the roles `text`, `window` and `custom`) fall back to Ottie's snapshot matching, so the selector syntax stays the same for web and desktop.
 
 On a page of about 900 nodes, each action took about 17 ms with pushdown against about 44 ms with snapshot matching (`pushdown.integration.test.ts` benchmark). Pass `pushdown: false` to `createPlaywrightProvider` to match against snapshots only.

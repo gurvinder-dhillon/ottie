@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference Python stdio driver plugin for Taskwright (PH0-T17, ADR-003).
+"""Reference Python stdio driver plugin for Ottie (PH0-T17, ADR-003).
 
 Drives an in-memory fixture application over JSON-RPC 2.0 on stdio and passes
 the exact same Provider TCK v0 suite as TypeScript in-process drivers.
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from taskwright_plugin import Driver, define_plugin
+from ottie_plugin import Driver, define_plugin
 
 TARGET: dict[str, Any] = {
     "id": "py-fixture-1",

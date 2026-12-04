@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Reusable conformance helpers for any `DocumentsService` provider (`@taskwright/documents-liteparse`,
+// Reusable conformance helpers for any `DocumentsService` provider (`@ottie-ai/documents-liteparse`,
 // Docling, Unstructured, or custom plugins).
 
 import { deflateRawSync } from "node:zlib";
@@ -7,8 +7,8 @@ import {
   DocumentComplexityResultSchema,
   DocumentPageScreenshotSchema,
   DocumentParseResultSchema,
-} from "@taskwright/protocol";
-import type { DocumentsService } from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
+import type { DocumentsService } from "@ottie-ai/protocol";
 
 export interface DocumentsContractFixtures {
   /** Valid born-digital invoice/multi-page PDF bytes. */

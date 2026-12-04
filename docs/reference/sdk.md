@@ -2,7 +2,7 @@
 title: "TypeScript SDK API Reference"
 ---
 
-# TypeScript SDK API Reference (`@taskwright/sdk`)
+# TypeScript SDK API Reference (`@ottie-ai/sdk`)
 
 Generated from the SDK's type declarations by `scripts/gen-api-reference.mjs`. Do not edit by hand: CI fails
 if this page is out of date. To change it, edit the doc comments in `packages/sdk-ts/src` and run
@@ -11,7 +11,7 @@ if this page is out of date. To change it, edit the doc comments in `packages/sd
 Write a flow with `workflow()` and run it with `createRuntime()`. Each step is durable (ADR-004):
 
 ```ts
-import { createRuntime, journalExecutorPlugin, workflow, z } from "@taskwright/sdk";
+import { createRuntime, journalExecutorPlugin, workflow, z } from "@ottie-ai/sdk";
 
 export const submitInvoice = workflow({
   id: "finance.submit-invoice",
@@ -73,8 +73,8 @@ function createAi(deps: AiDeps): FlowAi;
 
 ### createLocalRuntime
 
-Creates a ready-to-run local Taskwright runtime in one call (PH1-T42):
-loads `taskwright.config.json` plugins/profiles (when present), registers the SQLite journal
+Creates a ready-to-run local Ottie runtime in one call (PH1-T42):
+loads `ottie.config.json` plugins/profiles (when present), registers the SQLite journal
 and environment secrets, and loads web/desktop drivers lazily on first use.
 
 ```ts
@@ -92,33 +92,33 @@ function createRuntime(options: RuntimeOptions): Runtime;
 
 ### loadConfiguredPlugins
 
-Loads plugins declared in `taskwright.config.json` into `kernel`:
+Loads plugins declared in `ottie.config.json` into `kernel`:
 
 - Every package plugin uses the standard `createPlugin(context)` factory
   (receiving the kernel's lazy masking `secretResolver` and configured
   `options`) or a default `DefinedPlugin` export.
 - Pinned ADR-003 entries (`PluginConfigEntry`) verify SHA-256 checksums via
   `kernel.loadPluginFromConfig`.
-- Single-file plugins in `.taskwright/plugins/` are loaded in filename order.
+- Single-file plugins in `.ottie/plugins/` are loaded in filename order.
 - Secrets providers are recognised by the `"secrets"` service they declare
   (ADR-006); if none was declared after loading configured plugins, falls
   back to `createEnvSecretsPlugin()`.
 
 ```ts
 function loadConfiguredPlugins(
-  kernel: TaskwrightKernel,
+  kernel: OttieKernel,
   cwd: string,
-  plugins: readonly TaskwrightPluginSpec[] | undefined,
+  plugins: readonly OttiePluginSpec[] | undefined,
 ): Promise<void>;
 ```
 
 ### loadProjectConfig
 
-Reads `taskwright.config.json` from `cwd` when present, validating that no
+Reads `ottie.config.json` from `cwd` when present, validating that no
 inline secret values are stored in configuration (Threat Model T1).
 
 ```ts
-function loadProjectConfig(cwd: string): TaskwrightConfig;
+function loadProjectConfig(cwd: string): OttieConfig;
 ```
 
 ### modelCallBudgetSetting
@@ -142,7 +142,7 @@ function resolveEnvironmentProfile(cwd: string, explicitEnv?: string): ResolvedE
 ### resolveJournalPath
 
 Resolves the SQLite journal path from `explicitDb`, the active environment profile,
-`taskwright.config.json`, or the default, creating parent directories if needed.
+`ottie.config.json`, or the default, creating parent directories if needed.
 
 ```ts
 function resolveJournalPath(cwd: string, explicitDb?: string, env?: string): string;
@@ -240,7 +240,7 @@ class ChildRunFailedError extends Error {
 
 ### ConfigSecretViolationError
 
-Thrown when `taskwright.config.json` contains a literal secret value instead
+Thrown when `ottie.config.json` contains a literal secret value instead
 of a `{ "$secret": "NAME" }` reference or a secrets plugin (Threat Model T1).
 
 ```ts
@@ -382,7 +382,7 @@ class PostConditionError extends Error {
 ### RunHealer
 
 Healing for one run: lockfile fingerprints, rung 1 and rung 2, and the post-condition rule (ADR-005). The SDK's
-runtime uses it, and so does the kernel server for runs driven from other languages (`taskwright kernel`).
+runtime uses it, and so does the kernel server for runs driven from other languages (`ottie kernel`).
 
 ```ts
 class RunHealer {
@@ -495,7 +495,7 @@ interface CoordinateApi {
 
 ### DesktopApp
 
-An app launched by `ctx.desktop.launch`. Taskwright only acts on apps it launched; it closes when the run ends.
+An app launched by `ctx.desktop.launch`. Ottie only acts on apps it launched; it closes when the run ends.
 
 ```ts
 interface DesktopApp extends CoordinateApi {
@@ -513,17 +513,17 @@ interface DesktopLaunchOptions extends LibraryOptions, LaunchOptions {}
 
 ### EnvironmentProfile
 
-Per-environment profile in `taskwright.config.json` (ADR-007 §2.5, PH1-T25).
+Per-environment profile in `ottie.config.json` (ADR-007 §2.5, PH1-T25).
 Each environment chooses its providers, secrets backend, journal, and non-secret settings.
 
 ```ts
 interface EnvironmentProfile {
-  /** Journal path override for this environment (e.g. `.taskwright/staging.db`). */
+  /** Journal path override for this environment (e.g. `.ottie/staging.db`). */
   readonly journal?: string;
   /** Plugins for this environment (replaces top-level `plugins` when given). */
-  readonly plugins?: readonly TaskwrightPluginSpec[];
+  readonly plugins?: readonly OttiePluginSpec[];
   /** Secrets backend plugin for this environment (overrides default env secrets). */
-  readonly secrets?: TaskwrightPluginSpec;
+  readonly secrets?: OttiePluginSpec;
   /** Non-secret settings for this environment (merged over top-level `settings`). */
   readonly settings?: Readonly<Record<string, unknown>>;
 }
@@ -680,7 +680,7 @@ Call `dispose()` or declare with `await using` to close the journal and any load
 ```ts
 interface LocalRuntime extends Runtime, AsyncDisposable {
   /** The underlying kernel, for inspecting loaded services/plugins or invoking activities. */
-  readonly kernel: TaskwrightKernel;
+  readonly kernel: OttieKernel;
   /** Disposes the kernel, closing the SQLite journal and any loaded drivers. */
   dispose(): Promise<void>;
 }
@@ -690,9 +690,9 @@ interface LocalRuntime extends Runtime, AsyncDisposable {
 
 ```ts
 interface LocalRuntimeOptions {
-  /** Working directory for `taskwright.config.json` and relative journal paths (default `process.cwd()`). */
+  /** Working directory for `ottie.config.json` and relative journal paths (default `process.cwd()`). */
   readonly cwd?: string;
-  /** SQLite journal file path (default: active environment profile's `journal`, or `.taskwright/journal.db`). */
+  /** SQLite journal file path (default: active environment profile's `journal`, or `.ottie/journal.db`). */
   readonly journal?: string;
   /** Custom secret store (overrides default environment secrets). */
   readonly secrets?: SecretStoreProvider;
@@ -701,21 +701,21 @@ interface LocalRuntimeOptions {
     readonly web?: LocalDriverOption;
     readonly desktop?: LocalDriverOption;
   };
-  /** Project name recorded on every run (default: `taskwright.config.json` `name` or folder name). */
+  /** Project name recorded on every run (default: `ottie.config.json` `name` or folder name). */
   readonly project?: string;
-  /** Environment profile selected from `taskwright.config.json` (default: config `environment` or `dev`). */
+  /** Environment profile selected from `ottie.config.json` (default: config `environment` or `dev`). */
   readonly environment?: string;
   /** Write a trace bundle for every run, under `trace.dir`. */
   readonly trace?: TraceOptions;
   /** At most this many model calls per run (AI steps); default: `settings.modelCallBudget` in config, else 50. */
   readonly modelCallBudget?: number;
-  /** Additional plugins to register on top of any plugins declared in `taskwright.config.json`. */
+  /** Additional plugins to register on top of any plugins declared in `ottie.config.json`. */
   readonly plugins?: readonly DefinedPlugin[];
   /** Driver id for `ctx.web` (default `playwright`). */
   readonly webDriver?: string;
   /** Driver id for `ctx.desktop` (default `provider-agent-desktop`). */
   readonly desktopDriver?: string;
-  /** Read `taskwright.config.json` from `cwd` when present (default `true`). */
+  /** Read `ottie.config.json` from `cwd` when present (default `true`). */
   readonly config?: boolean;
 }
 ```
@@ -751,6 +751,24 @@ interface ModelCallDeps {
 }
 ```
 
+### OttieConfig
+
+```ts
+interface OttieConfig {
+  /** The project name, recorded on every run (ADR-007 §2.4). */
+  readonly name?: string;
+  readonly journal?: string;
+  /** The default environment for runs (`dev` when absent; `--env` or `environment` option overrides it). */
+  readonly environment?: string;
+  /** Plugins loaded into the kernel for `createLocalRuntime`, `ottie run` and `ottie dev` (PH0-T24). */
+  readonly plugins?: readonly OttiePluginSpec[];
+  /** Non-secret project settings (merged with the active environment profile's `settings`). */
+  readonly settings?: Readonly<Record<string, unknown>>;
+  /** Named environment profiles (`dev`, `staging`, `prod`, …) (ADR-007 §2.5, PH1-T25). */
+  readonly environments?: Readonly<Record<string, EnvironmentProfile>>;
+}
+```
+
 ### PackagePluginConfigEntry
 
 ```ts
@@ -768,7 +786,7 @@ interface ResolvedEnvironmentConfig {
   readonly project: string;
   readonly environment: string;
   readonly journal: string;
-  readonly plugins: readonly TaskwrightPluginSpec[];
+  readonly plugins: readonly OttiePluginSpec[];
   readonly settings: Readonly<Record<string, unknown>>;
 }
 ```
@@ -816,7 +834,7 @@ interface Runtime {
 ```ts
 interface RuntimeOptions {
   /** A kernel with an executor loaded (e.g. `journalExecutorPlugin`) and the drivers the flows use. */
-  readonly kernel: TaskwrightKernel;
+  readonly kernel: OttieKernel;
   /** Driver id for `ctx.web` (default `playwright`). */
   readonly webDriver?: string;
   /** Driver id for `ctx.desktop` (default `provider-agent-desktop`). */
@@ -853,29 +871,11 @@ interface TargetScreenshotOptions {
 }
 ```
 
-### TaskwrightConfig
-
-```ts
-interface TaskwrightConfig {
-  /** The project name, recorded on every run (ADR-007 §2.4). */
-  readonly name?: string;
-  readonly journal?: string;
-  /** The default environment for runs (`dev` when absent; `--env` or `environment` option overrides it). */
-  readonly environment?: string;
-  /** Plugins loaded into the kernel for `createLocalRuntime`, `taskwright run` and `taskwright dev` (PH0-T24). */
-  readonly plugins?: readonly TaskwrightPluginSpec[];
-  /** Non-secret project settings (merged with the active environment profile's `settings`). */
-  readonly settings?: Readonly<Record<string, unknown>>;
-  /** Named environment profiles (`dev`, `staging`, `prod`, …) (ADR-007 §2.5, PH1-T25). */
-  readonly environments?: Readonly<Record<string, EnvironmentProfile>>;
-}
-```
-
 ### TraceOptions
 
 ```ts
 interface TraceOptions {
-  /** Folder that holds one bundle per run, e.g. `.taskwright/traces`. */
+  /** Folder that holds one bundle per run, e.g. `.ottie/traces`. */
   readonly dir: string;
   /** Code locations are written relative to this folder (default: the working directory). */
   readonly root?: string;
@@ -972,7 +972,7 @@ type LocalDriverFactory = (context: {
 
 Configures an optional driver for `createLocalRuntime`:
 
-- `true` (default): load the standard optional peer dependency on first use (`@taskwright/provider-playwright` or `@taskwright/provider-agent-desktop`).
+- `true` (default): load the standard optional peer dependency on first use (`@ottie-ai/provider-playwright` or `@ottie-ai/provider-agent-desktop`).
 - `false`: do not auto-load this driver.
 - a `DriverProvider` instance or factory function receiving `{ secretResolver }`.
 
@@ -980,16 +980,16 @@ Configures an optional driver for `createLocalRuntime`:
 type LocalDriverOption = boolean | DriverProvider | LocalDriverFactory;
 ```
 
-### TaskwrightPluginSpec
+### OttiePluginSpec
 
-A plugin entry in `taskwright.config.json`:
+A plugin entry in `ottie.config.json`:
 
-- shorthand npm/workspace package name (e.g. `"@taskwright/provider-playwright"`),
+- shorthand npm/workspace package name (e.g. `"@ottie-ai/provider-playwright"`),
 - package object with optional checksum and options, or
 - full ADR-003 `PluginConfigEntry` (in-process or stdio, pinned by version and SHA-256 checksum).
 
 ```ts
-type TaskwrightPluginSpec = string | PackagePluginConfigEntry | PluginConfigEntry;
+type OttiePluginSpec = string | PackagePluginConfigEntry | PluginConfigEntry;
 ```
 
 ### Widen
@@ -1017,7 +1017,7 @@ type Widen<T> = T extends string
 ### DEFAULT_JOURNAL_PATH
 
 ```ts
-const DEFAULT_JOURNAL_PATH = ".taskwright/journal.db";
+const DEFAULT_JOURNAL_PATH = ".ottie/journal.db";
 ```
 
 ### DEFAULT_MODEL_CALL_BUDGET
@@ -1079,9 +1079,9 @@ const web: {
 
 ## Re-exported
 
-| From                   | Names                                                                                                                                                                                                                                                                                                                                                 |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@taskwright/journal`  | `Json`, `PauseResolution`, `RunFilter`, `RunInfo`, `RunOutcome`, `StepContext`, `journalExecutorPlugin`                                                                                                                                                                                                                                               |
-| `@taskwright/locators` | `LocatorOptions`, `WaitForOptions`                                                                                                                                                                                                                                                                                                                    |
-| `@taskwright/protocol` | `ACTION_PERFORM_EVENT`, `DefinedPlugin`, `PluginActionDispatchEvent`, `PluginActionEvent`, `PluginHookContext`, `PluginHooks`, `RunEvent`, `RunEventInput`, `RunEventSummary`, `RunIdentity`, `RunTrigger`, `SecretRef`, `TargetDescriptor`, `TextOrSecret`, `WaitForState`, `definePlugin`, `formatRunEventsJsonl`, `newRunId`, `summarizeRunEvents` |
-| `zod`                  | `z`                                                                                                                                                                                                                                                                                                                                                   |
+| From                 | Names                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ottie-ai/journal`  | `Json`, `PauseResolution`, `RunFilter`, `RunInfo`, `RunOutcome`, `StepContext`, `journalExecutorPlugin`                                                                                                                                                                                                                                               |
+| `@ottie-ai/locators` | `LocatorOptions`, `WaitForOptions`                                                                                                                                                                                                                                                                                                                    |
+| `@ottie-ai/protocol` | `ACTION_PERFORM_EVENT`, `DefinedPlugin`, `PluginActionDispatchEvent`, `PluginActionEvent`, `PluginHookContext`, `PluginHooks`, `RunEvent`, `RunEventInput`, `RunEventSummary`, `RunIdentity`, `RunTrigger`, `SecretRef`, `TargetDescriptor`, `TextOrSecret`, `WaitForState`, `definePlugin`, `formatRunEventsJsonl`, `newRunId`, `summarizeRunEvents` |
+| `zod`                | `z`                                                                                                                                                                                                                                                                                                                                                   |

@@ -47,7 +47,7 @@ const webFixture = {
 const desktopFixture = {
   snapshotId: "mac-snap-001",
   root: node("@ad:win-1", "window", {
-    name: "Taskwright Ledger",
+    name: "Ottie Ledger",
     children: [
       node("@ad:tb", "toolbar", {
         name: "Main Toolbar",

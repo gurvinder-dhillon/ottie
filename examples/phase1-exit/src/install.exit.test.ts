@@ -6,25 +6,25 @@ import { checkNpmInstall, checkPipInstall, npmName, npmSmoke } from "./install.j
 // Mac locally and on Windows in the budgeted run, each with the release named in the environment (see install.ts).
 
 const os = process.platform === "darwin" ? "macos" : process.platform === "win32" ? "windows" : "linux";
-const npmSpecs = (process.env["TASKWRIGHT_ALPHA_NPM"] ?? "").split(/\s+/).filter(Boolean);
-const pypiReqs = (process.env["TASKWRIGHT_ALPHA_PYPI"] ?? "").split(/\s+/).filter(Boolean);
+const npmSpecs = (process.env["OTTIE_ALPHA_NPM"] ?? "").split(/\s+/).filter(Boolean);
+const pypiReqs = (process.env["OTTIE_ALPHA_PYPI"] ?? "").split(/\s+/).filter(Boolean);
 
 describe("E3 clean installs", () => {
   it(`npm, on ${os}`, (ctx) => {
     if (npmSpecs.length === 0) {
-      pending(ctx, "E3", `npm/${os}`, "no release to install yet (PH1-T21, #37; the name is PH1-T26, #97)");
+      pending(ctx, "E3", `npm/${os}`, "no release to install yet (PH1-T21, #37)");
       return;
     }
-    const sdk = process.env["TASKWRIGHT_ALPHA_NPM_IMPORT"] ?? npmName(npmSpecs[0] as string);
+    const sdk = process.env["OTTIE_ALPHA_NPM_IMPORT"] ?? npmName(npmSpecs[0] as string);
     const result = checkNpmInstall(npmSpecs, npmSmoke(sdk));
     report({ criterion: "E3", check: `npm/${os}`, status: result.ok ? "pass" : "fail", detail: result.detail });
     expect(result.ok, result.detail).toBe(true);
   });
 
   it(`PyPI, on ${os}`, (ctx) => {
-    const module = process.env["TASKWRIGHT_ALPHA_PY_IMPORT"];
+    const module = process.env["OTTIE_ALPHA_PY_IMPORT"];
     if (pypiReqs.length === 0 || !module) {
-      pending(ctx, "E3", `pypi/${os}`, "no Python release to install yet (PH1-T21, #37; the name is PH1-T26, #97)");
+      pending(ctx, "E3", `pypi/${os}`, "no Python release to install yet (PH1-T21, #37)");
       return;
     }
     const smoke = `import ${module}\nprint("imported ${module}")\n`;

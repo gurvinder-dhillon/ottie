@@ -6,7 +6,7 @@ title: "SDLC Hub & Governance"
 
 # SDLC Hub & Governance
 
-How Taskwright's strategy, capabilities and architecture turn into tracked, tested, proven work. The docs hold the *why* and the contracts; **GitHub Issues hold the work**.
+How Ottie's strategy, capabilities and architecture turn into tracked, tested, proven work. The docs hold the *why* and the contracts; **GitHub Issues hold the work**.
 
 ## 1. Traceability Chain
 

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SecretMasker, TaskwrightKernel } from "@taskwright/core";
+import { SecretMasker, OttieKernel } from "@ottie-ai/core";
 import { Encrypter } from "age-encryption";
 import { createPlugin, createVaultSecretStore, createVaultSecretsPlugin, encryptVault } from "./index.js";
 
@@ -39,7 +39,7 @@ describe("encrypted vault", { timeout: 120_000 }, () => {
     masker.register(secret);
     masker.register(password);
     masker.assertNoLeaks({ vault: await readFile(path) });
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     await kernel.registerPlugin(
       createVaultSecretsPlugin({ path, passphraseEnv: "VAULT_KEY", env: { VAULT_KEY: password } }),
     );
@@ -97,10 +97,10 @@ describe("encrypted vault", { timeout: 120_000 }, () => {
   it("loads the configured plugin with the passphrase from the process environment", async () => {
     const path = await vault();
     await writeFile(path, await encryptFixture(JSON.stringify({ LOGIN: "configured-value" }), "passphrase"));
-    vi.stubEnv("TASKWRIGHT_TEST_VAULT_KEY", "passphrase");
+    vi.stubEnv("OTTIE_TEST_VAULT_KEY", "passphrase");
     try {
       const plugin = createPlugin({
-        options: { path, passphraseEnv: "TASKWRIGHT_TEST_VAULT_KEY" },
+        options: { path, passphraseEnv: "OTTIE_TEST_VAULT_KEY" },
         secretResolver: {
           resolve: async () => {
             throw new Error("unexpected resolution");

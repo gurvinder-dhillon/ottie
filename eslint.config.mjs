@@ -21,7 +21,7 @@ export default tseslint.config(
     files: [
       "**/scripts/**/*.mjs",
       "**/bench/**/*.mjs",
-      "packages/create-taskwright/**/*.mjs",
+      "packages/create-ottie/**/*.mjs",
       "fixtures/**/*.mjs",
       "packages/journal/{contract,test-fixtures}/**/*.mjs",
       "examples/hybrid-web-desktop/agent-eval/**/*.mjs",

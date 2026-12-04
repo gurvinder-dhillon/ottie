@@ -1,17 +1,17 @@
 {
-  "name": "@taskwright/pack-openapi",
+  "name": "@ottie-ai/pack-openapi",
   "version": "0.0.0",
-  "description": "Typed API steps and activity pack generated from OpenAPI 3.x specifications for Taskwright flows, reusing flow secrets",
+  "description": "Typed API steps and activity pack generated from OpenAPI 3.x specifications for Ottie flows, reusing flow secrets",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "plugins/pack-openapi"
   },
   "keywords": [
-    "taskwright",
-    "taskwright-plugin",
-    "taskwright-pack",
+    "ottie",
+    "ottie-plugin",
+    "ottie-pack",
     "openapi",
     "api",
     "http",
@@ -35,12 +35,12 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/protocol": "workspace:*"
+    "@ottie-ai/protocol": "workspace:*"
   },
   "devDependencies": {
-    "@taskwright/core": "workspace:*",
-    "@taskwright/journal": "workspace:*",
-    "@taskwright/sdk": "workspace:*"
+    "@ottie-ai/core": "workspace:*",
+    "@ottie-ai/journal": "workspace:*",
+    "@ottie-ai/sdk": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

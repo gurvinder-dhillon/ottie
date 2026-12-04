@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { REPO_ROOT } from "./exit.js";
 
 /** The Python SDK's package folder (PH1-T01). */
-export const PYTHON_SDK_DIR = join(REPO_ROOT, "python", "taskwright");
+export const PYTHON_SDK_DIR = join(REPO_ROOT, "python", "ottie");
 
 export function pythonSdkAvailable(): boolean {
   return existsSync(join(PYTHON_SDK_DIR, "pyproject.toml"));
@@ -37,7 +37,7 @@ export interface PythonResult {
 
 /**
  * Runs the Python version of the exit invoice flow (python/invoice_flow.py) over `variants`, through the Python SDK on
- * the repository's kernel, in a fresh project made by `taskwright init`. Returns each variant's result.
+ * the repository's kernel, in a fresh project made by `ottie init`. Returns each variant's result.
  */
 export async function runPythonFlow(url: string, variants: readonly string[]): Promise<Map<string, PythonResult>> {
   const project = mkdtempSync(join(tmpdir(), "tw-ph1-exit-py-"));
@@ -56,7 +56,7 @@ export async function runPythonFlow(url: string, variants: readonly string[]): P
         url,
         ...variants,
       ],
-      { cwd: REPO_ROOT, encoding: "utf8", env: { ...process.env, TASKWRIGHT_KERNEL: KERNEL_BIN }, timeout: 300_000 },
+      { cwd: REPO_ROOT, encoding: "utf8", env: { ...process.env, OTTIE_KERNEL: KERNEL_BIN }, timeout: 300_000 },
     );
     const results = out
       .split("\n")

@@ -57,7 +57,7 @@ export async function startWebFixtureServer() {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Reports — Taskwright Web Fixture</title>
+  <title>Reports — Ottie Web Fixture</title>
 </head>
 <body>
   <main>
@@ -141,7 +141,7 @@ function invoicePage(variant) {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Taskwright Web Fixture</title>
+  <title>Ottie Web Fixture</title>
 </head>
 <body>
   <main>

@@ -10,12 +10,12 @@ import type {
   Rect,
   TargetDescriptor,
   TextOrSecret,
-} from "@taskwright/protocol";
-import type { LocatorHooks } from "@taskwright/locators";
+} from "@ottie-ai/protocol";
+import type { LocatorHooks } from "@ottie-ai/locators";
 import { ActionFailedError, Locator, locatorOn } from "./locator.js";
 import type { LocatorActionObserver, LocatorActionRecord } from "./locator.js";
 import { callerLocation, markInternal } from "./location.js";
-import type { LocatorOptions as EngineLocatorOptions } from "@taskwright/locators";
+import type { LocatorOptions as EngineLocatorOptions } from "@ottie-ai/locators";
 import type {
   ClickAtOptions,
   CoordinateApi,
@@ -32,7 +32,7 @@ export class DriverUnavailableError extends Error {
   constructor(kind: "web" | "desktop", driverId: string, need: string) {
     super(
       `ctx.${kind} needs the "${driverId}" driver with ${need}(). Load it into the kernel first, ` +
-        `for example ${kind === "web" ? "@taskwright/provider-playwright" : "@taskwright/provider-agent-desktop"}.`,
+        `for example ${kind === "web" ? "@ottie-ai/provider-playwright" : "@ottie-ai/provider-agent-desktop"}.`,
     );
     this.name = "DriverUnavailableError";
   }

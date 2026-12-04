@@ -1,19 +1,19 @@
-# @taskwright/secrets-keychain
+# @ottie-ai/secrets-keychain
 
-Read-only OS keychain secret-store plugin for Taskwright (Threat Model T1). It provides both the ADR-003 `secrets` capability and the ADR-006 `"secrets"` service through the standard configured `createPlugin(context)` factory.
+Read-only OS keychain secret-store plugin for Ottie (Threat Model T1). It provides both the ADR-003 `secrets` capability and the ADR-006 `"secrets"` service through the standard configured `createPlugin(context)` factory.
 
-Store each secret as a generic-password item with service `taskwright` and account equal to its Taskwright secret reference. The service namespace can be changed with `options.service`. Resolution is lazy; the plugin never writes or logs secret values.
+Store each secret as a generic-password item with service `ottie` and account equal to its Ottie secret reference. The service namespace can be changed with `options.service`. Resolution is lazy; the plugin never writes or logs secret values.
 
-Install the package in the project and configure it in `taskwright.config.json`:
+Install the package in the project and configure it in `ottie.config.json`:
 
 ```json
 {
-  "plugins": [{ "package": "@taskwright/secrets-keychain", "options": { "service": "taskwright" } }]
+  "plugins": [{ "package": "@ottie-ai/secrets-keychain", "options": { "service": "ottie" } }]
 }
 ```
 
 Provision entries outside the plugin, for example using Keychain Access on
-macOS or the interactive `secret-tool store --label=Taskwright service taskwright account PORTAL_PASSWORD`
+macOS or the interactive `secret-tool store --label=Ottie service ottie account PORTAL_PASSWORD`
 on Linux. Do not pass secret values as arguments. Linux service and account
 names cannot begin with `-` because they are passed to `secret-tool`.
 
@@ -27,10 +27,10 @@ Linux commands are spawned without a shell. Only the service and reference are a
 
 ## Live integration tests
 
-The native adapter has no keychain-path selector and uses the OS keychain search behavior. The opt-in macOS test creates a uniquely named `taskwright-test-` item in the user's keychain, checks exact resolution, deletes it in a `finally` block and verifies its absence. It does not create a separate keychain or change the search list. Run it only with authorization to write a disposable item:
+The native adapter has no keychain-path selector and uses the OS keychain search behavior. The opt-in macOS test creates a uniquely named `ottie-test-` item in the user's keychain, checks exact resolution, deletes it in a `finally` block and verifies its absence. It does not create a separate keychain or change the search list. Run it only with authorization to write a disposable item:
 
 ```bash
-TASKWRIGHT_TEST_KEYCHAIN=1 pnpm --filter @taskwright/secrets-keychain exec vitest run src/keychain.macos.test.ts
+OTTIE_TEST_KEYCHAIN=1 pnpm --filter @ottie-ai/secrets-keychain exec vitest run src/keychain.macos.test.ts
 ```
 
 The test passed locally on macOS arm64, including deletion and the subsequent missing-entry check. A live Linux Secret Service test has not been run. Default tests inject native-entry/command runners and do not access the user's keychain.

@@ -2,10 +2,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createLocator } from "@taskwright/locators";
-import { formatTckReport, runProviderTck } from "@taskwright/provider-tck";
-import type { TckAdapter } from "@taskwright/provider-tck";
-import type { UiNode } from "@taskwright/protocol";
+import { createLocator } from "@ottie-ai/locators";
+import { formatTckReport, runProviderTck } from "@ottie-ai/provider-tck";
+import type { TckAdapter } from "@ottie-ai/provider-tck";
+import type { UiNode } from "@ottie-ai/protocol";
 import { createPlaywrightProvider } from "./index.js";
 
 interface WebFixtureServer {
@@ -37,7 +37,7 @@ function findNode(root: UiNode, pred: (n: UiNode) => boolean): UiNode | undefine
   return undefined;
 }
 
-describe("@taskwright/provider-playwright browser integration & TCK (PH0-T07)", () => {
+describe("@ottie-ai/provider-playwright browser integration & TCK (PH0-T07)", () => {
   let fixture: WebFixtureServer;
 
   beforeAll(async () => {
@@ -126,7 +126,7 @@ describe("@taskwright/provider-playwright browser integration & TCK (PH0-T07)", 
     try {
       const target = await provider.openPage(fixture.url);
 
-      // Fill form via @taskwright/locators (Playwright-style chained locators).
+      // Fill form via @ottie-ai/locators (Playwright-style chained locators).
       await createLocator(provider, target.id, "id=invoice-number").fill("INV-2026-42");
       await createLocator(provider, target.id, "id=invoice-amount").fill("1250.00");
       await createLocator(provider, target.id, "id=api-secret").fill({
@@ -192,7 +192,7 @@ describe("@taskwright/provider-playwright browser integration & TCK (PH0-T07)", 
       // PNG magic header: 89 50 4E 47
       expect(Array.from(png?.slice(0, 4) ?? [])).toEqual([0x89, 0x50, 0x4e, 0x47]);
 
-      const artifactsDir = process.env["TASKWRIGHT_TEST_ARTIFACTS_DIR"];
+      const artifactsDir = process.env["OTTIE_TEST_ARTIFACTS_DIR"];
       if (artifactsDir && png) {
         mkdirSync(artifactsDir, { recursive: true });
         writeFileSync(join(artifactsDir, "web-fixture-reports.png"), png);

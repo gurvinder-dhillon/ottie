@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import type { PluginConfigEntry } from "@taskwright/protocol";
+import type { PluginConfigEntry } from "@ottie-ai/protocol";
 
 export class PluginChecksumError extends Error {
   constructor(

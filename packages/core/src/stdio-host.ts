@@ -15,7 +15,7 @@ import {
   SecretsResolveResultSchema,
   ServiceCallResultSchema,
   SnapshotResultSchema,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import type {
   ActionRequest,
   ActionResult,
@@ -36,7 +36,7 @@ import type {
   SnapshotResult,
   TargetDescriptor,
   UiNode,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import { PluginVersionMismatchError } from "./checksum.js";
 import { DisposalStack } from "./disposal.js";
 import { terminateProcessTree, terminateProcessTreeSync } from "./process-tree.js";
@@ -69,7 +69,7 @@ export class StdioPluginError extends Error {
 }
 
 /**
- * Hosts an out-of-process Taskwright plugin speaking newline-delimited
+ * Hosts an out-of-process Ottie plugin speaking newline-delimited
  * JSON-RPC 2.0 over stdio (ADR-003).
  */
 export class StdioPluginHost implements AsyncDisposable {

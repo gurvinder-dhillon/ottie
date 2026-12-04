@@ -19,7 +19,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { z } from "@taskwright/sdk";
+import { z } from "@ottie-ai/sdk";
 
 export const REQUIRED_AUTOMATIONS = 10;
 

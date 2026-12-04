@@ -1,12 +1,12 @@
 ---
-title: "From Playwright to Taskwright"
+title: "From Playwright to Ottie"
 ---
 
 <Badge type="info" text="Guide" /> <Badge type="tip" text="PH1-T33" />
 
-# From Playwright to Taskwright
+# From Playwright to Ottie
 
-If you already write Playwright scripts or Playwright tests, you can keep that code. Taskwright runs it inside durable steps, and adds what browser scripts alone don't give you:
+If you already write Playwright scripts or Playwright tests, you can keep that code. Ottie runs it inside durable steps, and adds what browser scripts alone don't give you:
 
 - runs that survive a crash;
 - desktop apps alongside the browser;
@@ -15,9 +15,9 @@ If you already write Playwright scripts or Playwright tests, you can keep that c
 - self-healing (Phase 1);
 - authoring by coding agents through MCP.
 
-## What stays the same, and what Taskwright adds
+## What stays the same, and what Ottie adds
 
-| | Playwright | Taskwright |
+| | Playwright | Ottie |
 | --- | --- | --- |
 | Browser automation | ✅ Playwright | ✅ the same Playwright, as the web driver |
 | Selectors and auto-wait | ✅ | ✅ Playwright's own locators on the web (PH1-T30); one syntax for web **and desktop** |
@@ -33,7 +33,7 @@ If you already write Playwright scripts or Playwright tests, you can keep that c
 
 ```ts
 import type { Page } from "playwright";
-import { workflow, z } from "@taskwright/sdk";
+import { workflow, z } from "@ottie-ai/sdk";
 
 export const submitInvoice = workflow({
   id: "finance.submit-invoice",
@@ -55,26 +55,26 @@ export const submitInvoice = workflow({
 });
 ```
 
-Use the raw page for anything Playwright does. Type secrets through a Taskwright locator, as shown, so the raw page and your code never see them.
+Use the raw page for anything Playwright does. Type secrets through an Ottie locator, as shown, so the raw page and your code never see them.
 
-## 2. Taskwright inside Playwright Test
+## 2. Ottie inside Playwright Test
 
-`@taskwright/playwright-test` adds a `taskwright` fixture to Playwright Test. It's bound to the test's own browser, and it journals each test's run under a stable id. So **a Playwright retry resumes the run** from its last completed step, instead of repeating side effects.
+`@ottie-ai/playwright-test` adds a `ottie` fixture to Playwright Test. It's bound to the test's own browser, and it journals each test's run under a stable id. So **a Playwright retry resumes the run** from its last completed step, instead of repeating side effects.
 
 ```ts
-import { expect, test } from "@taskwright/playwright-test";
+import { expect, test } from "@ottie-ai/playwright-test";
 import { submitInvoice } from "./flows.js";
 
-test("plain Playwright and a durable Taskwright flow in one test", async ({ page, taskwright }) => {
+test("plain Playwright and a durable Ottie flow in one test", async ({ page, ottie }) => {
   await page.goto(portalUrl); // plain Playwright, unchanged
   await expect(page.getByRole("heading", { name: "Invoice Portal" })).toBeVisible();
 
-  const outcome = await taskwright.run(submitInvoice, { portal: portalUrl, invoice: "INV-1" });
+  const outcome = await ottie.run(submitInvoice, { portal: portalUrl, invoice: "INV-1" });
   expect(outcome.status).toBe("completed");
 });
 ```
 
-For desktop steps in the same test, load the agent-desktop driver into `taskwright.kernel`. A working sample project is in `packages/playwright-test/example`, and CI runs it.
+For desktop steps in the same test, load the agent-desktop driver into `ottie.kernel`. A working sample project is in `packages/playwright-test/example`, and CI runs it.
 
 ## 3. Migrating a script, step by step
 
@@ -84,6 +84,6 @@ For desktop steps in the same test, load the agent-desktop driver into `taskwrig
    - with `check` if the target can be queried ("is it already submitted?");
    - with an `idempotencyKey` if the target deduplicates;
    - otherwise with `retry: "never"`, so an interrupted step pauses for a person.
-4. **Replace secret values with `ctx.secrets.ref("NAME")`,** typed through a Taskwright locator.
-5. **Keep Playwright code** inside steps through `page.playwright()`. Move it to Taskwright locators only where you want desktop parity, self-healing or agent authoring.
-6. **Run it with `taskwright run`**, or with `@taskwright/playwright-test` from your existing test suite.
+4. **Replace secret values with `ctx.secrets.ref("NAME")`,** typed through an Ottie locator.
+5. **Keep Playwright code** inside steps through `page.playwright()`. Move it to Ottie locators only where you want desktop parity, self-healing or agent authoring.
+6. **Run it with `ottie run`**, or with `@ottie-ai/playwright-test` from your existing test suite.

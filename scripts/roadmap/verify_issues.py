@@ -14,7 +14,7 @@ out = subprocess.run(
         "issue",
         "list",
         "-R",
-        "gurvinder-dhillon/taskwright",
+        "gurvinder-dhillon/ottie",
         "--state",
         "all",
         "--limit",

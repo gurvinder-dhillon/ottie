@@ -1,6 +1,6 @@
-# @taskwright/core
+# @ottie-ai/core
 
-The Taskwright kernel. It loads plugins in one of two ways:
+The Ottie kernel. It loads plugins in one of two ways:
 
 - in-process (TypeScript);
 - out-of-process over JSON-RPC on stdio (Python or any language), with process-tree cleanup on exit.
@@ -13,9 +13,9 @@ It also exposes three parts of ADR-006:
 - **`kernel.secrets` and `kernel.masker`**: flows hold only secret references, and the driver resolves them when it types (`createDriverSecretResolver`). Every resolved value is masked in logs, events, errors and snapshots, and `scanDirectory` / `assertDirectoryClean` check artifacts for leaks (Threat Model T1).
 
 ```ts
-import { TaskwrightKernel } from "@taskwright/core";
+import { OttieKernel } from "@ottie-ai/core";
 
-await using kernel = new TaskwrightKernel();
+await using kernel = new OttieKernel();
 await kernel.registerPlugin(documentsPlugin);
 await kernel.registerPlugin(invoicePack);
 
@@ -23,6 +23,6 @@ await kernel.activities.run("invoice.read", { path: "invoice.pdf" });
 await kernel.unloadPlugin("community-documents");
 ```
 
-Plugins should depend on `@taskwright/protocol` only. This package is for hosts, tests and tools.
+Plugins should depend on `@ottie-ai/protocol` only. This package is for hosts, tests and tools.
 
 Licence: Apache-2.0.

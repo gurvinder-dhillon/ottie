@@ -4,18 +4,18 @@ title: "Trace Bundle Format"
 
 <Badge type="info" text="Reference" /> <Badge type="tip" text="PH1-T09" />
 
-# Trace Bundle Format (`taskwright-trace/1`)
+# Trace Bundle Format (`ottie-trace/1`)
 
-A trace bundle is a portable record of one run: a folder you can zip, attach to an issue or open in the trace viewer (PH1-T10). Turn it on with `taskwright run --trace`, or with `createRuntime({ trace: { dir } })` in code.
+A trace bundle is a portable record of one run: a folder you can zip, attach to an issue or open in the trace viewer (PH1-T10). Turn it on with `ottie run --trace`, or with `createRuntime({ trace: { dir } })` in code.
 
 ## Layout
 
 ```
-.taskwright/traces/<run id>/
+.ottie/traces/<run id>/
   manifest.json          format, run identity, attempts, summary
   events.jsonl           the run's events; actions carry the flow's file:line:column
   network.jsonl          web requests (metadata only)
-  heals.json             heals the run accepted, with their new fingerprints (for `taskwright fix --apply-heals`)
+  heals.json             heals the run accepted, with their new fingerprints (for `ottie fix --apply-heals`)
   index.html             the trace viewer: open it in a browser
   a1/000-<step>/         one folder per step that ran, per attempt
     <target>.tree.json   the target's UI tree after the step (no refs)
@@ -29,7 +29,7 @@ A trace bundle is a portable record of one run: a folder you can zip, attach to 
 
 ## The viewer
 
-Every bundle has an `index.html` (PH1-T10), refreshed when each attempt ends. Open it from disk with no server or install, or with `taskwright trace <run-id> --open`. It shows:
+Every bundle has an `index.html` (PH1-T10), refreshed when each attempt ends. Open it from disk with no server or install, or with `ottie trace <run-id> --open`. It shows:
 
 - the run's identity, status, attempts, model calls and cost;
 - each step that ran, with its status, duration, code line and heal badges;
@@ -67,11 +67,11 @@ The time-travel viewer is planned to reuse Playwright's ideas (PH1-T10, study on
 
 ## OpenTelemetry
 
-The `trace` service (ADR-006) receives every finished run attempt: the masked events of the attempt, its summary, the run identity and the bundle folder. `@taskwright/trace-otel` implements it with the official `@opentelemetry/api`, and turns each attempt into nested spans:
+The `trace` service (ADR-006) receives every finished run attempt: the masked events of the attempt, its summary, the run identity and the bundle folder. `@ottie-ai/trace-otel` implements it with the official `@opentelemetry/api`, and turns each attempt into nested spans:
 
 - one span for the run;
 - one for each step;
 - one for each action, with the flow's code location;
 - one for each model call, with tokens and cost.
 
-The application chooses the OpenTelemetry SDK and exporter. See [`plugins/trace-otel`](https://github.com/gurvinder-dhillon/taskwright/tree/main/plugins/trace-otel). An exporter that fails never changes a run's outcome.
+The application chooses the OpenTelemetry SDK and exporter. See [`plugins/trace-otel`](https://github.com/gurvinder-dhillon/ottie/tree/main/plugins/trace-otel). An exporter that fails never changes a run's outcome.

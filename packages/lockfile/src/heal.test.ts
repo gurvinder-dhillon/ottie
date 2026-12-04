@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { UiNode } from "@taskwright/protocol";
+import type { UiNode } from "@ottie-ai/protocol";
 import { extractFingerprint, findByFingerprint } from "./index.js";
 
 // PH1-T03: healing rung 1 strategies on UI trees, one mutation at a time.

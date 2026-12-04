@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { PluginManifestSchema } from "@taskwright/protocol";
+import { PluginManifestSchema } from "@ottie-ai/protocol";
 import type {
   ActivityDefinition,
   DefinedPlugin,
@@ -11,7 +11,7 @@ import type {
   SecretStoreProvider,
   ServiceDefinition,
   ServiceLookup,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import { PluginVersionMismatchError } from "./checksum.js";
 import { DisposalStack } from "./disposal.js";
 import type { EventBus } from "./event-bus.js";

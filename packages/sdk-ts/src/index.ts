@@ -1,10 +1,10 @@
 /**
- * The Taskwright TypeScript SDK (`@taskwright/sdk`): write flows with `workflow()` and run them with
+ * The Ottie TypeScript SDK (`@ottie-ai/sdk`): write flows with `workflow()` and run them with
  * `createLocalRuntime()` (or `createRuntime({ kernel })` for full control).
  * @packageDocumentation
  */
-export { formatRunEventsJsonl, newRunId, summarizeRunEvents, z } from "@taskwright/protocol";
-export { ACTION_PERFORM_EVENT, definePlugin } from "@taskwright/protocol";
+export { formatRunEventsJsonl, newRunId, summarizeRunEvents, z } from "@ottie-ai/protocol";
+export { ACTION_PERFORM_EVENT, definePlugin } from "@ottie-ai/protocol";
 export type {
   DefinedPlugin,
   PluginActionDispatchEvent,
@@ -19,9 +19,9 @@ export type {
   SecretRef,
   TargetDescriptor,
   TextOrSecret,
-} from "@taskwright/protocol";
-export type { PauseResolution, RunFilter, RunInfo, RunOutcome } from "@taskwright/journal";
-export { journalExecutorPlugin } from "@taskwright/journal";
+} from "@ottie-ai/protocol";
+export type { PauseResolution, RunFilter, RunInfo, RunOutcome } from "@ottie-ai/journal";
+export { journalExecutorPlugin } from "@ottie-ai/journal";
 export * from "./workflow.js";
 export * from "./ai.js";
 export * from "./locator.js";

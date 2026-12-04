@@ -6,16 +6,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { getExecutor, journalExecutorPlugin } from "@taskwright/journal";
-import { definePlugin } from "@taskwright/protocol";
-import type {
-  ActionRequest,
-  ActionResult,
-  DriverProvider,
-  SnapshotResult,
-  TargetDescriptor,
-} from "@taskwright/protocol";
+import { OttieKernel } from "@ottie-ai/core";
+import { getExecutor, journalExecutorPlugin } from "@ottie-ai/journal";
+import { definePlugin } from "@ottie-ai/protocol";
+import type { ActionRequest, ActionResult, DriverProvider, SnapshotResult, TargetDescriptor } from "@ottie-ai/protocol";
 import { createAuthoringMcpServer } from "./index.js";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -139,7 +133,7 @@ function createFakeWebDriver(): DriverProvider & {
   };
 }
 
-describe("@taskwright/mcp authoring server (PH0-T14)", () => {
+describe("@ottie-ai/mcp authoring server (PH0-T14)", () => {
   it("exposes snapshot, try_step, and run over stdio MCP; enforces T2 allow-list and never journals try_step", async () => {
     const dir = tempDir();
     const dbPath = join(dir, "journal.db");
@@ -156,7 +150,7 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
       "utf8",
     );
 
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     const driver = createFakeWebDriver();
     await kernel.registerPlugin(journalExecutorPlugin({ path: dbPath }));
     await kernel.registerPlugin(definePlugin({ id: "playwright", provides: { driver } }));
@@ -171,11 +165,11 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
     });
 
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "taskwright-mcp-test", version: "0.0.1" });
+    const client = new Client({ name: "ottie-mcp-test", version: "0.0.1" });
 
     try {
       await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
-      expect(client.getServerVersion()?.name).toBe("@taskwright/mcp");
+      expect(client.getServerVersion()?.name).toBe("@ottie-ai/mcp");
 
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name)).toEqual(["snapshot", "try_step", "run", "diagnose_run", "retry_run"]);
@@ -311,7 +305,7 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
           root: {
             ref: "@g0:root",
             role: "window",
-            name: "Taskwright macOS Fixture",
+            name: "Ottie macOS Fixture",
             states: { enabled: true, visible: true, focused: true },
             hasChildren: true,
             children: [
@@ -382,7 +376,7 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
       },
     };
 
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     await kernel.registerPlugin(journalExecutorPlugin({ path: dbPath }));
     await kernel.registerPlugin(definePlugin({ id: "provider-agent-desktop", provides: { driver: desktopDriver } }));
 
@@ -393,7 +387,7 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
     });
 
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "taskwright-mcp-test", version: "0.0.1" });
+    const client = new Client({ name: "ottie-mcp-test", version: "0.0.1" });
 
     try {
       await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -476,11 +470,11 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
       args: [binPath, "--cwd", dir, "--db", dbPath, "--allow-origin", "http://127.0.0.1:4100"],
       stderr: "pipe",
     });
-    const client = new Client({ name: "taskwright-mcp-stdio-test", version: "0.0.1" });
+    const client = new Client({ name: "ottie-mcp-stdio-test", version: "0.0.1" });
 
     try {
       await client.connect(transport);
-      expect(client.getServerVersion()?.name).toBe("@taskwright/mcp");
+      expect(client.getServerVersion()?.name).toBe("@ottie-ai/mcp");
 
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name)).toEqual(["snapshot", "try_step", "run", "diagnose_run", "retry_run"]);

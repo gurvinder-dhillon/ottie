@@ -1,11 +1,11 @@
-# @taskwright/journal
+# @ottie-ai/journal
 
-The Taskwright step journal: the Phase 0 subset of the step execution contract (ADR-004). It runs on Node's built-in `node:sqlite` (Node 22.13 or later) and has no other dependencies.
+The Ottie step journal: the Phase 0 subset of the step execution contract (ADR-004). It runs on Node's built-in `node:sqlite` (Node 22.13 or later) and has no other dependencies.
 
 ```ts
-import { Journal } from "@taskwright/journal";
+import { Journal } from "@ottie-ai/journal";
 
-using journal = new Journal(".taskwright/journal.db");
+using journal = new Journal(".ottie/journal.db");
 const outcome = await journal.run("invoice-INV-1", async (ctx) => {
   const config = await ctx.step("read-config", () => readConfig(), { readOnly: true });
   await ctx.step("post-invoice", () => erp.post(config), { check: () => erp.find("INV-1") ?? undefined });
@@ -58,7 +58,7 @@ Each run has a **lease**, so only one worker runs it at a time:
 `contract/crash-test.mjs` is the ADR-004 contract suite, and every executor must pass it. It kills the process with SIGKILL at 4 points in each of 5 steps, restarts it, runs it again, and counts the real side effects.
 
 ```bash
-pnpm --filter @taskwright/journal test:contract                                     # this journal, strict
+pnpm --filter @ottie-ai/journal test:contract                                     # this journal, strict
 node contract/crash-test.mjs path/to/run.mjs my-executor --allow-conservative-pause # an executor plugin
 ```
 

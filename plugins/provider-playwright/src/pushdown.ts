@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Locator pushdown (ADR-006 §3, PH1-T30): Taskwright selectors resolve through Playwright's own locator engine on
+// Locator pushdown (ADR-006 §3, PH1-T30): Ottie selectors resolve through Playwright's own locator engine on
 // web targets (`getByRole`, `getByText`, test ids), reusing its accessible-name computation, ARIA role mapping and
 // hidden-element rules instead of our snapshot matcher. A selector Playwright has no equivalent for (roles `text`,
 // `window`, `custom`) returns `undefined`, and the locator engine falls back to snapshot matching.
 
 import type { Locator, Page } from "playwright";
-import type { CanonicalRole, ParsedSelector, SelectorSegment, UiNode } from "@taskwright/protocol";
+import type { CanonicalRole, ParsedSelector, SelectorSegment, UiNode } from "@ottie-ai/protocol";
 import { normaliseDomRole } from "./normalise.js";
 
 type AriaRole = Parameters<Page["getByRole"]>[0];

@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { summarizeRunEvents } from "@taskwright/protocol";
-import { TraceBundleWriter } from "@taskwright/trace";
+import { summarizeRunEvents } from "@ottie-ai/protocol";
+import { TraceBundleWriter } from "@ottie-ai/trace";
 import { runCli } from "./cli.js";
 import { runFlowSnapshotTest } from "./commands/test.js";
 
@@ -22,7 +22,7 @@ function makeDir(): string {
   return dir;
 }
 
-describe("taskwright test (PH1-T16)", () => {
+describe("ottie test (PH1-T16)", () => {
   it("runs a flow against a multi-screen recorded snapshot JSON with secret masking and --expect", async () => {
     const dir = makeDir();
     const SECRET = "tw-test-cmd-secret-9c2a";
@@ -148,7 +148,7 @@ describe("taskwright test (PH1-T16)", () => {
 
   it("replays a desktop flow directly against a recorded trace bundle directory", async () => {
     const dir = makeDir();
-    const tracesRoot = join(dir, ".taskwright", "traces");
+    const tracesRoot = join(dir, ".ottie", "traces");
     mkdirSync(tracesRoot, { recursive: true });
 
     const writer = new TraceBundleWriter(tracesRoot, "rec-desktop-1", (s) => s);

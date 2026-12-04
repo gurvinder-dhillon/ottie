@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// `taskwright doctor` (PH1-T43): checks this machine and project, and prints the exact fix for anything missing.
+// `ottie doctor` (PH1-T43): checks this machine and project, and prints the exact fix for anything missing.
 // Node.js 22.13 or later is required (the kernel uses node:sqlite); everything else depends on what you automate, so
 // it is reported as a warning with its fix rather than a failure. The install script ends by running it, and people
 // following the manual install run it themselves.
@@ -34,7 +34,7 @@ export interface DoctorProbes {
   /** Whether Playwright's headless Chromium starts: a description if it does, `undefined` if not. */
   chromium(): Promise<string | undefined>;
   desktopPermissions(): Promise<{ accessibility: string; screenRecording: string } | undefined>;
-  /** The Python SDK's version if `import taskwright` works, `undefined` if Python or the SDK is missing. */
+  /** The Python SDK's version if `import ottie` works, `undefined` if Python or the SDK is missing. */
   pythonSdk(): string | undefined;
   /** Node.js releases (nodejs.org/dist/index.json), `undefined` when offline or not asked (`--offline`). */
   nodeReleases(): Promise<readonly NodeRelease[] | undefined>;
@@ -76,8 +76,8 @@ export function nodeSatisfies(version: string, min: readonly [number, number] = 
   return major > min[0] || (major === min[0] && minor >= min[1]);
 }
 
-const WEB = "@taskwright/provider-playwright";
-const DESKTOP = "@taskwright/provider-agent-desktop";
+const WEB = "@ottie-ai/provider-playwright";
+const DESKTOP = "@ottie-ai/provider-agent-desktop";
 
 /** Runs every check. A `fail` means something required is missing (doctor exits non-zero). */
 export async function runDoctor(p: DoctorProbes): Promise<DoctorCheck[]> {
@@ -107,7 +107,7 @@ export async function runDoctor(p: DoctorProbes): Promise<DoctorCheck[]> {
       ...(update ? { fix: `Update Node.js to ${update} or later: https://nodejs.org (or your package manager)` } : {}),
     });
   }
-  checks.push({ id: "cli", title: "Taskwright CLI", status: "ok", detail: p.cliVersion });
+  checks.push({ id: "cli", title: "Ottie CLI", status: "ok", detail: p.cliVersion });
 
   if (p.hasProjectConfig()) {
     try {
@@ -116,14 +116,14 @@ export async function runDoctor(p: DoctorProbes): Promise<DoctorCheck[]> {
         id: "project",
         title: "Project",
         status: "ok",
-        detail: `taskwright.config.json loads; drivers: ${drivers.length > 0 ? drivers.join(", ") : "none"}`,
+        detail: `ottie.config.json loads; drivers: ${drivers.length > 0 ? drivers.join(", ") : "none"}`,
       });
     } catch (error) {
       checks.push({
         id: "project",
         title: "Project",
         status: "fail",
-        detail: `taskwright.config.json does not load: ${error instanceof Error ? error.message : String(error)}`,
+        detail: `ottie.config.json does not load: ${error instanceof Error ? error.message : String(error)}`,
         fix: "Install the plugins it lists (npm install <package>) or fix the file",
       });
     }
@@ -132,8 +132,8 @@ export async function runDoctor(p: DoctorProbes): Promise<DoctorCheck[]> {
       id: "project",
       title: "Project",
       status: "skip",
-      detail: "no taskwright.config.json here (only needed for `taskwright run`)",
-      fix: "taskwright init",
+      detail: "no ottie.config.json here (only needed for `ottie run`)",
+      fix: "ottie init",
     });
   }
 
@@ -175,7 +175,7 @@ export async function runDoctor(p: DoctorProbes): Promise<DoctorCheck[]> {
       ...(granted
         ? {}
         : {
-            fix: "System Settings > Privacy & Security > Accessibility: allow the terminal or app that runs Taskwright",
+            fix: "System Settings > Privacy & Security > Accessibility: allow the terminal or app that runs Ottie",
           }),
     });
     const screen = permissions?.screenRecording === "granted";
@@ -197,8 +197,8 @@ export async function runDoctor(p: DoctorProbes): Promise<DoctorCheck[]> {
     id: "python-sdk",
     title: "Python SDK",
     status: python ? "ok" : "skip",
-    detail: python ? `taskwright ${python} imports` : "not installed (only needed for flows written in Python)",
-    ...(python ? {} : { fix: "pip install taskwright  (the name is provisional until the alpha)" }),
+    detail: python ? `ottie ${python} imports` : "not installed (only needed for flows written in Python)",
+    ...(python ? {} : { fix: "pip install ottie" }),
   });
   return checks;
 }
@@ -206,7 +206,7 @@ export async function runDoctor(p: DoctorProbes): Promise<DoctorCheck[]> {
 const SYMBOL: Record<DoctorStatus, string> = { ok: "✓", warn: "!", fail: "✗", skip: "-" };
 
 export function formatDoctor(checks: readonly DoctorCheck[]): string[] {
-  const lines = ["taskwright doctor"];
+  const lines = ["ottie doctor"];
   for (const c of checks) {
     lines.push(`  ${SYMBOL[c.status]} ${c.title}: ${c.detail}`);
     if (c.fix && c.status !== "ok") lines.push(`      fix: ${c.fix}`);
@@ -233,7 +233,7 @@ export function machineProbes(
     nodeVersion: process.version,
     platform: process.platform,
     cliVersion: cliPackage.version,
-    hasProjectConfig: () => existsSync(join(cwd, "taskwright.config.json")),
+    hasProjectConfig: () => existsSync(join(cwd, "ottie.config.json")),
     loadProjectDrivers,
     resolvePackage: (name) => resolvePluginPackage(name, cwd),
     async chromium() {
@@ -295,11 +295,11 @@ export function machineProbes(
     pythonSdk() {
       for (const python of process.platform === "win32" ? ["python", "py"] : ["python3", "python"]) {
         try {
-          return execFileSync(
-            python,
-            ["-c", "import importlib.metadata as m, taskwright; print(m.version('taskwright'))"],
-            { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 15_000 },
-          ).trim();
+          return execFileSync(python, ["-c", "import importlib.metadata as m, ottie; print(m.version('ottie'))"], {
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "ignore"],
+            timeout: 15_000,
+          }).trim();
         } catch {
           // try the next name
         }

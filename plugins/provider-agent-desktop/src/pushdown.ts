@@ -4,7 +4,7 @@
 // (`id=`, `role=`, `name=`, `text=`). Selectors `agent-desktop find` cannot express (such as `role=custom` or
 // multi-match chained parents without a native ref) return `undefined` / `false` to fall back to snapshot matching.
 
-import type { CanonicalRole, ParsedSelector, SelectorSegment, UiNode } from "@taskwright/protocol";
+import type { CanonicalRole, ParsedSelector, SelectorSegment, UiNode } from "@ottie-ai/protocol";
 import { normaliseDesktopTree } from "./normalise.js";
 import type { NormaliseContext, RawDesktopNode, RefRegistryEntry } from "./normalise.js";
 
@@ -171,7 +171,7 @@ export function normaliseFindMatches(
 }
 
 /**
- * Verifies Taskwright's exact/substring semantics on `find` matches (for example, `agent-desktop find --text` can
+ * Verifies Ottie's exact/substring semantics on `find` matches (for example, `agent-desktop find --text` can
  * also match ancestor window nodes whose own `name` and `value` do not contain the text).
  */
 export function matchesSegmentLocally(node: UiNode, segment: SelectorSegment): boolean {

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
-import { Journal } from "@taskwright/journal";
-import type { RunFilter, RunInfo, StepInfo } from "@taskwright/journal";
-import type { RunEvent, RunEventSummary } from "@taskwright/protocol";
+import { Journal } from "@ottie-ai/journal";
+import type { RunFilter, RunInfo, StepInfo } from "@ottie-ai/journal";
+import type { RunEvent, RunEventSummary } from "@ottie-ai/protocol";
 import { resolveJournalPath } from "../config.js";
 
 export interface RunListEntry {

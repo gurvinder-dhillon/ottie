@@ -184,7 +184,7 @@ export function renderTraceViewer(data: unknown): string {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta http-equiv="Content-Security-Policy" content="${CSP}" />
-<title>Taskwright trace</title>
+<title>Ottie trace</title>
 <style>
 :root { --bg:#fff; --fg:#1b1f24; --muted:#59636e; --line:#d1d9e0; --panel:#f6f8fa; --ok:#1a7f37; --bad:#cf222e; --warn:#9a6700; --sel:#ddf4ff; --add:#dafbe1; --del:#ffebe9; --chg:#fff8c5; }
 @media (prefers-color-scheme: dark) { :root { --bg:#0d1117; --fg:#e6edf3; --muted:#9198a1; --line:#3d444d; --panel:#151b23; --ok:#3fb950; --bad:#f85149; --warn:#d29922; --sel:#1f3a5f; --add:#12261e; --del:#2d1416; --chg:#2e2a12; } }

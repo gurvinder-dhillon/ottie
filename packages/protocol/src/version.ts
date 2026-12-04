@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const PROTOCOL_VERSION = "0.1.0" as const;
 
-export const PROTOCOL_SCHEMA_BASE_URL = `https://taskwright.dev/schemas/v${PROTOCOL_VERSION}`;
+export const PROTOCOL_SCHEMA_BASE_URL = `https://gurvinder-dhillon.github.io/ottie/schemas/v${PROTOCOL_VERSION}`;
 
 export const SemverSchema = z
   .string()

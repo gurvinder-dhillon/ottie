@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://taskwright.dev/schemas/v0.1.0/kernel-rpc-request.schema.json",
+  "$id": "https://gurvinder-dhillon.github.io/ottie/schemas/v0.1.0/kernel-rpc-request.schema.json",
   "title": "KernelRpcRequest",
   "x-protocol-version": "0.1.0",
   "oneOf": [

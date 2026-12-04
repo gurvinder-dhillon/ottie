@@ -5,7 +5,7 @@
       "url": "http://127.0.0.1:4100",
       "root": {
         "role": "window",
-        "name": "Taskwright Invoice Portal",
+        "name": "Ottie Invoice Portal",
         "children": [
           {
             "role": "textbox",
@@ -44,7 +44,7 @@
       "url": "http://127.0.0.1:4100",
       "root": {
         "role": "window",
-        "name": "Taskwright Invoice Portal",
+        "name": "Ottie Invoice Portal",
         "children": [
           {
             "role": "text",

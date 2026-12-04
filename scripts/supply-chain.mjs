@@ -81,7 +81,7 @@ export function publishableNpmPackages(root = ROOT) {
  */
 export function treeManifest(tarballs) {
   const deps = Object.fromEntries(tarballs.map((t) => [t.name, `file:${t.path}`]));
-  return { name: "taskwright-release-tree", version: "0.0.0", private: true, dependencies: deps, overrides: deps };
+  return { name: "ottie-release-tree", version: "0.0.0", private: true, dependencies: deps, overrides: deps };
 }
 
 /** Lockfile entries of our own packages that did not come from the tarballs: must be empty. */
@@ -178,7 +178,7 @@ async function main() {
     return { name: p.name, version: p.version, path: resolve(join(out, "npm"), basename(file)) };
   });
   console.log(`packed ${tarballs.length} npm packages`);
-  run("uv", ["build", "--package", "taskwright", "--out-dir", join(out, "python")]);
+  run("uv", ["build", "--package", "ottie", "--out-dir", join(out, "python")]);
   const pythonFiles = readdirSync(join(out, "python")).filter((f) => f.endsWith(".whl") || f.endsWith(".tar.gz"));
   const wheel = pythonFiles.find((f) => f.endsWith(".whl"));
   if (!wheel) throw new Error("uv build made no wheel");
@@ -212,7 +212,7 @@ async function main() {
       "scan",
       `dir:${dir}`,
       "--source-name",
-      `taskwright-${ecosystem}`,
+      `ottie-${ecosystem}`,
       "--source-version",
       packages[0]?.version ?? "0.0.0",
       "-q",

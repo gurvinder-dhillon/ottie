@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Taskwright Excel activity pack plugin (PH1-T13, ADR-006 §4).
+// Ottie Excel activity pack plugin (PH1-T13, ADR-006 §4).
 // Thin wrapper over `exceljs` (MIT) providing typed activities (`excel.*`) and direct flow helpers.
 
-import { defineActivity, definePlugin, z } from "@taskwright/protocol";
-import type { DefinedPlugin } from "@taskwright/protocol";
+import { defineActivity, definePlugin, z } from "@ottie-ai/protocol";
+import type { DefinedPlugin } from "@ottie-ai/protocol";
 import {
   appendRows,
   listSheets,

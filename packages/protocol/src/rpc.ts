@@ -78,7 +78,7 @@ export const JsonRpcMessageSchema = z.union([
 export type JsonRpcMessage = z.infer<typeof JsonRpcMessageSchema>;
 
 // ---------------------------------------------------------------------------
-// Taskwright stdio plugin JSON-RPC method contracts (ADR-003)
+// Ottie stdio plugin JSON-RPC method contracts (ADR-003)
 // ---------------------------------------------------------------------------
 
 export const PROTOCOL_METHODS = {
@@ -269,7 +269,7 @@ export const JournalStepCompleteParamsSchema = z.object({
 export const JournalOkResultSchema = z.object({ ok: z.literal(true) });
 
 /**
- * Strongly typed discriminated union of all Taskwright protocol JSON-RPC
+ * Strongly typed discriminated union of all Ottie protocol JSON-RPC
  * requests over stdio.
  */
 export const ProtocolRpcRequestSchema = z.discriminatedUnion("method", [

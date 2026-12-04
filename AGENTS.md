@@ -2,7 +2,7 @@
 
 Instructions for AI coding agents (and humans) working in this repository. Read this before changing anything.
 
-## What Taskwright is
+## What Ottie is
 
 Open source (Apache-2.0), code-first, AI-native RPA. Coding agents write automations as plain TypeScript or Python; a deterministic, durable runtime runs them across web, desktop and APIs; AI is used only to author, to heal a broken step, or for steps that genuinely need judgement. Status: **pre-alpha**. Phase 0 (walking skeleton) is complete, proven by the exit suite in `examples/hybrid-web-desktop`; Phase 1 (developer alpha) is in progress.
 
@@ -36,11 +36,11 @@ If code and docs disagree, stop and raise it; do not silently pick one.
 ```
 packages/   TypeScript packages: protocol (public contracts), core (kernel, hosts, service registry), sdk-ts, journal,
             locators, lockfile, trace, cli, mcp, playwright-test, provider-tck,
-            create-taskwright (`npm create` templates for packs and plugins; placeholder `__name__`)
+            create-ottie (`npm create` templates for packs and plugins; placeholder `__name__`)
 plugins/    First-party plugins on the public contracts: drivers, secrets, model providers, OpenTelemetry export, activity packs
-python/     Python packages: taskwright (the Python SDK) and taskwright-plugin (stdio plugin helper, standard library only)
+python/     Python packages: ottie (the Python SDK) and ottie-plugin (stdio plugin helper, standard library only)
 fixtures/   The web fixture (with UI mutations for healing tests) and the macOS fixture app
-examples/   Tested examples. greetings-pack and notes-driver are generated from the create-taskwright templates: edit
+examples/   Tested examples. greetings-pack and notes-driver are generated from the create-ottie templates: edit
             the template, never the example (`pnpm check:templates`). The others (exit suites, orchestrators,
             python-plugin) are written by hand.
 docs/       VitePress documentation site (Markdown; sidebar in docs/.vitepress/config.mts)
@@ -49,7 +49,7 @@ spikes/     Time-boxed, reproducible experiments for gate spikes; not product co
 .github/    Issue and PR templates, workflows
 ```
 
-The intended layout (including `plugins/` and `fixtures/`) is in ADR-002. Extensions follow ADR-006: services, activities and drivers are all plugins built on the public contracts in `@taskwright/protocol`; the core never needs a change to add one.
+The intended layout (including `plugins/` and `fixtures/`) is in ADR-002. Extensions follow ADR-006: services, activities and drivers are all plugins built on the public contracts in `@ottie-ai/protocol`; the core never needs a change to add one.
 
 ## Spikes (`spikes/`)
 
@@ -66,18 +66,18 @@ A spike answers one question from a `G-Sxx` issue with runnable evidence. Spikes
 ```bash
 pnpm install && pnpm build && pnpm test            # TypeScript packages and examples
 pnpm lint && pnpm typecheck                         # ESLint (no non-null assertions) and tsc
-pnpm check:templates                                # examples/ still match the create-taskwright templates
+pnpm check:templates                                # examples/ still match the create-ottie templates
 pnpm check:packages --pack                          # publish metadata and npm pack contents (after build)
 pnpm test:e2e-create                                # a generated pack and driver install from tarballs and pass
 pnpm docs:api && pnpm check:api                      # regenerate / check the SDK API reference (after build)
 node packages/cli/dist/bin.js doctor                 # check this machine: Node, drivers, Chromium, macOS permissions, Python SDK
-pnpm --filter @taskwright/sdk test:browser          # SDK end to end in Chromium (needs the Playwright browser)
-TASKWRIGHT_MACOS_PHYSICAL=1 pnpm --filter @taskwright/provider-agent-desktop test:macos  # also the coordinate TCK checks (moves the real cursor)
-pnpm --filter @taskwright/sdk test:macos            # SDK library mode and desktop traces against the macOS fixture app (on a Mac)
+pnpm --filter @ottie-ai/sdk test:browser          # SDK end to end in Chromium (needs the Playwright browser)
+OTTIE_MACOS_PHYSICAL=1 pnpm --filter @ottie-ai/provider-agent-desktop test:macos  # also the coordinate TCK checks (moves the real cursor)
+pnpm --filter @ottie-ai/sdk test:macos            # SDK library mode and desktop traces against the macOS fixture app (on a Mac)
 pnpm new pack my-pack                               # new example from a template (or driver-plugin)
 uv sync --all-packages && uv run pytest             # Python tests (--all-packages installs python/*); the Python SDK's
-                                                    # kernel tests (python/taskwright/tests/test_kernel.py) need pnpm build
-uv run python python/taskwright/scripts/generate_protocol.py  # regenerate the Python SDK's protocol models (--check in tests)
+                                                    # kernel tests (python/ottie/tests/test_kernel.py) need pnpm build
+uv run python python/ottie/scripts/generate_protocol.py  # regenerate the Python SDK's protocol models (--check in tests)
 uv run ruff check python scripts                    # Python lint
 node scripts/supply-chain.mjs --out .supply-chain --tools <dir>  # SBOMs, scan, checksums (PH1-T23; --install-tools <dir> first)
 node scripts/clean-local.mjs [--yes]               # list (or remove) test leftovers on this machine (#198)
@@ -85,8 +85,8 @@ python3 scripts/roadmap/gen_roadmap.py              # regenerate the roadmap fro
 node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates
 npx prettier@3.10.1 --check .                       # formatting
 pnpm --filter hybrid-web-desktop build && pnpm --filter hybrid-web-desktop test:exit  # Phase 0 exit suite (macOS part runs on a Mac)
-pnpm --filter phase1-exit build && pnpm --filter phase1-exit test:exit  # Phase 1 exit scoreboard (TASKWRIGHT_EXIT_STRICT=1 proves it)
-pnpm --filter @taskwright/journal test:contract   # ADR-004 contract suite, strict (also part of pnpm test)
+pnpm --filter phase1-exit build && pnpm --filter phase1-exit test:exit  # Phase 1 exit scoreboard (OTTIE_EXIT_STRICT=1 proves it)
+pnpm --filter @ottie-ai/journal test:contract   # ADR-004 contract suite, strict (also part of pnpm test)
 node packages/journal/contract/crash-test.mjs <run.mjs> <label> --allow-conservative-pause  # executor plugins (ADR-004 §9)
 ```
 
@@ -118,7 +118,7 @@ Tests and tools run on a developer's own Mac, so they write nothing outside the 
 - temp folders, removed by the test that made them, also when it fails;
 - the shared caches the repository needs: the pnpm store, the uv cache, Playwright's browsers;
 - the fixture app's single LaunchServices registration (`fixtures/macos-app/build.mjs` keeps one, #196);
-- the desktop lock in `~/.taskwright` while a macOS test runs. macOS tests run agent-desktop with a throwaway `AGENT_DESKTOP_HOME`, so nothing lands in `~/.agent-desktop` (#198);
+- the desktop lock in `~/.ottie` while a macOS test runs. macOS tests run agent-desktop with a throwaway `AGENT_DESKTOP_HOME`, so nothing lands in `~/.agent-desktop` (#198);
 - downloaded tools, such as Syft and Grype, and Grype's database, in the folder you give them.
 
 After removing a worktree, or when a run was killed, run `node scripts/clean-local.mjs` to see what is left, then `node scripts/clean-local.mjs --yes` to remove it. A new test or tool that writes anywhere else needs a reason in its PR.

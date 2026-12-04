@@ -5,7 +5,7 @@
 // its ancestors, its name, its id, its relative position) and accepts the best only if it is both good enough and
 // clearly better than the runner-up. No model is involved.
 
-import type { UiNode } from "@taskwright/protocol";
+import type { UiNode } from "@ottie-ai/protocol";
 import { structuralContext } from "./fingerprint.js";
 import type { LockfileFingerprint } from "./schema.js";
 
@@ -163,7 +163,7 @@ export interface RankedCandidate {
 
 /**
  * Every node with the fingerprint's role, best first, with its structural similarity and whether it is plausible.
- * `taskwright fix` shows these to a person or coding agent, including the ones healing refused (PH1-T11).
+ * `ottie fix` shows these to a person or coding agent, including the ones healing refused (PH1-T11).
  */
 export function rankByStructure(
   root: UiNode,

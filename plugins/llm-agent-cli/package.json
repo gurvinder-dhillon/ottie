@@ -1,16 +1,16 @@
 {
-  "name": "@taskwright/llm-agent-cli",
+  "name": "@ottie-ai/llm-agent-cli",
   "version": "0.0.0",
-  "description": "Model provider plugin for Taskwright AI steps that runs a coding-agent CLI under your own login (Claude Code, Codex, Gemini CLI, Antigravity, opencode, pi, GitHub Copilot CLI, Cursor), for local development (PH1-T17)",
+  "description": "Model provider plugin for Ottie AI steps that runs a coding-agent CLI under your own login (Claude Code, Codex, Gemini CLI, Antigravity, opencode, pi, GitHub Copilot CLI, Cursor), for local development (PH1-T17)",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "plugins/llm-agent-cli"
   },
   "keywords": [
-    "taskwright",
-    "taskwright-plugin",
+    "ottie",
+    "ottie-plugin",
     "llm",
     "coding-agent",
     "rpa",
@@ -34,7 +34,7 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/protocol": "workspace:*"
+    "@ottie-ai/protocol": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -42,8 +42,8 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@taskwright/core": "workspace:*",
-    "@taskwright/journal": "workspace:*",
-    "@taskwright/sdk": "workspace:*"
+    "@ottie-ai/core": "workspace:*",
+    "@ottie-ai/journal": "workspace:*",
+    "@ottie-ai/sdk": "workspace:*"
   }
 }

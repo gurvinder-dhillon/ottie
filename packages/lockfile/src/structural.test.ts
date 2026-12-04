@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { UiNode } from "@taskwright/protocol";
+import type { UiNode } from "@ottie-ai/protocol";
 import { extractFingerprint, findByFingerprint, findByStructure, textSimilarity } from "./index.js";
 
 // PH1-T04 healing rung 2: a seeded mutation set of layout changes. Each case records a fingerprint on a generated form,

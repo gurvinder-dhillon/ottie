@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Thin Temporal Activity adapter (ADR-006 §11): derives a deterministic runId from Temporal's
 // workflowId + workflowExecution.runId + activityId so retries of the same execution resume the
-// same Taskwright journal without repeating side effects, while a new workflow execution with the
-// same workflowId gets a fresh Taskwright runId instead of silently replaying an older result.
+// same Ottie journal without repeating side effects, while a new workflow execution with the
+// same workflowId gets a fresh Ottie runId instead of silently replaying an older result.
 
-import type { Json, Runtime, Workflow, z } from "@taskwright/sdk";
+import type { Json, Runtime, Workflow, z } from "@ottie-ai/sdk";
 
 /** Minimal subset of `@temporalio/activity`'s `Context.current().info`. */
 export interface TemporalActivityInfo {
@@ -13,7 +13,7 @@ export interface TemporalActivityInfo {
   readonly attempt?: number;
 }
 
-export function createTaskwrightActivity<I extends z.ZodType, O extends Json>(
+export function createOttieActivity<I extends z.ZodType, O extends Json>(
   flow: Workflow<I, O>,
   opts: {
     readonly runtime: Runtime;
@@ -33,7 +33,7 @@ export function createTaskwrightActivity<I extends z.ZodType, O extends Json>(
     });
     if (outcome.status !== "completed") {
       const detail = outcome.status === "failed" ? outcome.error : `run paused (${outcome.reason})`;
-      throw new Error(`Taskwright flow "${flow.id}" did not complete: ${detail}`);
+      throw new Error(`Ottie flow "${flow.id}" did not complete: ${detail}`);
     }
     return outcome.result;
   };

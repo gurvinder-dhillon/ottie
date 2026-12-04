@@ -1,5 +1,5 @@
-import { definePlugin, defineService } from "@taskwright/protocol";
-import type { DefinedPlugin, PluginFactoryContext, SecretStoreProvider } from "@taskwright/protocol";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import type { DefinedPlugin, PluginFactoryContext, SecretStoreProvider } from "@ottie-ai/protocol";
 
 export interface EnvSecretStoreOptions {
   /** Environment map to read from (defaults to `process.env`). */
@@ -37,7 +37,7 @@ export function createEnvSecretStore(opts: EnvSecretStoreOptions = {}): SecretSt
 }
 
 /**
- * Creates a `@taskwright/secrets-env` plugin providing both the ADR-003
+ * Creates a `@ottie-ai/secrets-env` plugin providing both the ADR-003
  * `secrets` capability and the ADR-006 `"secrets"` service.
  */
 export function createEnvSecretsPlugin(opts: EnvSecretStoreOptions = {}): DefinedPlugin {
@@ -56,7 +56,7 @@ export function createEnvSecretsPlugin(opts: EnvSecretStoreOptions = {}): Define
   });
 }
 
-/** Standard plugin factory for configured `@taskwright/secrets-env` loading (ADR-003). */
+/** Standard plugin factory for configured `@ottie-ai/secrets-env` loading (ADR-003). */
 export function createPlugin(context?: PluginFactoryContext<EnvSecretStoreOptions>): DefinedPlugin {
   return createEnvSecretsPlugin(context?.options);
 }

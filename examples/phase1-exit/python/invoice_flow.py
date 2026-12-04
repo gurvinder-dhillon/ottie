@@ -14,7 +14,7 @@ import json
 import os
 import sys
 
-from taskwright import Completed, Lockfile, Runtime, workflow
+from ottie import Completed, Lockfile, Runtime, workflow
 
 
 @workflow(id="exit.invoice-entry.py")

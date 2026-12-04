@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import { createPlaywrightProvider } from "@taskwright/provider-playwright";
+import { OttieKernel } from "@ottie-ai/core";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import { createPlaywrightProvider } from "@ottie-ai/provider-playwright";
 import type { Page } from "playwright";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 
@@ -60,9 +60,9 @@ const submitInvoice = workflow({
   },
 });
 
-describe("@taskwright/sdk in a real browser (Playwright)", () => {
+describe("@ottie-ai/sdk in a real browser (Playwright)", () => {
   it("runs a flow against the web fixture, injects the secret in the driver, and never submits twice", async () => {
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     try {
       await kernel.registerPlugin(
         definePlugin({
@@ -108,7 +108,7 @@ describe("@taskwright/sdk in a real browser (Playwright)", () => {
   }, 60_000);
 
   it("runs stock Playwright code inside a durable step: replayed on resume, never submitted twice (PH1-T33)", async () => {
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     try {
       await kernel.registerPlugin(
         definePlugin({

@@ -1,4 +1,4 @@
-import type { ActionRequest, CanonicalRole, SecretRef, TargetDescriptor } from "@taskwright/protocol";
+import type { ActionRequest, CanonicalRole, SecretRef, TargetDescriptor } from "@ottie-ai/protocol";
 
 const ARIA_ROLE_MAP: Readonly<Record<string, CanonicalRole>> = {
   window: "window",
@@ -38,7 +38,7 @@ const ARIA_ROLE_MAP: Readonly<Record<string, CanonicalRole>> = {
 
 /**
  * Maps an HTML tag, optional `<input type>`, and optional explicit ARIA role
- * to a Taskwright `CanonicalRole`.
+ * to an Ottie `CanonicalRole`.
  */
 export function normaliseDomRole(tagName: string, inputType?: string, ariaRole?: string): CanonicalRole {
   if (ariaRole) {
