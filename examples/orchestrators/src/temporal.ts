@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Thin Temporal Activity adapter (ADR-006 §11): derives a deterministic runId from Temporal's
-// workflowId + activityId so Temporal retries resume the same Taskwright journal instead of
-// repeating side effects, and records trigger: { kind: "temporal", id }.
+// workflowId + workflowExecution.runId + activityId so retries of the same execution resume the
+// same Taskwright journal without repeating side effects, while a new workflow execution with the
+// same workflowId gets a fresh Taskwright runId instead of silently replaying an older result.
 
 import type { Json, Runtime, Workflow, z } from "@taskwright/sdk";
 
 /** Minimal subset of `@temporalio/activity`'s `Context.current().info`. */
 export interface TemporalActivityInfo {
-  readonly workflowExecution: { readonly workflowId: string; readonly runId?: string };
+  readonly workflowExecution: { readonly workflowId: string; readonly runId: string };
   readonly activityId: string;
   readonly attempt?: number;
 }
@@ -22,9 +23,10 @@ export function createTaskwrightActivity<I extends z.ZodType, O extends Json>(
 ): (input: z.input<I>) => Promise<O> {
   return async (input: z.input<I>): Promise<O> => {
     const info = opts.getActivityInfo();
-    const triggerId = `${info.workflowExecution.workflowId}/${info.activityId}`;
-    // Same Temporal workflowId + activityId => same Taskwright runId => retries resume safely (ADR-004).
-    const runId = `temporal-${info.workflowExecution.workflowId}-${info.activityId}`;
+    const { workflowId, runId: executionRunId } = info.workflowExecution;
+    const triggerId = `${workflowId}/${executionRunId}/${info.activityId}`;
+    // Include workflowExecution.runId so retries resume safely, while re-runs with the same workflowId run fresh.
+    const runId = `temporal-${workflowId}-${executionRunId}-${info.activityId}`;
     const outcome = await opts.runtime.run(flow, input, {
       runId,
       trigger: { kind: "temporal", id: triggerId },

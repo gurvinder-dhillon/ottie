@@ -19,7 +19,7 @@ members = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["python"]
+testpaths = ["python", "examples/orchestrators/tests"]
 python_files = ["test_*.py"]
 
 [tool.ruff]

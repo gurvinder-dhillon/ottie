@@ -97,11 +97,11 @@ describe("Orchestrator examples in Chromium against web fixture (PH1-T36)", () =
     );
     expect(adkRes.confirmation).toContain("INV-ADK-WEB");
 
-    // 3. Temporal activity + simulated retry (same workflowId + activityId => zero duplicate submission!)
+    // 3. Temporal activity + simulated retry (same workflowId + runId + activityId => zero duplicate submission!)
     const temporalActivity = createTaskwrightActivity(submitInvoiceFlow, {
       runtime,
       getActivityInfo: () => ({
-        workflowExecution: { workflowId: "wf-tmp-1" },
+        workflowExecution: { workflowId: "wf-tmp-1", runId: "exec-web-1" },
         activityId: "act-1",
       }),
     });
@@ -168,7 +168,7 @@ describe("Orchestrator examples in Chromium against web fixture (PH1-T36)", () =
       expect.arrayContaining([
         { kind: "langgraph", id: "lg-thread-1" },
         { kind: "google-adk", id: "adk-session-1" },
-        { kind: "temporal", id: "wf-tmp-1/act-1" },
+        { kind: "temporal", id: "wf-tmp-1/exec-web-1/act-1" },
         { kind: "vercel-workflow", id: "wrun_web_1/step_invoice" },
       ]),
     );
