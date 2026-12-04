@@ -22,6 +22,7 @@ try {
   const server = createAuthoringMcpServer({
     kernel,
     cwd,
+    dbPath,
     allowedOrigins: parsed.values["allow-origin"] ?? [],
     allowedApps: parsed.values["allow-app"] ?? [],
   });

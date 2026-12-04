@@ -178,7 +178,7 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
       expect(client.getServerVersion()?.name).toBe("@taskwright/mcp");
 
       const { tools } = await client.listTools();
-      expect(tools.map((t) => t.name)).toEqual(["snapshot", "try_step", "run"]);
+      expect(tools.map((t) => t.name)).toEqual(["snapshot", "try_step", "run", "diagnose_run", "retry_run"]);
 
       // Threat Model T2: non-allow-listed URL and targetId MUST be rejected.
       const deniedUrl = await client.callTool({ name: "snapshot", arguments: { url: "https://evil.example/secret" } });
@@ -483,7 +483,7 @@ describe("@taskwright/mcp authoring server (PH0-T14)", () => {
       expect(client.getServerVersion()?.name).toBe("@taskwright/mcp");
 
       const { tools } = await client.listTools();
-      expect(tools.map((t) => t.name)).toEqual(["snapshot", "try_step", "run"]);
+      expect(tools.map((t) => t.name)).toEqual(["snapshot", "try_step", "run", "diagnose_run", "retry_run"]);
 
       const denied = await client.callTool({
         name: "snapshot",

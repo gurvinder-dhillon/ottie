@@ -3,8 +3,9 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { generateRunId, loadWorkflowModule } from "@taskwright/cli";
+import { diagnoseRun, generateRunId, loadWorkflowModule, runInput, traceDirFor } from "@taskwright/cli";
 import type { TaskwrightKernel } from "@taskwright/core";
+import { getExecutor } from "@taskwright/journal";
 import { createLocator } from "@taskwright/locators";
 import { z } from "@taskwright/protocol";
 import type { ActionRequest, DriverProvider, TargetDescriptor, UiNode } from "@taskwright/protocol";
@@ -17,8 +18,10 @@ import type { CompactSnapshot } from "./snapshot.js";
 export interface AuthoringMcpOptions extends TargetAllowListOptions {
   /** Kernel with drivers and executor loaded. */
   readonly kernel: TaskwrightKernel;
-  /** Working directory used to resolve relative flow file paths in `run`. */
+  /** Working directory used to resolve relative flow file paths in `run`, `diagnose_run`, and `retry_run`. */
   readonly cwd?: string;
+  /** SQLite journal path used by `diagnose_run` and `retry_run` (default: resolved from `cwd` / `taskwright.config.json`). */
+  readonly dbPath?: string;
   /** Web driver id (default: `"playwright"`). */
   readonly webDriverId?: string;
   /** Desktop driver id (default: `"provider-agent-desktop"`). */
@@ -72,9 +75,26 @@ const RUN_INPUT_SHAPE = {
   exportName: z.string().min(1).optional().describe("Optional named workflow export."),
 };
 
+const DIAGNOSE_RUN_INPUT_SHAPE = {
+  run_id: z.string().min(1).describe("The failed run ID to diagnose."),
+  flow: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Optional path to the flow file (relative to server cwd or absolute) to load its selector lockfile."),
+};
+
+const RETRY_RUN_INPUT_SHAPE = {
+  run_id: z.string().min(1).describe("The failed run ID to re-run with its original journaled input."),
+  flow: z.string().min(1).describe("Path to the patched flow file (relative to server cwd or absolute)."),
+  exportName: z.string().min(1).optional().describe("Optional named workflow export."),
+};
+
 const SnapshotArgsSchema = z.object(SNAPSHOT_INPUT_SHAPE);
 const TryStepArgsSchema = z.object(TRY_STEP_INPUT_SHAPE);
 const RunArgsSchema = z.object(RUN_INPUT_SHAPE);
+const DiagnoseRunArgsSchema = z.object(DIAGNOSE_RUN_INPUT_SHAPE);
+const RetryRunArgsSchema = z.object(RETRY_RUN_INPUT_SHAPE);
 
 export interface AuthoringMcpServer {
   /** The underlying official `@modelcontextprotocol/sdk` `McpServer`. */
@@ -150,6 +170,7 @@ function buildActionRequest(parsed: z.infer<typeof TryStepArgsSchema>): ActionRe
 export function createAuthoringMcpServer(options: AuthoringMcpOptions): AuthoringMcpServer {
   const { kernel } = options;
   const cwd = options.cwd ?? process.cwd();
+  const dbPath = options.dbPath;
   const webDriverId = options.webDriverId ?? "playwright";
   const desktopDriverId = options.desktopDriverId ?? "provider-agent-desktop";
   const allowList = new TargetAllowList(options);
@@ -383,6 +404,58 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
     };
   }
 
+  /**
+   * Returns a thin proxy around `kernel` whose `getDriver` wraps web and desktop drivers with the
+   * session's default-deny `allowList` (Threat Model T2), so `retry_run` can only open allowed URLs
+   * and launch allowed apps.
+   */
+  function allowListedKernel(): TaskwrightKernel {
+    const wrappedDrivers = new WeakMap<DriverProvider, DriverProvider>();
+    const wrapDriver = (driver: DriverProvider | undefined): DriverProvider | undefined => {
+      if (!driver) return undefined;
+      const cached = wrappedDrivers.get(driver);
+      if (cached) return cached;
+      const proxied = new Proxy(driver, {
+        get(target, prop, receiver) {
+          if (prop === "openPage" && isWebCapable(target)) {
+            return async (url?: string): Promise<TargetDescriptor> => {
+              if (url && url !== "about:blank") allowList.assertUrlAllowed(url);
+              return target.openPage(url);
+            };
+          }
+          if (prop === "navigate" && isWebCapable(target) && target.navigate) {
+            const nav = target.navigate.bind(target);
+            return async (targetId: string, url: string): Promise<void> => {
+              allowList.assertUrlAllowed(url);
+              return nav(targetId, url);
+            };
+          }
+          if (prop === "launchApp" && isDesktopCapable(target)) {
+            return async (app: string, opts?: Record<string, unknown>): Promise<TargetDescriptor> => {
+              const appName = typeof opts?.["appName"] === "string" ? opts["appName"] : undefined;
+              allowList.assertAppAllowed(app, appName);
+              return target.launchApp(app, opts);
+            };
+          }
+          const value = Reflect.get(target, prop, receiver);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      wrappedDrivers.set(driver, proxied);
+      return proxied;
+    };
+
+    return new Proxy(kernel, {
+      get(target, prop, receiver) {
+        if (prop === "getDriver") {
+          return (id: string) => wrapDriver(target.getDriver(id));
+        }
+        const value = Reflect.get(target, prop, receiver);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+  }
+
   async function handleRun(args: z.infer<typeof RunArgsSchema>): Promise<CallToolResult> {
     const flow = await loadWorkflowModule(cwd, args.flowFile, args.exportName);
     const runId = args.runId ?? generateRunId();
@@ -397,6 +470,50 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
 
     const payload: Record<string, unknown> = {
       runId,
+      flowId: flow.id,
+      outcome,
+      summary,
+      events,
+    };
+    const safeJson = mask(JSON.stringify(payload));
+    return {
+      content: [{ type: "text", text: safeJson }],
+      structuredContent: JSON.parse(safeJson) as Record<string, unknown>,
+      ...(outcome.status === "failed" ? { isError: true } : {}),
+    };
+  }
+
+  async function handleDiagnoseRun(args: z.infer<typeof DiagnoseRunArgsSchema>): Promise<CallToolResult> {
+    const diagnosis = diagnoseRun({
+      cwd,
+      runId: args.run_id,
+      ...(args.flow ? { flowFile: args.flow } : {}),
+      ...(dbPath ? { dbPath } : {}),
+    });
+    const safeJson = mask(JSON.stringify(diagnosis));
+    return {
+      content: [{ type: "text", text: safeJson }],
+      structuredContent: JSON.parse(safeJson) as Record<string, unknown>,
+    };
+  }
+
+  async function handleRetryRun(args: z.infer<typeof RetryRunArgsSchema>): Promise<CallToolResult> {
+    const existing = await getExecutor(kernel.services).getRun(args.run_id);
+    const originalInput = runInput(cwd, args.run_id, dbPath);
+    const flow = await loadWorkflowModule(cwd, args.flow, args.exportName);
+    const runtime = createRuntime({
+      kernel: allowListedKernel(),
+      ...(existing?.identity?.project ? { project: existing.identity.project } : {}),
+      ...(existing?.identity?.environment ? { environment: existing.identity.environment } : {}),
+      webDriver: webDriverId,
+      desktopDriver: desktopDriverId,
+      trace: { dir: traceDirFor(cwd, dbPath) },
+    });
+    const outcome = await runtime.run(flow, originalInput, { runId: args.run_id });
+    const [summary, events] = await Promise.all([runtime.eventSummary(args.run_id), runtime.events(args.run_id)]);
+
+    const payload: Record<string, unknown> = {
+      runId: args.run_id,
       flowId: flow.id,
       outcome,
       summary,
@@ -452,6 +569,38 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
     async (args) => {
       try {
         return await handleRun(RunArgsSchema.parse(args));
+      } catch (err) {
+        return formatToolError(err);
+      }
+    },
+  );
+
+  mcp.registerTool(
+    "diagnose_run",
+    {
+      description:
+        "Diagnose a failed Taskwright run (same output as `taskwright fix --json`): failed step and action, flow file:line:column, failing screen from the trace, ranked candidate selectors, skipped heals, and hints. Applying heals to the lockfile stays a human-reviewed CLI step (`taskwright fix --apply-heals`, ADR-005 §7) and is not exposed by this server.",
+      inputSchema: DIAGNOSE_RUN_INPUT_SHAPE,
+    },
+    async (args) => {
+      try {
+        return await handleDiagnoseRun(DiagnoseRunArgsSchema.parse(args));
+      } catch (err) {
+        return formatToolError(err);
+      }
+    },
+  );
+
+  mcp.registerTool(
+    "retry_run",
+    {
+      description:
+        "Re-run a failed Taskwright run with the same run ID and its original journaled input after patching the flow, enforced under the server's default-deny target allow-list (only allowed URLs and apps). Completed steps replay from the journal. Applying heals to the lockfile stays a human-reviewed CLI step (`taskwright fix --apply-heals`, ADR-005 §7).",
+      inputSchema: RETRY_RUN_INPUT_SHAPE,
+    },
+    async (args) => {
+      try {
+        return await handleRetryRun(RetryRunArgsSchema.parse(args));
       } catch (err) {
         return formatToolError(err);
       }
