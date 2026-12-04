@@ -14,6 +14,8 @@ export const KERNEL_PROTOCOL_VERSION = "0.1.0";
 
 export const KERNEL_METHODS = {
   HELLO: "kernel/hello",
+  /** Options of one run that live in the kernel: its selector lockfile, for healing (ADR-005). */
+  RUN_CONFIGURE: "run/configure",
   /** A step body threw: the error is recorded (masked) and the step stays unfinished (ADR-004). */
   JOURNAL_STEP_FAILED: "journal/stepFailed",
   JOURNAL_EVENTS: "journal/events",
@@ -39,6 +41,20 @@ export const KernelHelloResultSchema = z.object({
   drivers: z.array(z.string()),
 });
 
+export const RunConfigureParamsSchema = z.object({
+  runId: JournalRunIdSchema,
+  flowId: z.string().min(1),
+  lockfile: z
+    .object({
+      /** The flow's file: its lockfile sits next to it (`invoice.py` -> `invoice.lock.json`, ADR-005 §2.1). */
+      flowPath: z.string().min(1),
+      environment: z.string().min(1).optional(),
+      /** Local development only: record fingerprints and write accepted heals (ADR-005 §7). */
+      update: z.boolean().optional(),
+    })
+    .optional(),
+});
+
 export const JournalStepFailedParamsSchema = z.object({
   runId: JournalRunIdSchema,
   name: JournalStepNameSchema,
@@ -54,6 +70,8 @@ export const KernelRunContextSchema = z.object({
   step: JournalStepNameSchema.optional(),
   /** The client's code location, `file:line:column` (PH1-T09). */
   location: z.string().min(1).optional(),
+  /** Whether the current step declares a post-condition: a heal is only used in such a step (ADR-005 §7). */
+  hasPostCondition: z.boolean().optional(),
 });
 
 export const TargetOpenWebParamsSchema = KernelRunContextSchema.extend({ url: z.string().min(1) });
@@ -113,6 +131,7 @@ const request = <M extends string, P extends z.ZodType>(method: M, params: P) =>
 /** Every request a client may send to the kernel (the `journal/*` methods of the plugin protocol included). */
 export const KernelRpcRequestSchema = z.discriminatedUnion("method", [
   request(KERNEL_METHODS.HELLO, KernelHelloParamsSchema),
+  request(KERNEL_METHODS.RUN_CONFIGURE, RunConfigureParamsSchema),
   request(KERNEL_METHODS.JOURNAL_STEP_FAILED, JournalStepFailedParamsSchema),
   request(KERNEL_METHODS.JOURNAL_EVENTS, JournalEventsParamsSchema),
   request(KERNEL_METHODS.TARGET_OPEN_WEB, TargetOpenWebParamsSchema),

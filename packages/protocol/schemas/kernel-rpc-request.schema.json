@@ -49,6 +49,57 @@
         },
         "method": {
           "type": "string",
+          "const": "run/configure"
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "runId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "flowId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "lockfile": {
+              "type": "object",
+              "properties": {
+                "flowPath": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "environment": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "update": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["flowPath"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["runId", "flowId"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "type": "string",
+          "const": "2.0"
+        },
+        "id": {
+          "type": ["string", "number"]
+        },
+        "method": {
+          "type": "string",
           "const": "journal/stepFailed"
         },
         "params": {
@@ -131,6 +182,9 @@
               "type": "string",
               "minLength": 1
             },
+            "hasPostCondition": {
+              "type": "boolean"
+            },
             "url": {
               "type": "string",
               "minLength": 1
@@ -171,6 +225,9 @@
             "location": {
               "type": "string",
               "minLength": 1
+            },
+            "hasPostCondition": {
+              "type": "boolean"
             },
             "app": {
               "type": "string",
@@ -264,6 +321,9 @@
             "location": {
               "type": "string",
               "minLength": 1
+            },
+            "hasPostCondition": {
+              "type": "boolean"
             },
             "targetId": {
               "type": "string",
@@ -548,6 +608,9 @@
               "type": "string",
               "minLength": 1
             },
+            "hasPostCondition": {
+              "type": "boolean"
+            },
             "targetId": {
               "type": "string",
               "minLength": 1
@@ -608,6 +671,9 @@
               "type": "string",
               "minLength": 1
             },
+            "hasPostCondition": {
+              "type": "boolean"
+            },
             "targetId": {
               "type": "string",
               "minLength": 1
@@ -657,6 +723,9 @@
             "location": {
               "type": "string",
               "minLength": 1
+            },
+            "hasPostCondition": {
+              "type": "boolean"
             },
             "targetId": {
               "type": "string",

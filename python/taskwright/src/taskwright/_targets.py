@@ -63,9 +63,15 @@ def caller_location() -> str | None:
 class _RunScope:
     """Which run and step actions belong to, so the kernel records them as run events."""
 
-    def __init__(self, run_id: str | None, current_step: Callable[[], str | None]) -> None:
+    def __init__(
+        self,
+        run_id: str | None,
+        current_step: Callable[[], str | None],
+        has_post_condition: Callable[[], bool] = lambda: False,
+    ) -> None:
         self.run_id = run_id
         self.current_step = current_step
+        self.has_post_condition = has_post_condition
 
     def context(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
@@ -74,6 +80,8 @@ class _RunScope:
         step = self.current_step()
         if step:
             out["step"] = step
+            # A heal is only used in a step that declares a post-condition (ADR-005 §7).
+            out["hasPostCondition"] = self.has_post_condition()
         location = caller_location()
         if location:
             out["location"] = location

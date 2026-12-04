@@ -243,3 +243,28 @@ def test_the_runtime_closes_its_kernel() -> None:
     with Runtime(transport=kernel):
         pass
     assert kernel.closed
+
+
+def test_a_lockfile_is_configured_for_the_run_and_actions_say_whether_the_step_can_heal() -> None:
+    from taskwright import Lockfile
+
+    @workflow(id="t.heal")
+    def healing(ctx, _data):
+        page = ctx.web.open("https://portal.test")
+        ctx.step("plain", lambda _s: page.locator("id=a").click() or 1, read_only=True)
+        return ctx.step("checked", lambda _s: page.locator("id=b").click() or 2, post_condition=lambda r: r == 2)
+
+    kernel = ScriptedKernel()
+    assert runtime(kernel).run(healing, {}, run_id="h1", lockfile=True) == Completed("h1", 2, False)
+    configured = kernel.params("run/configure")[0]
+    assert configured["flowId"] == "t.heal" and configured["lockfile"]["update"] is False
+    assert configured["lockfile"]["flowPath"].endswith("test_runtime.py")  # next to the flow's own file
+    plain, checked = kernel.params("locator/perform")
+    assert plain["hasPostCondition"] is False and checked["hasPostCondition"] is True
+
+    other = ScriptedKernel()
+    runtime(other).run(healing, {}, run_id="h2", lockfile=Lockfile(flow_path="/tmp/x/invoice.py", update=True))
+    assert other.params("run/configure")[0]["lockfile"] == {"flowPath": "/tmp/x/invoice.py", "update": True}
+    none = ScriptedKernel()
+    runtime(none).run(healing, {}, run_id="h3")
+    assert "run/configure" not in none.methods()  # without a lockfile, nothing is configured
