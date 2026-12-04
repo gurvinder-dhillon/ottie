@@ -155,7 +155,7 @@ describe("ottie doctor (PH1-T43)", () => {
     const text = await capture(["doctor", "--offline"], project);
     expect(text.code).toBe(0);
     expect(text.text).toMatch(/^ottie doctor\n {2}✓ Node\.js: v\d+/);
-  });
+  }, 60_000); // it starts headless Chromium twice: seconds on a CI runner, beyond the 5 s default
 
   it("exits 1 when the project's plugins cannot be loaded", async () => {
     const project = mkdtempSync(join(tmpdir(), "tw-doctor-"));

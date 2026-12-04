@@ -37,12 +37,13 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const centre = (b: Rect | undefined) => {
-  if (!b) throw new Error("no bounds");
+const centre = (b: Rect | undefined, what = "element") => {
+  if (!b) throw new Error(`the driver reported no bounds for the ${what}`);
   return { x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h / 2) };
 };
 
 interface Shots {
+  region: Rect;
   form: Uint8Array;
   page: Uint8Array;
   boxes: Record<string, Rect>;
@@ -63,7 +64,7 @@ const byCoordinates = workflow({
       }
       const submit = await page.locator("role=button[name='Submit Invoice']").boundingBox();
 
-      const n = centre(boxes["invoice-number"]);
+      const n = centre(boxes["invoice-number"], "invoice number");
       await page.typeAt(n.x, n.y, input.invoice);
       const a = centre(boxes["invoice-amount"]);
       // A secret typed into an ordinary text field: the driver must hide that field in screenshots too.
@@ -71,13 +72,18 @@ const byCoordinates = workflow({
       const s = centre(boxes["api-secret"]);
       await page.typeAt(s.x, s.y, ctx.secrets.ref("PORTAL_API_SECRET"));
 
-      const form: Rect = { x: 0, y: 0, w: 960, h: 200 }; // the form's row of fields
+      // The region around the fields, from their real bounds: fonts, and so the layout, differ between macOS and Linux.
+      const all = Object.values(boxes);
+      const right = Math.ceil(Math.max(...all.map((b) => b.x + b.w)) + 10);
+      const bottom = Math.ceil(Math.max(...all.map((b) => b.y + b.h)) + 10);
+      const form: Rect = { x: 0, y: 0, w: right, h: bottom };
       shots = {
+        region: form,
         form: await page.screenshot({ region: form, mask: [page.locator("id=invoice-number")] }),
         page: await page.screenshot(),
         boxes,
       };
-      const b = centre(submit);
+      const b = centre(submit ?? undefined, "Submit button");
       await page.clickAt(b.x, b.y);
       return String(await page.locator("role=text[name='Invoice Submitted']").read());
     });
@@ -101,12 +107,12 @@ describe("@ottie-ai/sdk coordinate actions and screenshots in a real browser (PH
       const runtime = createRuntime({ kernel });
 
       const outcome = await runtime.run(byCoordinates, { portal: fixture.url, invoice: "INV-XY-1" }, { runId: "xy-1" });
-      expect(outcome).toMatchObject({ status: "completed", result: "Invoice Submitted" });
+      expect(outcome, JSON.stringify(outcome)).toMatchObject({ status: "completed", result: "Invoice Submitted" });
       expect(fixture.submissions).toHaveLength(1);
       expect(fixture.submissions[0]).toMatchObject({ invoiceNumber: "INV-XY-1", amount: SECRET, apiSecret: SECRET });
 
-      const { form, page, boxes } = shots as Shots;
-      expect(pngSize(form)).toEqual({ width: 960, height: 200 }); // the region, at one pixel per CSS pixel
+      const { region, form, page, boxes } = shots as Shots;
+      expect(pngSize(form)).toEqual({ width: region.w, height: region.h }); // the region, at one pixel per CSS pixel
       const black = [0, 0, 0, 255];
       const at = (png: Uint8Array, b: Rect | undefined) => {
         const c = centre(b);
