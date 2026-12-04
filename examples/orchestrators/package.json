@@ -18,5 +18,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --exclude 'src/**/*.browser.test.ts'",
     "test:browser": "vitest run src/orchestrators.browser.test.ts"
+  },
+  "devDependencies": {
+    "@google/adk": "2.5.0",
+    "@langchain/langgraph": "1.7.5",
+    "@workflow/core": "5.8.0"
   }
 }

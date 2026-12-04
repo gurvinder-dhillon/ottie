@@ -9,6 +9,7 @@ import type { Json, Runtime, Workflow, z } from "@taskwright/sdk";
 export interface AdkToolContext {
   readonly invocationId?: string;
   readonly sessionId?: string;
+  readonly invocationContext?: { readonly session?: { readonly id?: string } };
 }
 
 /** Shape compatible with Google ADK's `FunctionTool` (TypeScript `@google/adk`). */
@@ -26,7 +27,7 @@ export function taskwrightTool<I extends z.ZodType, O extends Json>(
     name: opts.name ?? flow.id.replace(/[^a-z0-9_]/gi, "_"),
     description: flow.description ?? `Run Taskwright workflow ${flow.id}`,
     async execute(args: z.input<I>, context?: AdkToolContext): Promise<O> {
-      const triggerId = context?.sessionId ?? context?.invocationId;
+      const triggerId = context?.invocationContext?.session?.id ?? context?.sessionId ?? context?.invocationId;
       const outcome = await opts.runtime.run(flow, args, {
         runId: newRunId(),
         trigger: { kind: "google-adk", ...(triggerId !== undefined ? { id: triggerId } : {}) },
