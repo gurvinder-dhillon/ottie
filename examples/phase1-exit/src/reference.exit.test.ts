@@ -9,7 +9,7 @@ import {
   windowsEvidence,
 } from "./reference.js";
 import type { Target } from "./reference.js";
-import { pythonSdkAvailable } from "./python.js";
+import { onPath, pythonSdkAvailable } from "./python.js";
 
 // E1: all ten reference automations pass on their target OS in both the TypeScript and the Python SDK.
 
@@ -37,9 +37,13 @@ describe("E1 reference automations", () => {
       for (const target of automation.targets) {
         const check = `${automation.id}/${sdk}/${target}`;
         it(check, (ctx) => {
-          if (sdk === "py" && !pythonSdkAvailable()) {
-            pending(ctx, "E1", check, "the Python SDK does not exist yet (PH1-T01, #49)");
-            return;
+          if (sdk === "py") {
+            // The SDK is part of the repository since PH1-T01: if it is missing, that is a failure, not a pending check.
+            expect(pythonSdkAvailable(), "python/taskwright is missing").toBe(true);
+            if (!onPath("uv")) {
+              pending(ctx, "E1", check, "uv is not installed (the Python SDK's tests run with uv)");
+              return;
+            }
           }
           const place = placeFor(target as Target);
           if (place === "windows-evidence") {

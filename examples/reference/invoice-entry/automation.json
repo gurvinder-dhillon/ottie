@@ -4,6 +4,6 @@
   "targets": ["web"],
   "tests": {
     "ts": ["pnpm", "--filter", "reference-automations", "exec", "vitest", "run", "invoice-entry/ts/flow.test.ts"],
-    "py": ["uv", "run", "pytest", "examples/reference/invoice-entry/python/test_flow.py"]
+    "py": ["uv", "run", "--all-packages", "pytest", "examples/reference/invoice-entry/python/test_flow.py"]
   }
 }

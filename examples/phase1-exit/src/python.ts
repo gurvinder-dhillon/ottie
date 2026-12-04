@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Whether the Python SDK (PH1-T01) exists in this checkout: the `taskwright` client package under python/.
+// The Python SDK (PH1-T01) in the exit checks: where it is, and how to run a Python flow on the repository's kernel.
 
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REPO_ROOT } from "./exit.js";
 
-/** The Python SDK's package folder, once PH1-T01 adds it. */
+/** The Python SDK's package folder (PH1-T01). */
 export const PYTHON_SDK_DIR = join(REPO_ROOT, "python", "taskwright");
 
 export function pythonSdkAvailable(): boolean {
@@ -48,6 +48,8 @@ export async function runPythonFlow(url: string, variants: readonly string[]): P
       "uv",
       [
         "run",
+        // Installs the workspace's Python packages (the SDK) first, so this works without a prior `uv sync`.
+        "--all-packages",
         "python",
         join(REPO_ROOT, "examples", "phase1-exit", "python", "invoice_flow.py"),
         project,

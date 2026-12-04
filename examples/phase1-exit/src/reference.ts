@@ -9,7 +9,7 @@
 //     "targets": ["web", "macos"],                       // where it must pass: web | macos | windows | linux
 //     "tests": {                                          // commands, as argument arrays (never run through a shell)
 //       "ts": ["pnpm", "--filter", "reference-invoice-entry", "test"],
-//       "py": ["uv", "run", "pytest", "examples/reference/invoice-entry/python"]
+//       "py": ["uv", "run", "--all-packages", "pytest", "examples/reference/invoice-entry/python"]
 //     }
 //   }
 //

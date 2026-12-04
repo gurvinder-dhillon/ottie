@@ -73,8 +73,8 @@ describe("E2 healing: mutated fixture UIs (Python SDK), and parity with TypeScri
   let unavailable: string | undefined;
 
   beforeAll(async () => {
-    if (!pythonSdkAvailable()) unavailable = "the Python SDK does not exist yet (PH1-T01, #49)";
-    else if (!existsSync(KERNEL_BIN)) unavailable = `the kernel is not built (${KERNEL_BIN})`;
+    expect(pythonSdkAvailable(), "python/taskwright is missing").toBe(true); // part of the repository since PH1-T01
+    if (!existsSync(KERNEL_BIN)) unavailable = `the kernel is not built (${KERNEL_BIN})`;
     else if (!onPath("uv")) unavailable = "uv is not installed (the Python SDK runs with uv)";
     else results = await runPythonFlow(fixture.url, MUTATIONS.map((m) => m.variant));
   }, 300_000);
