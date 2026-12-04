@@ -30,6 +30,33 @@ export const submitInvoice = workflow({
 
 ## Functions
 
+### aiRequest
+
+The request an AI step sends: the same for both SDKs, so Python and TypeScript ask the model the same thing. The
+input and instructions are not masked yet; `callModel` masks them.
+
+```ts
+function aiRequest(
+  kind: AiStepKind,
+  options: {
+    input: string | Json;
+    instructions?: string;
+    model?: string;
+    maxOutputTokens?: number;
+  },
+  schema: Record<string, unknown>,
+): LlmGenerateRequest;
+```
+
+### callModel
+
+One model call for step `step`: checks there is a provider and budget left, masks the request, calls the `llm`
+service, and records `model.called` (counted, with tokens and cost) or `model.failed` (not counted).
+
+```ts
+function callModel(deps: ModelCallDeps, step: string, request: LlmGenerateRequest): Promise<LlmGenerateResult>;
+```
+
 ### childRunId
 
 The run id `ctx.callFlow(name, …)` gives the child of `parentRunId`.
@@ -406,14 +433,8 @@ interface ActiveStep {
 ### AiDeps
 
 ```ts
-interface AiDeps {
-  readonly services: ServiceLookup;
-  readonly mask: (text: string) => string;
+interface AiDeps extends ModelCallDeps {
   readonly step: FlowContext["step"];
-  readonly recordEvent: (event: RunEventInput) => Promise<unknown>;
-  /** Model calls this run has made so far, over all its attempts. */
-  readonly modelCalls: () => Promise<number>;
-  readonly budget: number;
 }
 ```
 
@@ -678,6 +699,21 @@ interface LockfileOptions {
 }
 ```
 
+### ModelCallDeps
+
+What one model call needs from its host: the TypeScript runtime, or the kernel serving the Python SDK.
+
+```ts
+interface ModelCallDeps {
+  readonly services: ServiceLookup;
+  readonly mask: (text: string) => string;
+  readonly recordEvent: (event: RunEventInput) => Promise<unknown>;
+  /** Model calls this run has made so far, over all its attempts. */
+  readonly modelCalls: () => Promise<number>;
+  readonly budget: number;
+}
+```
+
 ### PackagePluginConfigEntry
 
 ```ts
@@ -867,6 +903,12 @@ interface WorkflowDefinition<I extends z.ZodType, O extends Json> {
 ```
 
 ## Types
+
+### AiStepKind
+
+```ts
+type AiStepKind = "extract" | "classify";
+```
 
 ### LocalDriverFactory
 

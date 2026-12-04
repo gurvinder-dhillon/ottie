@@ -42,6 +42,27 @@ with Runtime(project="acme-finance", cwd="path/to/project") as runtime:
 
 The Phase 1 exit suite runs the same mutated pages through both SDKs, and checks that they heal the same way (parity).
 
+## AI steps
+
+`ctx.ai.extract` and `ctx.ai.classify` make one model call each, through the project's model provider (`@taskwright/llm-ai-sdk`, or `@taskwright/llm-agent-cli` for local development). The answer is validated with Pydantic:
+
+```python
+class Invoice(BaseModel):
+    number: str
+    total: float
+
+
+invoice = ctx.ai.extract("read-invoice", input=email_text, schema=Invoice, min_confidence=0.8)
+print(invoice.data.number, invoice.confidence)  # invoice.data is an Invoice
+route = ctx.ai.classify("route", input=email_text, labels=["invoice", "complaint", "other"])
+```
+
+- **In the kernel:** the call happens there, which keeps the provider's key, masks the input, and limits the run to `modelCallBudget` calls.
+- **Journaled:** each step is journaled, so a resumed run never pays for the call again.
+- **Counted:** each call is a `model.called` event with its tokens.
+
+See the guide [AI steps and model providers](../../docs/guides/ai-steps.md).
+
 ## Library mode
 
 Drive one page or app from any Python code, with no runtime, journal or project. Each one gets a private kernel, which stops when you leave the `with` block:
@@ -121,7 +142,8 @@ Done so far:
 - web and desktop targets, locators and secret references;
 - Pydantic inputs, and protocol models generated from the JSON Schemas;
 - library mode;
-- healing, with parity against the TypeScript SDK.
+- healing, with parity against the TypeScript SDK;
+- AI steps (`ctx.ai.extract`, `ctx.ai.classify`) with Pydantic models.
 
 Still to come: a one-line install script (PH1-T43).
 

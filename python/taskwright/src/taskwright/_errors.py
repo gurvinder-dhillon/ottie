@@ -52,11 +52,42 @@ class PostConditionError(TaskwrightError):
         self.step = step
 
 
+class LlmUnavailableError(KernelError):
+    """An AI step needs a model provider, and the project configures none (see the AI steps guide)."""
+
+
+class ModelCallBudgetError(KernelError):
+    """The run has made as many model calls as its ``modelCallBudget`` allows; the step did not call the model."""
+
+
+class AiOutputError(TaskwrightError):
+    """The model's answer does not match the step's schema. The call is still counted."""
+
+    def __init__(self, step: str, issues: list[str]) -> None:
+        super().__init__(f'the model\'s answer for step "{step}" does not match the schema: {"; ".join(issues)}')
+        self.step = step
+        self.issues = issues
+
+
+class LowConfidenceError(TaskwrightError):
+    """The model's confidence is below the step's ``min_confidence``."""
+
+    def __init__(self, step: str, confidence: float, min_confidence: float) -> None:
+        super().__init__(
+            f'the model\'s confidence for step "{step}" is {confidence}, below the minimum of {min_confidence}'
+        )
+        self.step = step
+        self.confidence = confidence
+        self.min_confidence = min_confidence
+
+
 _BY_CODE: dict[str, type[KernelError]] = {
     "LOCATOR_TIMEOUT": LocatorTimeoutError,
     "STRICT_MODE_VIOLATION": StrictModeViolationError,
     "ACTION_FAILED": ActionFailedError,
     "DRIVER_UNAVAILABLE": DriverUnavailableError,
+    "LLM_UNAVAILABLE": LlmUnavailableError,
+    "MODEL_CALL_BUDGET": ModelCallBudgetError,
 }
 
 

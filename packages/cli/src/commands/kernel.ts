@@ -16,6 +16,7 @@ import type { Readable, Writable } from "node:stream";
 import { Journal, createJournalRpcHandler } from "@taskwright/journal";
 import { LocatorTimeoutError, StrictModeViolationError, createLocator } from "@taskwright/locators";
 import {
+  AiGenerateParamsSchema,
   JournalEventsParamsSchema,
   JournalStepFailedParamsSchema,
   KERNEL_METHODS,
@@ -31,9 +32,16 @@ import {
 import type { DriverProvider, KernelErrorCode, TargetDescriptor } from "@taskwright/protocol";
 import { TaskwrightKernel } from "@taskwright/core";
 import { z } from "@taskwright/protocol";
-import { RunHealer } from "@taskwright/sdk";
+import {
+  AiProviderMissingError,
+  DEFAULT_MODEL_CALL_BUDGET,
+  ModelCallBudgetError,
+  RunHealer,
+  aiRequest,
+  callModel,
+} from "@taskwright/sdk";
 import { resolve } from "node:path";
-import { resolveJournalPath } from "../config.js";
+import { resolveJournalPath, resolveRunScope } from "../config.js";
 import { loadConfiguredPlugins } from "../plugins.js";
 import { createLocalKernel } from "./run.js";
 
@@ -99,6 +107,9 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
   const targets = new Map<string, OpenTarget>();
   /** Healing per run (ADR-005), when the client configured a lockfile with `run/configure`. */
   const healers = new Map<string, RunHealer>();
+  // The project's `modelCallBudget` setting (PH1-T17); library mode has no project, so the default.
+  const modelCallBudget =
+    (options.library ? undefined : resolveRunScope(options.cwd).modelCallBudget) ?? DEFAULT_MODEL_CALL_BUDGET;
   const webId = options.webDriver ?? "playwright";
   const desktopId = options.desktopDriver ?? "provider-agent-desktop";
 
@@ -273,6 +284,36 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
         const node = await locator.resolve();
         return { text: mask(String(node.value ?? node.name ?? "")) };
       });
+    },
+    [KERNEL_METHODS.AI_GENERATE]: async (p) => {
+      const params = AiGenerateParamsSchema.parse(p);
+      const request = aiRequest(
+        params.kind,
+        {
+          input: params.input,
+          ...(params.instructions !== undefined ? { instructions: params.instructions } : {}),
+          ...(params.model !== undefined ? { model: params.model } : {}),
+          ...(params.maxOutputTokens !== undefined ? { maxOutputTokens: params.maxOutputTokens } : {}),
+        },
+        params.schema,
+      );
+      try {
+        return await callModel(
+          {
+            services: kernel.services,
+            mask,
+            recordEvent: async (event) => journal.recordEvent(params.runId, event),
+            modelCalls: async () => journal.eventSummary(params.runId).model_calls,
+            budget: modelCallBudget,
+          },
+          params.step,
+          request,
+        );
+      } catch (error) {
+        if (error instanceof AiProviderMissingError) throw new KernelError("LLM_UNAVAILABLE", error.message);
+        if (error instanceof ModelCallBudgetError) throw new KernelError("MODEL_CALL_BUDGET", error.message);
+        throw error;
+      }
     },
     [KERNEL_METHODS.LOCATOR_COUNT]: async (p) => {
       const params = LocatorParamsSchema.parse(p);
