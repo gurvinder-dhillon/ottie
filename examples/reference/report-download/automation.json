@@ -1,0 +1,9 @@
+{
+  "id": "report-download",
+  "title": "Export and parse a monthly finance report from a web portal",
+  "targets": ["web"],
+  "tests": {
+    "ts": ["pnpm", "--filter", "reference-automations", "exec", "vitest", "run", "report-download/ts/flow.test.ts"],
+    "py": ["uv", "run", "pytest", "examples/reference/report-download/python/test_flow.py"]
+  }
+}

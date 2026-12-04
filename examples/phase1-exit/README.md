@@ -8,7 +8,7 @@ The exit criterion, from the roadmap:
 
 | Criterion | Test | Today |
 | --- | --- | --- |
-| **E1** Ten reference automations, TypeScript and Python, on their target OS | `src/reference.exit.test.ts` | pending: PH1-T19 (#36), Python SDK PH1-T01 (#49) |
+| **E1** Ten reference automations, TypeScript and Python, on their target OS | `src/reference.exit.test.ts` | **Passes in both SDKs (PH1-T19).** All 10 automations in `examples/reference/` run in TypeScript and Python (`20/20` checks) |
 | **E2** Mutated fixture UIs recovered by healing rungs 1–2, post-conditions passing; ambiguous and removed elements never healed | `src/healing.exit.test.ts`, with the Python flow in `python/invoice_flow.py` | **Passes in both SDKs.** The six mutations of `fixtures/web` run through TypeScript and Python, and each Python result must match TypeScript's (parity: same outcome, same heal strategy) |
 | **E3** Clean installs from npm and PyPI, on Linux, macOS and Windows | `src/install.exit.test.ts` | pending: release PH1-T21 (#37), name PH1-T26 (#97) |
 

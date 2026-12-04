@@ -1,0 +1,9 @@
+{
+  "id": "vendor-compliance-check",
+  "title": "Verify vendor compliance records in a lookup portal",
+  "targets": ["web"],
+  "tests": {
+    "ts": ["pnpm", "--filter", "reference-automations", "exec", "vitest", "run", "vendor-compliance-check/ts/flow.test.ts"],
+    "py": ["uv", "run", "pytest", "examples/reference/vendor-compliance-check/python/test_flow.py"]
+  }
+}

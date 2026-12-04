@@ -11,6 +11,7 @@ on:
       - "plugins/provider-playwright/**"
       - "examples/hybrid-web-desktop/**"
       - "examples/phase1-exit/**"
+      - "examples/reference/**"
       - "python/taskwright/**"
       - "examples/orchestrators/**"
       - "examples/python-plugin/**"

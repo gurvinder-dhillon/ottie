@@ -1,0 +1,9 @@
+{
+  "id": "invoice-entry",
+  "title": "Enter an invoice in the web portal with secret auth and post-condition",
+  "targets": ["web"],
+  "tests": {
+    "ts": ["pnpm", "--filter", "reference-automations", "exec", "vitest", "run", "invoice-entry/ts/flow.test.ts"],
+    "py": ["uv", "run", "pytest", "examples/reference/invoice-entry/python/test_flow.py"]
+  }
+}

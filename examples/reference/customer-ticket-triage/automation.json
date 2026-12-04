@@ -1,0 +1,9 @@
+{
+  "id": "customer-ticket-triage",
+  "title": "Triage and assign high-priority support tickets in a web queue",
+  "targets": ["web"],
+  "tests": {
+    "ts": ["pnpm", "--filter", "reference-automations", "exec", "vitest", "run", "customer-ticket-triage/ts/flow.test.ts"],
+    "py": ["uv", "run", "pytest", "examples/reference/customer-ticket-triage/python/test_flow.py"]
+  }
+}
