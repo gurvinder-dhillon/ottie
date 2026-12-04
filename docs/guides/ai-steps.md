@@ -137,7 +137,34 @@ const recordedLlm = definePlugin({
 
 Taskwright's own tests do the same: the SDK with recorded answers, and each provider with recorded HTTP responses.
 
+## Try it with your coding agent (local development)
+
+To try AI steps on your laptop without an API key, `@taskwright/llm-agent-cli` runs a coding-agent CLI you are already logged in to:
+
+```json
+{
+  "plugins": [{ "package": "@taskwright/llm-agent-cli", "options": { "agent": "claude-code", "model": "haiku" } }]
+}
+```
+
+| `agent` | Runs | How it is kept to answering only | Checked |
+| --- | --- | --- | --- |
+| `claude-code` | `claude -p --output-format json --json-schema …` | `--tools ""`, `--strict-mcp-config`, `--no-session-persistence` | `claude --help`; flags accepted live (the call stopped at an expired login) |
+| `codex` | `codex exec --output-schema … -o …` | `--sandbox read-only`, `--ephemeral` | Codex docs only |
+| `gemini` | `gemini -p … --output-format json` | `--approval-mode default` (no tool runs without a person) | Gemini CLI docs only |
+| `antigravity` | `agy --print … --output-format json --json-schema …` | `--mode plan`, `--disable-slash-commands` | live call, 2026-12-03 |
+| `opencode` | `opencode run --format json` | `--agent plan` (the built-in agent without edits) | live call, 2026-12-03 |
+| `pi` | `pi -p` | `--no-tools`, `--no-session`, no extensions, skills, MCP or context files | live call, 2026-12-03 |
+| `copilot` | `copilot -p … -s` | `--available-tools ""`, no custom instructions or built-in MCP servers, `--no-ask-user` | live call, 2026-12-03 |
+| `cursor` | `cursor-agent -p --output-format json` | no `--force`, so no file changes are applied | not checked: Cursor's docs could not be read |
+| `custom` | any `command` and `args` (`{prompt}` is replaced, otherwise the prompt goes on stdin) | your flags | |
+
+- **Every call:** a new empty folder as the working directory, removed afterwards; no shell, so nothing in a prompt runs as a command; the prompt tells the agent to use no tools; the answer's JSON is found in whatever the agent prints, then validated by the step.
+- **Options:** `model` (in the agent's own naming), `command` (when the executable has another name or is not on `PATH`), `timeoutMs` (default 300 000).
+- **Local development only.** These CLIs are slow to start, rate-limited and need you logged in, and their plans are for personal, interactive use. The plugin refuses to run when `CI` is set, unless you set `"allowInCI": true` after checking your agent's terms. Use `@taskwright/llm-ai-sdk` for scheduled and production runs.
+- **What is counted:** calls and, for Claude Code, tokens. No cost is reported: your agent's plan pays.
+- **Privacy:** some agents take the prompt as a command-line argument, which other users of the same machine can see in the process list. The input is masked of secrets first, as always.
+
 ## Coming next
 
-- **Coding-agent CLIs as a provider, for local development:** Claude Code, Codex, Gemini CLI or Antigravity, opencode, pi, GitHub Copilot CLI and Cursor, run under your own login, so you can try AI steps on your laptop without an API key.
 - **Python:** `ctx.ai.extract` with Pydantic models, through the same providers.
