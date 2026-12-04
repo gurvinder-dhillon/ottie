@@ -650,6 +650,22 @@ importers:
         specifier: workspace:*
         version: link:../../packages/sdk-ts
 
+  plugins/pack-openapi:
+    dependencies:
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+    devDependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@taskwright/journal':
+        specifier: workspace:*
+        version: link:../../packages/journal
+      '@taskwright/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk-ts
+
   plugins/provider-agent-desktop:
     dependencies:
       '@taskwright/protocol':
