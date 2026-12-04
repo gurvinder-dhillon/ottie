@@ -647,14 +647,14 @@ P1 = [
     (
         "PH1-T01",
         49,
-        "Python SDK (generated client, kernel bundled in wheel)",
+        "Python SDK (generated client, kernel from npm)",
         "CAP-01",
         ["sdk"],
         "First-class Python SDK built the Playwright way.",
         [
             "Client and Pydantic models generated from the protocol schemas; sync and async APIs.",
-            "Kernel bundled in platform wheels (per G-S03).",
-            "Parity test runs the same reference flows through the TypeScript and Python SDKs.",
+            "The SDK starts the kernel from the Taskwright CLI installed from npm (or `TASKWRIGHT_KERNEL`), and when none is found it names the exact install commands (ADR-001 amendment of 2026-12-03, replacing G-S03's bundled wheels).",
+            "Parity test runs the same flows through the TypeScript and Python SDKs (the Phase 1 exit suite's healing flow; the reference automations are added through PH1-T19 and the exit suite's E1).",
             "Library mode in Python (`taskwright.web.open`, `taskwright.desktop.launch`, `taskwright.secrets.ref`), matching the TypeScript one (PH1-T35), with the UiPath guide extended for Invoke Python and tested.",
         ],
         ["G-S03", "PH0-T18"],
@@ -942,20 +942,36 @@ add(
     "PH1-T23",
     None,
     "1",
-    "Release supply chain: embedded Node patching, SBOM, signing, scanner readiness",
+    "Release supply chain: SBOM, signing, provenance, scanner readiness",
     "CAP-01 · Threat Model T4",
     ["infra", "security"],
-    "We bundle a Node runtime in every wheel (G-S03), so we own its security updates, and enterprise scanners will inspect it.",
+    "Enterprise users and their scanners inspect what we publish. Re-scoped on 2026-12-03: we no longer bundle Node (ADR-001 amendment), so there is no embedded runtime for us to patch; users run their own Node.",
     [
-        "Policy written and automated: track Node LTS security releases and ship a patch release within a stated window; a scheduled check opens an issue when the bundled Node version has a published security release.",
-        "Every release publishes a CycloneDX SBOM listing the embedded Node version and all npm and Python dependencies; VEX statements for findings that do not apply.",
-        "Wheels are published with PyPI Trusted Publishing and build-provenance attestations; checksums published.",
-        "macOS kernel signed with a Developer ID and notarized; Windows kernel Authenticode-signed (SmartScreen and Defender reputation); decision recorded if either is deferred.",
-        "CI scans the built wheels with an open-source scanner (for example Trivy or Grype) and fails on high or critical findings in the embedded runtime.",
-        "Users can point `TASKWRIGHT_KERNEL` at a kernel built on their own managed Node, documented for enterprises that patch Node themselves.",
+        "Every release publishes a CycloneDX SBOM of the npm packages and the Python package, with all their dependencies; VEX statements for findings that do not apply.",
+        "npm packages are published with provenance, and the Python package with PyPI Trusted Publishing and build-provenance attestations; checksums published.",
+        "CI scans the published packages' dependency trees with an open-source scanner (for example Trivy or Grype) and fails on high or critical findings.",
+        "The supported Node versions are documented, and `taskwright doctor` warns about a Node release with known security fixes pending.",
     ],
     "Link a release run with the SBOM, attestations, signatures and a clean scan report attached.",
-    deps=["PH1-T01", "G-S03"],
+    deps=["PH1-T01"],
+)
+
+add(
+    "PH1-T43",
+    None,
+    "1",
+    "Install: `taskwright doctor`, an install guide, and a one-line install script",
+    "CAP-01 · ADR-001",
+    ["infra", "docs"],
+    "Python users need Node and the Taskwright CLI (ADR-001 amendment of 2026-12-03). Installing should be one command for most people, a documented manual path for everyone else, and an offline path for locked-down machines; and anyone should be able to check a machine and see exactly what to fix.",
+    [
+        "`taskwright doctor` checks Node (22.13 or later), the CLI, the project and its plugins, the web driver and Playwright's Chromium, the desktop driver and the macOS Accessibility and Screen Recording permissions, and the Python SDK; it prints the exact fix for each problem, offers `--json`, and exits non-zero when something required is missing.",
+        "An Install guide in the docs: requirements, a manual install step by step (each with its command and how to check it), an offline install (an internal npm mirror or pre-downloaded packages, `TASKWRIGHT_KERNEL`), and the script.",
+        "A one-line install script for macOS and Linux (`curl ... | sh`) and Windows (PowerShell): short and readable, pinned versions, no sudo by default, `--dry-run`, safe to run twice; it checks Node and offers the platform package manager only with consent, installs the CLI (and optionally Chromium and the Python SDK), and ends with `taskwright doctor`. It needs the published package names (PH1-T26).",
+        "Tests: `doctor` checks pass and fail with the right fixes; the script runs end to end in a clean Linux container in CI and on a Mac locally, with `--dry-run` covered.",
+    ],
+    "Link the PR, the CI run of the script in a clean container, and the guide.",
+    deps=["PH1-T01", "PH1-T26"],
 )
 
 
@@ -1193,7 +1209,7 @@ add(
         "`ctx.callFlow(name, flow, input)` starts the child as its own run, with a run id derived from the parent run and the step name, and returns its typed result. The call is journaled in the parent like a step.",
         "Resume: a parent killed while the child runs resumes the same child (not a new one); a completed child is never re-run; added as cases to the ADR-004 contract suite (crash test) with no duplicate side effects.",
         "A failed or paused child surfaces in the parent as a structured step error or a pause; resolving the child and resuming the parent continues from there.",
-        "Run identity: the child records trigger `{ kind: \"flow\", id: <parent run id> }`; `listRuns` and `taskwright runs` can show a parent's children.",
+        'Run identity: the child records trigger `{ kind: "flow", id: <parent run id> }`; `listRuns` and `taskwright runs` can show a parent\'s children.',
         "ADR-004 amended (by a maintainer) for child runs; the SDK reference and a guide section document `callFlow`.",
     ],
     "Link the PR, its CI run and the crash-test output.",
@@ -1678,12 +1694,6 @@ _spike_journal = (
     "adapt",
     "in-house journal and the ADR-004 crash test, which becomes the contract suite",
 )
-_spike_delivery = (
-    "`spikes/python-delivery` (G-S03, this repo)",
-    "Apache-2.0",
-    "adapt",
-    "wheel builder and end-to-end install checks",
-)
 _healing = [_stagehand, _midscene, _browser_use, _workflow_use]
 
 REFS = {
@@ -1695,7 +1705,7 @@ REFS = {
     "PH0-T13": [_pw_mcp, _agent_desktop[:2] + ("study", "skeleton and drill snapshots, ref format"), _cua, _notte],
     "PH0-T14": [_pw_mcp],
     "PH0-T15": [_agent_desktop],
-    "PH1-T01": [_pw_py, _spike_delivery],
+    "PH1-T01": [_pw_py],
     "PH1-T03": _healing,
     "PH1-T04": _healing,
     "PH1-T05": [_agent_desktop, _terminator],

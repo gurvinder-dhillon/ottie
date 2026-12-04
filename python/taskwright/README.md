@@ -101,8 +101,16 @@ The SDK starts the kernel as a child process, `taskwright kernel --stdio`, and s
 The SDK looks for the kernel in this order:
 
 1. **`TASKWRIGHT_KERNEL`:** a kernel executable, or the CLI's `bin.js`, which is run with `node`.
-2. **A kernel bundled in the wheel.** The platform wheels ship it (G-S03), so `pip install` needs no Node.
-3. **`taskwright` on PATH.**
+2. **`taskwright` on PATH:** the CLI installed from npm.
+
+So the SDK needs Node.js 22.13 or later and the CLI (ADR-001, amended 2026-12-03); the wheel does not bundle them:
+
+```bash
+npm install -g @taskwright/cli @taskwright/provider-playwright
+taskwright doctor
+```
+
+If neither is found, `Runtime()`, `web.open()` and `desktop.launch()` raise `KernelNotFoundError` with these steps. See the [Install guide](../../docs/guides/install.md) for manual, offline and from-source installs.
 
 ## Status
 
@@ -115,9 +123,7 @@ Done so far:
 - library mode;
 - healing, with parity against the TypeScript SDK.
 
-Still to come:
-
-- platform wheels that bundle the kernel.
+Still to come: a one-line install script (PH1-T43).
 
 The distribution name on PyPI is still being chosen (PH1-T26).
 

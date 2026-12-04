@@ -60,6 +60,15 @@ function resolvePackageEntry(pkgName: string, cwd: string): string {
   );
 }
 
+/** Where a plugin package resolves from `cwd` (the same rules the loader uses), or `undefined` if it does not. */
+export function resolvePluginPackage(pkgName: string, cwd: string): string | undefined {
+  try {
+    return resolvePackageEntry(pkgName, cwd);
+  } catch {
+    return undefined;
+  }
+}
+
 function isDefinedPlugin(value: unknown): value is DefinedPlugin {
   return (
     typeof value === "object" &&
