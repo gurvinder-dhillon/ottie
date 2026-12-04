@@ -541,6 +541,22 @@ importers:
         specifier: workspace:*
         version: link:../protocol
 
+  plugins/llm-agent-cli:
+    dependencies:
+      '@taskwright/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+    devDependencies:
+      '@taskwright/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@taskwright/journal':
+        specifier: workspace:*
+        version: link:../../packages/journal
+      '@taskwright/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk-ts
+
   plugins/llm-ai-sdk:
     dependencies:
       '@ai-sdk/amazon-bedrock':

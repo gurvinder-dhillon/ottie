@@ -1,0 +1,49 @@
+{
+  "name": "@taskwright/llm-agent-cli",
+  "version": "0.0.0",
+  "description": "Model provider plugin for Taskwright AI steps that runs a coding-agent CLI under your own login (Claude Code, Codex, Gemini CLI, Antigravity, opencode, pi, GitHub Copilot CLI, Cursor), for local development (PH1-T17)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "directory": "plugins/llm-agent-cli"
+  },
+  "keywords": [
+    "taskwright",
+    "taskwright-plugin",
+    "llm",
+    "coding-agent",
+    "rpa",
+    "automation"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "README.md"
+  ],
+  "dependencies": {
+    "@taskwright/protocol": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@taskwright/core": "workspace:*",
+    "@taskwright/journal": "workspace:*",
+    "@taskwright/sdk": "workspace:*"
+  }
+}
