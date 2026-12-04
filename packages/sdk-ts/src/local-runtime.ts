@@ -130,7 +130,7 @@ export async function createLocalRuntime(options: LocalRuntimeOptions = {}): Pro
       await kernel.registerPlugin(definePlugin({ id: "local-secrets", provides: { secrets: options.secrets } }));
     }
 
-    if (useConfig && resolved.plugins.length > 0) {
+    if (useConfig) {
       await loadConfiguredPlugins(kernel, cwd, resolved.plugins);
     }
 

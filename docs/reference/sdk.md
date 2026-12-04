@@ -99,6 +99,7 @@ Loads plugins declared in `taskwright.config.json` into `kernel`:
   `options`) or a default `DefinedPlugin` export.
 - Pinned ADR-003 entries (`PluginConfigEntry`) verify SHA-256 checksums via
   `kernel.loadPluginFromConfig`.
+- Single-file plugins in `.taskwright/plugins/` are loaded in filename order.
 - Secrets providers are recognised by the `"secrets"` service they declare
   (ADR-006); if none was declared after loading configured plugins, falls
   back to `createEnvSecretsPlugin()`.
@@ -1029,9 +1030,9 @@ const web: {
 
 ## Re-exported
 
-| From                   | Names                                                                                                                                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@taskwright/journal`  | `Json`, `PauseResolution`, `RunFilter`, `RunInfo`, `RunOutcome`, `StepContext`, `journalExecutorPlugin`                                                                                                |
-| `@taskwright/locators` | `LocatorOptions`, `WaitForOptions`                                                                                                                                                                     |
-| `@taskwright/protocol` | `RunEvent`, `RunEventInput`, `RunEventSummary`, `RunIdentity`, `RunTrigger`, `SecretRef`, `TargetDescriptor`, `TextOrSecret`, `WaitForState`, `formatRunEventsJsonl`, `newRunId`, `summarizeRunEvents` |
-| `zod`                  | `z`                                                                                                                                                                                                    |
+| From                   | Names                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@taskwright/journal`  | `Json`, `PauseResolution`, `RunFilter`, `RunInfo`, `RunOutcome`, `StepContext`, `journalExecutorPlugin`                                                                                                                                                                                                                                               |
+| `@taskwright/locators` | `LocatorOptions`, `WaitForOptions`                                                                                                                                                                                                                                                                                                                    |
+| `@taskwright/protocol` | `ACTION_PERFORM_EVENT`, `DefinedPlugin`, `PluginActionDispatchEvent`, `PluginActionEvent`, `PluginHookContext`, `PluginHooks`, `RunEvent`, `RunEventInput`, `RunEventSummary`, `RunIdentity`, `RunTrigger`, `SecretRef`, `TargetDescriptor`, `TextOrSecret`, `WaitForState`, `definePlugin`, `formatRunEventsJsonl`, `newRunId`, `summarizeRunEvents` |
+| `zod`                  | `z`                                                                                                                                                                                                                                                                                                                                                   |

@@ -4,7 +4,13 @@
  * @packageDocumentation
  */
 export { formatRunEventsJsonl, newRunId, summarizeRunEvents, z } from "@taskwright/protocol";
+export { ACTION_PERFORM_EVENT, definePlugin } from "@taskwright/protocol";
 export type {
+  DefinedPlugin,
+  PluginActionDispatchEvent,
+  PluginActionEvent,
+  PluginHookContext,
+  PluginHooks,
   RunEvent,
   RunEventInput,
   RunEventSummary,

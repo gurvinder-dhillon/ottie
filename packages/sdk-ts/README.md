@@ -29,6 +29,8 @@ const outcome = await runtime.run(submitInvoice, { portal, invoice: "INV-1" }, {
 
 `createLocalRuntime()` loads `taskwright.config.json` (plugins and environment profiles, when present), opens the SQLite journal (default `.taskwright/journal.db`), registers environment secrets, and loads web and desktop drivers lazily on first use. For full manual control over a `TaskwrightKernel` (custom hosts, plugins, or executors), use `createRuntime({ kernel })`.
 
+- **One-file plugins:** place a default-exported `definePlugin()` in `.taskwright/plugins/`; local runtime and CLI runs discover `.js`, `.mjs` and `.ts` files automatically. They are trusted code. On Node versions where TypeScript stripping is opt-in, `.ts` files need `--experimental-strip-types`. Python stdio plugins still use explicit, checksum-pinned config entries; ADR-006's broader `.py` auto-discovery remains a follow-up.
+- **Action hooks:** plugins can guard or observe actions with `beforeAction`, `afterAction` and `onTargetNotFound`. `setup(ctx)` can also observe or wrap the `action.perform` event; a wrapper calls `next()` to continue the action.
 - **Typed input:** the input is validated with Zod before anything runs or is journaled. A resumed run must have the same input.
 - **Durable steps:** `ctx.step(name, body, options)` takes `check`, `idempotencyKey`, `postCondition`, `retry: "never"` and `readOnly`.
   - A step's result must be plain JSON, and TypeScript enforces it.

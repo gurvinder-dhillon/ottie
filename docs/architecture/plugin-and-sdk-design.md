@@ -45,6 +45,30 @@ export default createPlugin();
 
 `context.secretResolver` is the kernel's lazy, masking `SecretStoreProvider` (Threat Model T1): drivers resolve `{ $secret }` references at the moment of typing without knowing which secrets plugin is installed, and every resolved value is automatically registered with the kernel's masker. `context.options` carries the plugin's options object from `taskwright.config.json`. Secrets providers are recognised by the `"secrets"` service they declare (ADR-006), never by package name. Plugins that need neither options nor secret resolution can export a default `DefinedPlugin` directly.
 
+### One-file project plugins
+
+`createLocalRuntime()` and `taskwright run` automatically load top-level `.js`, `.mjs` and `.ts` files in `.taskwright/plugins/`, in filename order, after configured package plugins. Each file default-exports a plugin created with `definePlugin`; project files are trusted executable code, not installed or sandboxed by Taskwright. Node versions where TypeScript stripping is opt-in need `--experimental-strip-types` to load `.ts` files; `.mjs` works without it. Python files are not auto-discovered; Python stdio plugins still use explicit, checksum-pinned config entries. ADR-006 §2.8 also describes `.py` discovery; that broader cross-language path remains a follow-up.
+
+```ts
+// .taskwright/plugins/wire-transfer-guard.ts
+import { definePlugin } from "@taskwright/sdk";
+
+export default definePlugin({
+  id: "wire-transfer-guard",
+  provides: {
+    hooks: {
+      beforeAction(_ctx, event) {
+        if (event.action.kind === "click" && /wire transfer|delete account/i.test(event.targetName ?? "")) {
+          throw new Error(`Blocked potentially destructive action on "${event.targetName}"`);
+        }
+      },
+    },
+  },
+});
+```
+
+`beforeAction`, `afterAction` and `onTargetNotFound` run around the SDK's real locator operations. Plugins may also observe or wrap `action.perform` through `ctx.on()` or `ctx.wrap()` in `setup`; wrappers must call `next()` to allow the driver action.
+
 ## 2. The Canonical `UiNode` & `DriverProvider` Contract
 
 Every driver—whether Playwright, `agent-desktop`, Java JAB, Vision, or a user-built SAP plugin—implements this exact small surface area:
