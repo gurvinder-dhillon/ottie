@@ -84,6 +84,7 @@ export default withMermaid({
           { text: "Install Taskwright", link: "/guides/install" },
           { text: "From Playwright to Taskwright", link: "/guides/from-playwright" },
           { text: "Library mode and UiPath", link: "/guides/library-mode" },
+          { text: "AI steps and model providers", link: "/guides/ai-steps" },
           { text: "Use from your orchestrator", link: "/guides/orchestrators" },
         ],
       },

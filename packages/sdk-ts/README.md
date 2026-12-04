@@ -49,6 +49,10 @@ const outcome = await runtime.run(submitInvoice, { portal, invoice: "INV-1" }, {
   - A heal is used only in steps with a `postCondition`, and counts only if that check passes.
   - Heals are run events. Only `update: true`, for local development, writes the lockfile.
 - **Traces:** `createRuntime({ trace: { dir } })` writes a trace bundle for each run. It holds events with the flow's code locations, UI tree diffs after each step, screenshots, and network metadata, all with secrets masked. See [Trace Bundle Format](../../docs/reference/trace-bundle.md).
+- **AI steps:** `ctx.ai.extract(name, { input, schema })` and `ctx.ai.classify(name, { input, labels })` make one model call each, through the project's `llm` provider (for example `@taskwright/llm-ai-sdk`).
+  - The answer is validated against the Zod schema (or the labels) and comes with the model's confidence; `minConfidence` fails the step below a threshold.
+  - Each is a journaled step, so a resumed run never pays for the call again.
+  - Each call is a `model.called` event with tokens and cost, and a run makes at most `modelCallBudget` calls (default 50). See [AI steps and model providers](../../docs/guides/ai-steps.md).
 - **Secrets:** `ctx.secrets.ref(name)` is an opaque reference. Only the driver sees the value, and secret values are masked in every error, journaled reason and run outcome (Threat Model T1).
 
 ## Library mode: no runtime

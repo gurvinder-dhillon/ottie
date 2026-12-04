@@ -11,6 +11,7 @@ export {
   ConfigSecretViolationError,
   DEFAULT_JOURNAL_PATH,
   loadProjectConfig,
+  modelCallBudgetSetting,
   resolveEnvironmentProfile,
   resolveJournalPath,
   resolveRunScope,

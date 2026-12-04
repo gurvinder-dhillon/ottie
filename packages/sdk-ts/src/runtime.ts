@@ -22,6 +22,7 @@ import { launchDesktopApp, openWebPage } from "./targets.js";
 import { callerLocation, markInternal, relativeLocation } from "./location.js";
 import { RunTracer } from "./tracing.js";
 import { RunHealer } from "./healing.js";
+import { DEFAULT_MODEL_CALL_BUDGET, createAi } from "./ai.js";
 import type { ActiveStep, LockfileOptions } from "./healing.js";
 import type { TraceOptions } from "./tracing.js";
 
@@ -91,6 +92,11 @@ export interface RuntimeOptions {
   readonly worker?: { readonly id: string; readonly host: string };
   /** Write a trace bundle for every run, under `trace.dir` (PH1-T09). Off by default. */
   readonly trace?: TraceOptions;
+  /**
+   * At most this many model calls per run, over all its attempts (AI steps, PH1-T17). Default 50; `0` turns AI steps
+   * off. A step that would go over fails with `ModelCallBudgetError` instead of spending.
+   */
+  readonly modelCallBudget?: number;
   /** @internal Lazily load a web or desktop driver into the kernel on first use (used by `createLocalRuntime`). */
   readonly ensureDriver?: (kind: "web" | "desktop", driverId: string) => Promise<void>;
 }
@@ -148,6 +154,10 @@ export function createRuntime(options: RuntimeOptions): Runtime {
   const webId = options.webDriver ?? "playwright";
   const desktopId = options.desktopDriver ?? "provider-agent-desktop";
   const mask = (text: string) => kernel.masker.maskString(text);
+  const modelCallBudget = options.modelCallBudget ?? DEFAULT_MODEL_CALL_BUDGET;
+  if (!Number.isInteger(modelCallBudget) || modelCallBudget < 0) {
+    throw new Error(`modelCallBudget must be a whole number of calls, 0 or more (got ${modelCallBudget})`);
+  }
   const defaultWorker = { id: `${hostname()}:${process.pid}`, host: hostname() };
 
   const runtime: Runtime = {
@@ -354,6 +364,14 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                   },
                 },
                 secrets: { ref: (name: string) => kernel.secrets.ref(name) },
+                ai: createAi({
+                  services: kernel.services,
+                  mask,
+                  step: ((name, body, stepOptions) => ctx.step(name, body, stepOptions)) as FlowContext["step"],
+                  recordEvent: (event) => executor.recordEvent(runId, event),
+                  modelCalls: async () => (await executor.eventSummary(runId)).model_calls,
+                  budget: modelCallBudget,
+                }),
               };
               try {
                 return await flow.run(ctx, data);

@@ -4,7 +4,12 @@ import { TaskwrightKernel } from "@taskwright/core";
 import { getExecutor } from "@taskwright/journal";
 import { createRuntime, journalExecutorPlugin, newRunId } from "@taskwright/sdk";
 import type { Json, RunEvent, RunEventSummary, RunIdentity, RunOutcome } from "@taskwright/sdk";
-import { loadWorkflowModule, resolveEnvironmentProfile, resolveJournalPath } from "../config.js";
+import {
+  loadWorkflowModule,
+  modelCallBudgetSetting,
+  resolveEnvironmentProfile,
+  resolveJournalPath,
+} from "../config.js";
 import { safeName } from "@taskwright/trace";
 import { loadConfiguredPlugins } from "../plugins.js";
 
@@ -82,12 +87,14 @@ export async function executeFlow(options: RunFlowCommandOptions): Promise<RunFl
   }
 
   const runId = options.runId ?? generateRunId();
+  const budget = modelCallBudgetSetting(profile.settings);
   const kernel = await createLocalKernel(dbPath, options.cwd, options.environment);
   try {
     const runtime = createRuntime({
       kernel,
       project: profile.project,
       environment: profile.environment,
+      ...(budget !== undefined ? { modelCallBudget: budget } : {}),
       ...(options.traceDir ? { trace: { dir: options.traceDir, root: options.cwd } } : {}),
     });
     const outcome = await runtime.run(flow, input, {

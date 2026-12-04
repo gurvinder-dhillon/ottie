@@ -252,9 +252,30 @@ export function resolveEnvironmentProfile(cwd: string, explicitEnv?: string): Re
  * The project and environment recorded on runs: the config's `name` (or the folder name, made lowercase), and
  * `env`, the config's `environment`, or `dev`.
  */
-export function resolveRunScope(cwd: string, env?: string): { project: string; environment: string } {
+export function resolveRunScope(
+  cwd: string,
+  env?: string,
+): { project: string; environment: string; modelCallBudget?: number } {
   const resolved = resolveEnvironmentProfile(cwd, env);
-  return { project: resolved.project, environment: resolved.environment };
+  const budget = modelCallBudgetSetting(resolved.settings);
+  return {
+    project: resolved.project,
+    environment: resolved.environment,
+    ...(budget !== undefined ? { modelCallBudget: budget } : {}),
+  };
+}
+
+/**
+ * The `modelCallBudget` setting (PH1-T17): at most this many model calls per run. It is a setting, so an environment
+ * profile can lower it (for example `0` in `prod`, so no AI step runs there).
+ */
+export function modelCallBudgetSetting(settings: Readonly<Record<string, unknown>>): number | undefined {
+  const value = settings["modelCallBudget"];
+  if (value === undefined) return undefined;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new Error(`settings.modelCallBudget must be a whole number, 0 or more (got ${JSON.stringify(value)})`);
+  }
+  return value;
 }
 
 /**

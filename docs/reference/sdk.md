@@ -38,6 +38,12 @@ The run id `ctx.callFlow(name, …)` gives the child of `parentRunId`.
 function childRunId(parentRunId: string, name: string): string;
 ```
 
+### createAi
+
+```ts
+function createAi(deps: AiDeps): FlowAi;
+```
+
 ### createLocalRuntime
 
 Creates a ready-to-run local Taskwright runtime in one call (PH1-T42):
@@ -87,6 +93,15 @@ inline secret values are stored in configuration (Threat Model T1).
 function loadProjectConfig(cwd: string): TaskwrightConfig;
 ```
 
+### modelCallBudgetSetting
+
+The `modelCallBudget` setting (PH1-T17): at most this many model calls per run. It is a setting, so an environment
+profile can lower it (for example `0` in `prod`, so no AI step runs there).
+
+```ts
+function modelCallBudgetSetting(settings: Readonly<Record<string, unknown>>): number | undefined;
+```
+
 ### resolveEnvironmentProfile
 
 Resolves the active environment profile (`explicitEnv`, config's `environment`, or `dev`),
@@ -125,6 +140,7 @@ function resolveRunScope(
 ): {
   project: string;
   environment: string;
+  modelCallBudget?: number;
 };
 ```
 
@@ -156,6 +172,28 @@ class ActionFailedError extends Error {
   readonly action: ActionRequest["kind"];
   readonly code: ActionError["code"];
   readonly retryable: boolean;
+}
+```
+
+### AiOutputError
+
+The model's answer does not match the schema. The call is still counted.
+
+```ts
+class AiOutputError extends Error {
+  readonly step: string;
+  readonly issues: readonly string[];
+  constructor(step: string, issues: readonly string[]);
+}
+```
+
+### AiProviderMissingError
+
+No `llm` service is loaded: the project has no model provider configured.
+
+```ts
+class AiProviderMissingError extends Error {
+  constructor();
 }
 ```
 
@@ -272,6 +310,31 @@ class Locator {
 }
 ```
 
+### LowConfidenceError
+
+The model's confidence is below the step's `minConfidence`; the step fails instead of using a doubtful answer.
+
+```ts
+class LowConfidenceError extends Error {
+  readonly step: string;
+  readonly confidence: number;
+  readonly minConfidence: number;
+  constructor(step: string, confidence: number, minConfidence: number);
+}
+```
+
+### ModelCallBudgetError
+
+The run has made as many model calls as its budget allows.
+
+```ts
+class ModelCallBudgetError extends Error {
+  readonly step: string;
+  readonly budget: number;
+  constructor(step: string, budget: number);
+}
+```
+
 ### PostConditionError
 
 A step's postCondition was false: the step is not journaled as done.
@@ -340,6 +403,38 @@ interface ActiveStep {
 }
 ```
 
+### AiDeps
+
+```ts
+interface AiDeps {
+  readonly services: ServiceLookup;
+  readonly mask: (text: string) => string;
+  readonly step: FlowContext["step"];
+  readonly recordEvent: (event: RunEventInput) => Promise<unknown>;
+  /** Model calls this run has made so far, over all its attempts. */
+  readonly modelCalls: () => Promise<number>;
+  readonly budget: number;
+}
+```
+
+### Classified
+
+```ts
+interface Classified<L extends string> {
+  readonly label: L;
+  readonly confidence: number;
+}
+```
+
+### ClassifyOptions
+
+```ts
+interface ClassifyOptions<L extends string> extends AiStepOptions {
+  /** The labels to choose from; the answer is always exactly one of them. */
+  readonly labels: readonly [L, ...L[]];
+}
+```
+
 ### DesktopApp
 
 An app launched by `ctx.desktop.launch`. Taskwright only acts on apps it launched; it closes when the run ends.
@@ -373,6 +468,38 @@ interface EnvironmentProfile {
   readonly secrets?: TaskwrightPluginSpec;
   /** Non-secret settings for this environment (merged over top-level `settings`). */
   readonly settings?: Readonly<Record<string, unknown>>;
+}
+```
+
+### Extracted
+
+```ts
+interface Extracted<T> {
+  readonly data: T;
+  /** The model's own estimate, 0 to 1, that the answer is right. */
+  readonly confidence: number;
+}
+```
+
+### ExtractOptions
+
+```ts
+interface ExtractOptions<S extends z.ZodType> extends AiStepOptions {
+  /** The shape of the answer. Its input type is what the model is asked for; the step returns its output type. */
+  readonly schema: S;
+}
+```
+
+### FlowAi
+
+What a flow's `ctx.ai` offers.
+
+```ts
+interface FlowAi {
+  /** Extracts data matching `schema` from `input`, in a journaled step named `name`. */
+  extract<S extends z.ZodType>(name: string, options: ExtractOptions<S>): Promise<Extracted<z.output<S>>>;
+  /** Picks one of `labels` for `input`, in a journaled step named `name`. */
+  classify<const L extends string>(name: string, options: ClassifyOptions<L>): Promise<Classified<L>>;
 }
 ```
 
@@ -415,6 +542,11 @@ interface FlowContext {
     /** An opaque reference to a named secret; only the driver sees the value, when it types it. */
     ref(name: string): SecretRef;
   };
+  /**
+   * AI steps (PH1-T17): `extract` and `classify`, each a journaled step making one model call through the project's
+   * `llm` provider, counted in the run's `model_calls` and limited by its budget.
+   */
+  readonly ai: FlowAi;
 }
 ```
 
@@ -517,6 +649,8 @@ interface LocalRuntimeOptions {
   readonly environment?: string;
   /** Write a trace bundle for every run, under `trace.dir`. */
   readonly trace?: TraceOptions;
+  /** At most this many model calls per run (AI steps); default: `settings.modelCallBudget` in config, else 50. */
+  readonly modelCallBudget?: number;
   /** Additional plugins to register on top of any plugins declared in `taskwright.config.json`. */
   readonly plugins?: readonly DefinedPlugin[];
   /** Driver id for `ctx.web` (default `playwright`). */
@@ -625,6 +759,11 @@ interface RuntimeOptions {
   };
   /** Write a trace bundle for every run, under `trace.dir` (PH1-T09). Off by default. */
   readonly trace?: TraceOptions;
+  /**
+   * At most this many model calls per run, over all its attempts (AI steps, PH1-T17). Default 50; `0` turns AI steps
+   * off. A step that would go over fails with `ModelCallBudgetError` instead of spending.
+   */
+  readonly modelCallBudget?: number;
 }
 ```
 
@@ -787,6 +926,14 @@ type Widen<T> = T extends string
 
 ```ts
 const DEFAULT_JOURNAL_PATH = ".taskwright/journal.db";
+```
+
+### DEFAULT_MODEL_CALL_BUDGET
+
+At most this many model calls per run, over all its attempts, unless the runtime says otherwise.
+
+```ts
+const DEFAULT_MODEL_CALL_BUDGET = 50;
 ```
 
 ### desktop
