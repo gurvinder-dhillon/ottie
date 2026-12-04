@@ -8,12 +8,15 @@ import type {
   ActionRequest,
   ActionResult,
   DriverProvider,
+  DriverWaitForOptions,
   KeyModifier,
+  ParsedSelector,
   SecretStoreProvider,
   SnapshotOptions,
   SnapshotResult,
   TargetDescriptor,
   TargetOs,
+  UiNode,
 } from "@taskwright/protocol";
 import { createAgentDesktopCliRunner } from "./cli.js";
 import type { AgentDesktopRunner } from "./cli.js";
@@ -26,6 +29,14 @@ import {
   stripBidiMarks,
 } from "./normalise.js";
 import type { NormaliseContext, RawDesktopNode, RefRegistryEntry } from "./normalise.js";
+import {
+  buildFindArgs,
+  canPushDownSelector,
+  isPureTextSelector,
+  nodeMatchesHasText,
+  normaliseFindMatches,
+} from "./pushdown.js";
+import type { FindData, WaitData } from "./pushdown.js";
 
 export interface AgentDesktopDriverEvent {
   readonly timestamp: string;
@@ -99,6 +110,7 @@ interface TargetEntry {
   readonly ownedByProvider: boolean;
   readonly forceCloseOnDispose: boolean;
   generation: number;
+  queryNodeCounter: number;
   refMap: Map<string, RefRegistryEntry>;
   readonly sensitiveNativeRefs: Set<string>;
 }
@@ -278,7 +290,7 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
     capabilities: {
       backgroundActions: true,
       skeletonDrill: true,
-      nativeQueryPushdown: false,
+      nativeQueryPushdown: true,
       screenshots: true,
     },
 
@@ -339,6 +351,7 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
         ownedByProvider: true,
         forceCloseOnDispose: launchOpts.forceCloseOnDispose ?? false,
         generation: 0,
+        queryNodeCounter: 0,
         refMap: new Map(),
         sensitiveNativeRefs: new Set(),
       };
@@ -357,6 +370,7 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
         ownedByProvider: false,
         forceCloseOnDispose: false,
         generation: 0,
+        queryNodeCounter: 0,
         refMap: new Map(),
         sensitiveNativeRefs: new Set(),
       };
@@ -379,6 +393,7 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
         return;
       }
       entry.generation += 1;
+      entry.queryNodeCounter = 0;
       entry.refMap.clear();
     },
 
@@ -446,6 +461,182 @@ export function createAgentDesktopProvider(opts: AgentDesktopProviderOptions = {
         snapshotId: res.data.snapshot_id ?? `snap-${entry.id}-g${entry.generation}-${Date.now()}`,
         root,
       };
+    },
+
+    async query(targetId: string, parsedSelector: ParsedSelector): Promise<UiNode[] | undefined> {
+      const entry = targets.get(targetId);
+      if (!entry) {
+        throw new Error(`Target "${targetId}" not found`);
+      }
+      if (!canPushDownSelector(parsedSelector)) {
+        return undefined;
+      }
+
+      let currentNodes: UiNode[] | undefined;
+      for (const segment of parsedSelector.segments) {
+        const hasFilter =
+          segment.role !== undefined ||
+          segment.automationId !== undefined ||
+          segment.name !== undefined ||
+          segment.text !== undefined;
+
+        if (!hasFilter && segment.nth !== undefined) {
+          if (!currentNodes) return undefined;
+          const picked = currentNodes[segment.nth];
+          currentNodes = picked ? [picked] : [];
+          continue;
+        }
+
+        let rootNativeRef: string | undefined;
+        if (currentNodes !== undefined) {
+          if (currentNodes.length === 0) return [];
+          if (currentNodes.length > 1) return undefined;
+          const parent = currentNodes[0];
+          const parentNativeRef = parent ? entry.refMap.get(parent.ref)?.nativeRef : undefined;
+          if (!parentNativeRef) return undefined;
+          rootNativeRef = parentNativeRef;
+        }
+
+        const args = buildFindArgs(scopeArgs(entry), segment, rootNativeRef);
+        if (!args) return undefined;
+
+        const res = await runner.exec<FindData>(args, { allowFail: true });
+        if (!res.ok) {
+          if (res.error?.code === "INVALID_ARGS" || res.error?.code === "UNSUPPORTED") {
+            return undefined;
+          }
+          throw new Error(res.error?.message ?? "agent-desktop find failed");
+        }
+
+        const normalised = normaliseFindMatches(
+          res.data?.matches ?? [],
+          segment,
+          entry.generation,
+          entry.queryNodeCounter,
+          entry.sensitiveNativeRefs,
+        );
+        entry.queryNodeCounter = normalised.nextCounter;
+        for (const [ref, info] of normalised.refEntries) {
+          entry.refMap.set(ref, info);
+        }
+        currentNodes = normalised.nodes;
+      }
+
+      return currentNodes ?? [];
+    },
+
+    async waitFor(targetId: string, parsedSelector: ParsedSelector, waitOpts?: DriverWaitForOptions): Promise<boolean> {
+      const entry = targets.get(targetId);
+      if (!entry) {
+        throw new Error(`Target "${targetId}" not found`);
+      }
+      if (!canPushDownSelector(parsedSelector)) {
+        return false;
+      }
+
+      const state = waitOpts?.state ?? "visible";
+      const timeoutMs = waitOpts?.timeoutMs ?? 5_000;
+      const hasText = waitOpts?.hasText;
+
+      // Native `agent-desktop wait` handles positive appearance/text predicates; hidden/detached and RegExp
+      // fall back to `Locator.waitFor` polling `driver.query()` (`agent-desktop find`, still zero snapshots).
+      if ((state !== "visible" && state !== "attached") || hasText instanceof RegExp) {
+        return false;
+      }
+
+      const pureText = isPureTextSelector(parsedSelector);
+      if (pureText !== undefined && hasText === undefined) {
+        const res = await runner.exec<WaitData>(
+          ["wait", "--app", entry.appName, "--text", pureText.text, "--timeout", String(timeoutMs)],
+          { allowFail: true, timeoutMs: timeoutMs + 5_000 },
+        );
+        if (!res.ok) {
+          if (res.error?.code === "TIMEOUT") {
+            throw new Error(`Timeout waiting for "${parsedSelector.raw}" after ${timeoutMs}ms`);
+          }
+          return false;
+        }
+        if (!pureText.exact) return true;
+        // Exact `text=...`: confirm an element's own name/value matches exactly via `find --exact`.
+        const exactMatches = await provider.query?.(targetId, parsedSelector);
+        if (!exactMatches) return false;
+        if (exactMatches.length > 1) {
+          throw new Error(`Strict mode violation: resolved to ${exactMatches.length} elements`);
+        }
+        const only = exactMatches[0];
+        return only !== undefined && (state === "attached" || only.states.visible);
+      }
+
+      const matches = await provider.query?.(targetId, parsedSelector);
+      if (matches === undefined) return false;
+
+      if (matches.length > 1) {
+        if (hasText === undefined) {
+          throw new Error(`Strict mode violation: resolved to ${matches.length} elements`);
+        }
+        const filtered = matches.filter((n) => nodeMatchesHasText(n, hasText));
+        if (filtered.length > 1) {
+          throw new Error(`Strict mode violation: resolved to ${filtered.length} elements`);
+        }
+        const only = filtered[0];
+        if (only && (state === "attached" || only.states.visible)) return true;
+      }
+
+      const single = matches.length === 1 ? matches[0] : undefined;
+      if (typeof hasText === "string") {
+        if (single && nodeMatchesHasText(single, hasText) && (state === "attached" || single.states.visible)) {
+          return true;
+        }
+        const waitRes = await runner.exec<WaitData>(
+          ["wait", "--app", entry.appName, "--text", hasText, "--timeout", String(timeoutMs)],
+          { allowFail: true, timeoutMs: timeoutMs + 5_000 },
+        );
+        if (!waitRes.ok) {
+          if (waitRes.error?.code === "TIMEOUT") {
+            throw new Error(`Timeout waiting for "${parsedSelector.raw}" matching "${hasText}" after ${timeoutMs}ms`);
+          }
+          return false;
+        }
+        const verified = await provider.query?.(targetId, parsedSelector);
+        if (!verified) return false;
+        const matched = verified.filter((n) => nodeMatchesHasText(n, hasText));
+        if (matched.length > 1) {
+          throw new Error(`Strict mode violation: resolved to ${matched.length} elements`);
+        }
+        const found = matched[0];
+        return found !== undefined && (state === "attached" || found.states.visible);
+      }
+
+      if (single) {
+        const nativeRef = entry.refMap.get(single.ref)?.nativeRef;
+        if (nativeRef) {
+          const predicate = state === "attached" ? "exists" : "visible";
+          const waitRes = await runner.exec<WaitData>(
+            [
+              "wait",
+              "--app",
+              entry.appName,
+              "--element",
+              nativeRef,
+              "--predicate",
+              predicate,
+              "--timeout",
+              String(timeoutMs),
+            ],
+            { allowFail: true, timeoutMs: timeoutMs + 5_000 },
+          );
+          if (waitRes.ok) return true;
+          if (waitRes.error?.code === "TIMEOUT") {
+            throw new Error(`Timeout waiting for "${parsedSelector.raw}" (${state}) after ${timeoutMs}ms`);
+          }
+          return false;
+        }
+        if (state === "attached" || single.states.visible) {
+          return true;
+        }
+      }
+
+      return false;
     },
 
     async perform(targetId: string, ref: string, action: ActionRequest): Promise<ActionResult> {

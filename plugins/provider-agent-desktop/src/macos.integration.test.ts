@@ -7,7 +7,8 @@ import { createLocator } from "@taskwright/locators";
 import { formatTckReport, runProviderTck } from "@taskwright/provider-tck";
 import type { TckAdapter, TckReport } from "@taskwright/provider-tck";
 import type { UiNode } from "@taskwright/protocol";
-import { createAgentDesktopProvider } from "./index.js";
+import { createAgentDesktopCliRunner, createAgentDesktopProvider } from "./index.js";
+import type { AgentDesktopRunner } from "./index.js";
 
 interface BuiltFixture {
   appName: string;
@@ -247,5 +248,72 @@ describe.skipIf(process.platform !== "darwin")(
         expect(listFixturePids(fixture.appName)).toEqual([]);
       }
     }, 90_000);
+
+    it("resolves id=submission-status and waitFor via native pushdown with zero snapshots and benchmarks latency (PH1-T40)", async () => {
+      const realRunner = createAgentDesktopCliRunner();
+      const commandCounts = { snapshot: 0, find: 0, wait: 0 };
+      const countingRunner: AgentDesktopRunner = {
+        exec(args, execOpts) {
+          const cmd = args[0];
+          if (cmd === "snapshot") commandCounts.snapshot += 1;
+          else if (cmd === "find") commandCounts.find += 1;
+          else if (cmd === "wait") commandCounts.wait += 1;
+          return realRunner.exec(args, execOpts);
+        },
+        getActiveChildPids: () => realRunner.getActiveChildPids(),
+        dispose: () => realRunner.dispose(),
+      };
+
+      const provider = createAgentDesktopProvider({ runner: countingRunner });
+      try {
+        const target = await provider.launchApp(fixture.bundleId, {
+          appName: fixture.appName,
+          forceCloseOnDispose: true,
+        });
+
+        // 1. Native pushdown path: zero snapshots for id=submission-status resolve, waitFor(hasText), and button waitFor.
+        const statusLoc = createLocator(provider, target.id, "id=submission-status");
+        const node = await statusLoc.resolve();
+        expect(node.automationId).toBe("submission-status");
+        expect(String(node.value ?? node.name)).toContain("Ready");
+        await statusLoc.waitFor({ hasText: "Ready", timeoutMs: 5_000 });
+        await createLocator(provider, target.id, "role=button[name='Submit Invoice']").waitFor({ timeoutMs: 5_000 });
+        await createLocator(provider, target.id, "text=Ready").waitFor({ timeoutMs: 5_000 });
+
+        expect(commandCounts.snapshot).toBe(0);
+        expect(commandCounts.find).toBeGreaterThanOrEqual(2);
+        expect(commandCounts.wait).toBeGreaterThanOrEqual(2);
+
+        // 2. Benchmark before (pushdown: false / snapshot) vs after (pushdown: true / native find+wait).
+        const iterations = 5;
+        const tPushStart = performance.now();
+        for (let i = 0; i < iterations; i++) {
+          await createLocator(provider, target.id, "id=submission-status", { pushdown: true }).waitFor({
+            hasText: "Ready",
+            timeoutMs: 5_000,
+          });
+        }
+        const pushdownAvgMs = Number(((performance.now() - tPushStart) / iterations).toFixed(1));
+        expect(commandCounts.snapshot).toBe(0);
+
+        const tSnapStart = performance.now();
+        for (let i = 0; i < iterations; i++) {
+          await createLocator(provider, target.id, "id=submission-status", { pushdown: false }).waitFor({
+            hasText: "Ready",
+            timeoutMs: 5_000,
+          });
+        }
+        const snapshotAvgMs = Number(((performance.now() - tSnapStart) / iterations).toFixed(1));
+        expect(commandCounts.snapshot).toBe(iterations);
+
+        console.log(
+          `[PH1-T40 benchmark] id=submission-status waitFor (avg over ${iterations} runs): ` +
+            `snapshot=${snapshotAvgMs}ms vs native-pushdown=${pushdownAvgMs}ms ` +
+            `(snapshots: ${commandCounts.snapshot} vs 0)`,
+        );
+      } finally {
+        await provider.dispose?.();
+      }
+    }, 60_000);
   },
 );

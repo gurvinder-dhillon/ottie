@@ -32,6 +32,10 @@ npx agent-desktop status
 - Every app launched by the provider is tracked and closed in `dispose()` (with `--force` fallback), and any in-flight CLI child processes are terminated.
 - `SecretRef` values (`{ $secret: "NAME" }`) are resolved just-in-time inside `perform()`, never emitted in events, and secure text fields are redacted on snapshot/read (Threat Model T1).
 
+## Native query and wait pushdown (`PH1-T40`)
+
+`provider-agent-desktop` reports `capabilities.nativeQueryPushdown: true` and implements `DriverProvider.query` (via `agent-desktop find`) and `DriverProvider.waitFor` (via `agent-desktop wait`) for `id=`, `role=`, `name=`, and `text=` selectors without taking full accessibility snapshots. Selectors with no native `find` equivalent (such as `role=custom` or multi-parent chains) return `undefined` / `false` so `@taskwright/locators` falls back to snapshot matching.
+
 ## Running tests
 
 ```bash
