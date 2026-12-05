@@ -103,6 +103,7 @@ export default withMermaid({
           { text: "SDLC Hub & Governance", link: "/sdlc/" },
           { text: "Testing & Proof", link: "/sdlc/testing-and-proof" },
           { text: "Phased Roadmap & Tasks", link: "/sdlc/roadmap" },
+          { text: "Releasing", link: "/sdlc/releasing" },
           { text: "PRD Template", link: "/sdlc/requirements/_template-prd" },
         ],
       },
