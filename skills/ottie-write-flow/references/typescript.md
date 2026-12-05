@@ -94,12 +94,16 @@ import { createLocalRuntime, newRunId } from "@ottie-ai/sdk";
 import flow from "../flows/my-flow.ts";
 
 test("runs, and a replay does not repeat it", async () => {
-  await using runtime = await createLocalRuntime({ journal: ".ottie/test-journal.db" });
-  const runId = newRunId();
-  const first = await runtime.run(flow, { invoice: "INV-1" }, { runId });
-  assert.equal(first.status, "completed");
-  const again = await runtime.run(flow, { invoice: "INV-1" }, { runId }); // replayed from the journal, not run again
-  assert.equal(again.status === "completed" && again.resumed, true);
+  const runtime = await createLocalRuntime({ journal: ".ottie/test-journal.db" });
+  try {
+    const runId = newRunId();
+    const first = await runtime.run(flow, { invoice: "INV-1" }, { runId });
+    assert.equal(first.status, "completed");
+    const again = await runtime.run(flow, { invoice: "INV-1" }, { runId }); // replayed from the journal, not run again
+    assert.equal(again.status === "completed" && again.resumed, true);
+  } finally {
+    await runtime.dispose(); // `await using` needs a newer Node than 22
+  }
 });
 ```
 

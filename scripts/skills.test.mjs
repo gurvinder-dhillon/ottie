@@ -131,6 +131,15 @@ test("the TypeScript flows in the skills typecheck against the SDK, and the Pyth
   }
 });
 
+test("the TypeScript in the skills runs on Node.js 22: no `using` declarations", () => {
+  for (const file of markdownFiles(SKILLS)) {
+    for (const { lang, code } of codeBlocks(readFileSync(file, "utf8"))) {
+      if (lang !== "ts") continue;
+      assert.doesNotMatch(code, /^\s*(await\s+)?using\s+\w+\s*=/m, file.slice(ROOT.length + 1));
+    }
+  }
+});
+
 /** The MCP configs in the skill's reference: `{ title, lang, code }`, one per fenced block. */
 function clientConfigs() {
   const text = readFileSync(CLIENTS, "utf8");
