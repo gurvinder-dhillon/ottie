@@ -7,8 +7,8 @@
 // The lock is a directory (mkdir is atomic) holding the owner's pid. A lock whose owner process is gone is stale and
 // is taken over, so a crashed test never blocks the next run.
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -53,10 +53,19 @@ export async function acquireDesktopLock({
         join(dir, "owner.json"),
         JSON.stringify({ pid: process.pid, label, since: new Date().toISOString() }),
       );
+      // agent-desktop keeps its state (ref maps of every snapshot) in AGENT_DESKTOP_HOME, ~/.agent-desktop by default:
+      // give this run a throwaway one, removed with the lock, so tests leave nothing in the user's home (#198).
+      const ownHome = process.env["AGENT_DESKTOP_HOME"] === undefined;
+      const home = ownHome ? mkdtempSync(join(tmpdir(), "tw-agent-desktop-")) : undefined;
+      if (home) process.env["AGENT_DESKTOP_HOME"] = home;
       let released = false;
       return () => {
         if (released) return;
         released = true;
+        if (home) {
+          delete process.env["AGENT_DESKTOP_HOME"];
+          rmSync(home, { recursive: true, force: true });
+        }
         if (owner(dir)?.pid === process.pid) rmSync(dir, { recursive: true, force: true });
       };
     } catch (error) {

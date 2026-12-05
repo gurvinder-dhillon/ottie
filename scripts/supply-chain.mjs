@@ -237,7 +237,14 @@ async function main() {
         "-o",
         `json=${report}`,
       ],
-      { cwd: ROOT, encoding: "utf8" },
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+        // Grype's vulnerability database (several GB) lives next to the tools, not in ~/Library/Caches (#198).
+        env: tools
+          ? { ...process.env, GRYPE_DB_CACHE_DIR: process.env["GRYPE_DB_CACHE_DIR"] ?? join(tools, "grype-db") }
+          : process.env,
+      },
     );
     if (result.error) throw result.error;
     const counts = existsSync(report) ? findingsBySeverity(JSON.parse(readFileSync(report, "utf8"))) : {};

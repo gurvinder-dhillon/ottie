@@ -63,7 +63,7 @@ jobs:
         run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/grype/db
+          path: ${{ runner.temp }}/sc-tools/grype-db
           key: grype-db-${{ steps.day.outputs.day }}
           restore-keys: grype-db-
       - name: Pack, SBOMs, scan, checksums

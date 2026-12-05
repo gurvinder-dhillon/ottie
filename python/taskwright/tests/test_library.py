@@ -11,8 +11,10 @@ import asyncio
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -184,7 +186,16 @@ def desktop_lock(label: str, timeout_s: float = 600) -> Any:
                 raise TimeoutError(f"the macOS desktop is in use by {owner.get('label')}") from None
             time.sleep(0.5)
 
+    # A throwaway agent-desktop state for this run (the kernel inherits it), removed with the lock (#198).
+    home = None
+    if "AGENT_DESKTOP_HOME" not in os.environ:
+        home = tempfile.mkdtemp(prefix="tw-agent-desktop-")
+        os.environ["AGENT_DESKTOP_HOME"] = home
+
     def release() -> None:
+        if home is not None:
+            os.environ.pop("AGENT_DESKTOP_HOME", None)
+            shutil.rmtree(home, ignore_errors=True)
         subprocess.run(["rm", "-rf", str(lock)], check=False)
 
     return release
