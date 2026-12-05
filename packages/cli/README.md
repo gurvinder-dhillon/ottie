@@ -6,11 +6,21 @@ Command line interface for local Ottie development (`init`, `run`, `runs`, `trac
 
 ### `ottie init [dir]`
 
-Scaffolds a minimal Ottie project with `package.json`, `ottie.config.json`, an example workflow (`flows/hello.mjs`), and a passing test (`test/hello.test.mjs`).
+Creates an Ottie project:
+
+- `ottie.config.json`, the plugins flows run with;
+- an example flow on the SDK, `flows/submit-invoice.ts`, that fills and submits a bundled demo page (`demo/invoice.html`) with a secret reference and a post-condition, plus its input `inputs/invoice.json`;
+- tests that prove a replay does not submit twice;
+- `flows/hello.mjs`, the smallest flow, with no browser;
+- `package.json`, `tsconfig.json` and a README.
+
+It refuses to overwrite existing files unless given `--force`. The [Quickstart](../../docs/getting-started/quickstart.md) walks through it.
 
 ```bash
 ottie init my-flows
-cd my-flows && npm test
+cd my-flows && npm install && npx playwright install chromium
+PORTAL_API_KEY=demo-key npm start
+npm test
 ```
 
 ### `ottie doctor [--json]`

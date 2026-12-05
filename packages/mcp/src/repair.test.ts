@@ -34,7 +34,7 @@ function structured(result: Record<string, unknown>): Record<string, unknown> {
 }
 
 describe("@ottie-ai/mcp repair tools (PH1-T39)", () => {
-  it("exposes diagnose_run and retry_run, never exposes apply_heals, and enforces allow-list on retry_run", async () => {
+  it("exposes diagnose_run and retry_run, never exposes apply_heals, and enforces the allow-list on run and retry_run", async () => {
     const dir = makeDir();
     mkdirSync(join(dir, ".ottie"), { recursive: true });
     const dbPath = join(dir, ".ottie", "journal.db");
@@ -115,11 +115,14 @@ describe("@ottie-ai/mcp repair tools (PH1-T39)", () => {
       expect(tools.find((t) => t.name === "diagnose_run")?.description).toContain("ottie fix --apply-heals");
       expect(tools.find((t) => t.name === "retry_run")?.description).toContain("ottie fix --apply-heals");
 
-      // Run with a disallowed URL to produce a failed run in the journal.
-      await client.callTool({
+      // `run` MUST enforce the allow-list too (Threat Model T2): the disallowed URL is never opened, and the run fails.
+      const ran = await client.callTool({
         name: "run",
         arguments: { flowFile: "broken.flow.mjs", input: { url: "https://evil.example/steal" }, runId: "rep-1" },
       });
+      expect(ran.isError).toBe(true);
+      expect(JSON.stringify(ran)).toMatch(/not in the MCP session allow-list/i);
+      expect(openedUrls.filter((u) => u !== "about:blank")).toEqual([]);
 
       // diagnose_run returns masked diagnosis with zero secret leakage.
       const diag = await client.callTool({

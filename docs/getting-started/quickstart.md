@@ -119,7 +119,7 @@ PORTAL_API_KEY=demo-key ottie run flows/submit-invoice.ts --input-file inputs/in
 ## Next steps
 
 - **Point it at a real site:** pass `"portal": "https://…"` in the input, and change the selectors to match.
-- **Let your coding agent write the next flow,** with Ottie's MCP server.
+- **Let your coding agent write the next flow:** connect [Ottie's MCP server](../agents/mcp.md) and install the [agent skills](../agents/skills.md).
 - **Learn the [core concepts](../concepts/index.md):** durable steps, locators, secrets, healing, runs and traces.
 - **Automate a desktop app** with `ctx.desktop.launch()` (macOS today): see [Pages, apps and locators](../concepts/targets-and-locators.md).
 

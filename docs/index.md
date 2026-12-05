@@ -14,12 +14,17 @@ hero:
       text: What is Ottie?
       link: /getting-started/introduction
     - theme: alt
+      text: Use with your agent
+      link: /agents/
+    - theme: alt
       text: GitHub
       link: https://github.com/gurvinder-dhillon/ottie
 
 features:
   - title: Written by your coding agent
-    details: "Claude Code, Codex, Cursor and others author and repair flows through Ottie's MCP server: they look at the real page or app, try a step, run the flow and read why it failed."
+    details: "Claude Code, Codex, Cursor and others author and repair flows through Ottie's MCP server and agent skills: they look at the real page or app, try a step, run the flow and read why it failed."
+    link: /agents/
+    linkText: Connect your agent
   - title: Deterministic, with zero model calls
     details: "A flow is code you review, and it runs the same way every time. On the happy path it makes no model calls, and every run reports model_calls so you can prove it."
   - title: Durable by default

@@ -406,8 +406,8 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
 
   /**
    * Returns a thin proxy around `kernel` whose `getDriver` wraps web and desktop drivers with the
-   * session's default-deny `allowList` (Threat Model T2), so `retry_run` can only open allowed URLs
-   * and launch allowed apps.
+   * session's default-deny `allowList` (Threat Model T2), so `run` and `retry_run` can only open allowed
+   * URLs and launch allowed apps.
    */
   function allowListedKernel(): OttieKernel {
     const wrappedDrivers = new WeakMap<DriverProvider, DriverProvider>();
@@ -461,7 +461,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
     const runId = args.runId ?? generateRunId();
 
     const runtime = createRuntime({
-      kernel,
+      kernel: allowListedKernel(), // `run` is held to the session allow-list too (Threat Model T2)
       webDriver: webDriverId,
       desktopDriver: desktopDriverId,
     });
@@ -563,7 +563,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
     "run",
     {
       description:
-        "Run an Ottie workflow file through the durable runtime and return its outcome, summary (including model_calls), and events.",
+        "Run an Ottie workflow file through the durable runtime, under the server's default-deny target allow-list (only allowed URLs and apps), and return its outcome, summary (including model_calls), and events.",
       inputSchema: RUN_INPUT_SHAPE,
     },
     async (args) => {

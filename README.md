@@ -59,6 +59,12 @@ ottie init my-first-automation && cd my-first-automation && npm install
 PORTAL_API_KEY=demo-key npm start
 ```
 
+Then let your coding agent write the next one:
+
+```bash
+npx skills add gurvinder-dhillon/ottie     # teaches your agent to write and fix Ottie flows
+```
+
 The [Quickstart](docs/getting-started/quickstart.md) walks through it in five minutes: a real flow on a bundled demo page, its run history and its trace.
 
 > **Pre-alpha.** Ottie is not on npm or PyPI yet; the first alpha is being prepared. Until then, [install from source](docs/getting-started/installation.md#from-source). Desktop automation runs on macOS today; Windows and Linux are next.
@@ -68,6 +74,7 @@ The [Quickstart](docs/getting-started/quickstart.md) walks through it in five mi
 - [Introduction](docs/getting-started/introduction.md): what Ottie is, how it works, when to use it
 - [Installation](docs/getting-started/installation.md) and [Quickstart](docs/getting-started/quickstart.md)
 - [Core concepts](docs/concepts/index.md): flows and steps, locators, secrets, healing, runs and traces, plugins
+- [Coding agents](docs/agents/index.md): connect the [MCP server](docs/agents/mcp.md) to Claude Code, Codex, Cursor, VS Code, Copilot, opencode, Gemini or Antigravity, and install the [agent skills](docs/agents/skills.md)
 - Guides: [from Playwright](docs/guides/from-playwright.md), [AI steps](docs/guides/ai-steps.md), [library mode and UiPath](docs/guides/library-mode.md), [orchestrators](docs/guides/orchestrators.md)
 - [TypeScript SDK reference](docs/reference/sdk.md) · [Python SDK](python/ottie/README.md) · [CLI](packages/cli/README.md)
 
