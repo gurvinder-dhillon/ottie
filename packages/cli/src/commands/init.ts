@@ -56,14 +56,18 @@ import submitInvoice from "../flows/submit-invoice.ts";
 
 test("submits the invoice on the demo portal, once", async () => {
   process.env.PORTAL_API_KEY ??= "test-key";
-  await using runtime = await createLocalRuntime({ journal: ".ottie/test-journal.db" });
-  const runId = newRunId();
-  const outcome = await runtime.run(submitInvoice, { invoice: "INV-TEST", amount: 10 }, { runId });
-  assert.equal(outcome.status, "completed");
-  assert.match(String(outcome.status === "completed" && outcome.result), /INV-TEST/);
-  // Running it again replays the journal: the portal is not submitted a second time.
-  const again = await runtime.run(submitInvoice, { invoice: "INV-TEST", amount: 10 }, { runId });
-  assert.equal(again.status === "completed" && again.resumed, true);
+  const runtime = await createLocalRuntime({ journal: ".ottie/test-journal.db" });
+  try {
+    const runId = newRunId();
+    const outcome = await runtime.run(submitInvoice, { invoice: "INV-TEST", amount: 10 }, { runId });
+    assert.equal(outcome.status, "completed");
+    assert.match(String(outcome.status === "completed" && outcome.result), /INV-TEST/);
+    // Running it again replays the journal: the portal is not submitted a second time.
+    const again = await runtime.run(submitInvoice, { invoice: "INV-TEST", amount: 10 }, { runId });
+    assert.equal(again.status === "completed" && again.resumed, true);
+  } finally {
+    await runtime.dispose(); // closes the journal and the browser
+  }
 });
 `;
 
