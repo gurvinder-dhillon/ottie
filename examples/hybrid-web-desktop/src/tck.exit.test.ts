@@ -1,11 +1,11 @@
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { StdioPluginHost, TaskwrightKernel, computeFileSha256 } from "@taskwright/core";
-import { definePlugin } from "@taskwright/protocol";
-import type { UiNode } from "@taskwright/protocol";
-import { MOCK_TARGET, MOCK_UNHANDLED_TARGET, createMockDriver, formatTckReport, runProviderTck } from "@taskwright/provider-tck";
-import type { TckAdapter, TckReport } from "@taskwright/provider-tck";
+import { StdioPluginHost, OttieKernel, computeFileSha256 } from "@ottie-ai/core";
+import { definePlugin } from "@ottie-ai/protocol";
+import type { UiNode } from "@ottie-ai/protocol";
+import { MOCK_TARGET, MOCK_UNHANDLED_TARGET, createMockDriver, formatTckReport, runProviderTck } from "@ottie-ai/provider-tck";
+import type { TckAdapter, TckReport } from "@ottie-ai/provider-tck";
 
 // Phase 0 exit check: "The reference Python plugin and the in-process mock pass the same TCK."
 
@@ -22,10 +22,10 @@ function refOf(root: UiNode, role: UiNode["role"], name: string): string | undef
 }
 
 const inProcessMock: TckAdapter = {
-  name: "in-process mock (@taskwright/provider-tck)",
+  name: "in-process mock (@ottie-ai/provider-tck)",
   host: "in-process",
   async setup() {
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     await kernel.registerPlugin(definePlugin({ id: "tck-mock", provides: { driver: createMockDriver() } }));
     const provider = kernel.getDriver("tck-mock");
     if (!provider) throw new Error("mock driver not registered");
@@ -52,8 +52,8 @@ const pythonPlugin: TckAdapter = {
   host: "stdio",
   async setup() {
     const script = join(repoRoot, "examples", "python-plugin", "plugin.py");
-    const helper = join(repoRoot, "python", "taskwright-plugin", "src");
-    const kernel = new TaskwrightKernel();
+    const helper = join(repoRoot, "python", "ottie-plugin", "src");
+    const kernel = new OttieKernel();
     const loaded = await kernel.loadPluginFromConfig(
       {
         id: "python-fixture-driver",

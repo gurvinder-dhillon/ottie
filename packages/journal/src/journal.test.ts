@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
+import { OttieKernel } from "@ottie-ai/core";
 import {
   EXECUTOR_CONTRACT_VERSION,
   EXECUTOR_SERVICE,
@@ -308,7 +308,7 @@ describe("Journal", () => {
 describe("journal executor service (ADR-006)", () => {
   it("is the executor service in the kernel, and closes its journal when unloaded", async () => {
     const path = dbPath();
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     try {
       await kernel.registerPlugin(journalExecutorPlugin({ path }));
       expect(kernel.services.list()).toEqual([

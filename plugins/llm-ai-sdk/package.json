@@ -1,16 +1,16 @@
 {
-  "name": "@taskwright/llm-ai-sdk",
+  "name": "@ottie-ai/llm-ai-sdk",
   "version": "0.0.0",
-  "description": "Model provider plugin for Taskwright AI steps, on the Vercel AI SDK: Anthropic, OpenAI, Google, AWS Bedrock, Azure, GitHub Models, Ollama and any OpenAI-compatible server (PH1-T17)",
+  "description": "Model provider plugin for Ottie AI steps, on the Vercel AI SDK: Anthropic, OpenAI, Google, AWS Bedrock, Azure, GitHub Models, Ollama and any OpenAI-compatible server (PH1-T17)",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "plugins/llm-ai-sdk"
   },
   "keywords": [
-    "taskwright",
-    "taskwright-plugin",
+    "ottie",
+    "ottie-plugin",
     "llm",
     "ai-sdk",
     "rpa",
@@ -40,14 +40,14 @@
     "@ai-sdk/google": "4.0.122",
     "@ai-sdk/openai": "4.0.121",
     "@ai-sdk/openai-compatible": "3.0.93",
-    "@taskwright/protocol": "workspace:*",
+    "@ottie-ai/protocol": "workspace:*",
     "ai": "7.0.177",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@taskwright/core": "workspace:*",
-    "@taskwright/journal": "workspace:*",
-    "@taskwright/sdk": "workspace:*"
+    "@ottie-ai/core": "workspace:*",
+    "@ottie-ai/journal": "workspace:*",
+    "@ottie-ai/sdk": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

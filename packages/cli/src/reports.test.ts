@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { Journal, PauseRequestError } from "@taskwright/journal";
+import { Journal, PauseRequestError } from "@ottie-ai/journal";
 import { runCli } from "./cli.js";
 
 const dirs: string[] = [];
@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 function makeDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "taskwright-cli-reports-"));
+  const dir = mkdtempSync(join(tmpdir(), "ottie-cli-reports-"));
   dirs.push(dir);
   return dir;
 }
@@ -103,7 +103,7 @@ async function execCli(cwd: string, args: string[]): Promise<{ code: number; out
   return { code, out, err };
 }
 
-describe("taskwright runs queries and CSV reports (PH1-T24)", () => {
+describe("ottie runs queries and CSV reports (PH1-T24)", () => {
   it("filters runs with --project, --env, --flow, --status, --since, --until, --limit and outputs --json", async () => {
     const dir = makeDir();
     const db = join(dir, "journal.db");

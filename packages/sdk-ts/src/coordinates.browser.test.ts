@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { pixelAt, pngSize } from "@taskwright/imaging";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import type { Rect } from "@taskwright/protocol";
-import { createPlaywrightProvider } from "@taskwright/provider-playwright";
+import { OttieKernel } from "@ottie-ai/core";
+import { pixelAt, pngSize } from "@ottie-ai/imaging";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import type { Rect } from "@ottie-ai/protocol";
+import { createPlaywrightProvider } from "@ottie-ai/provider-playwright";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 
 // PH1-T07 end to end in a real browser: a flow fills and submits the web fixture with coordinate actions only (a
@@ -94,9 +94,9 @@ const byCoordinates = workflow({
   },
 });
 
-describe("@taskwright/sdk coordinate actions and screenshots in a real browser (PH1-T07)", () => {
+describe("@ottie-ai/sdk coordinate actions and screenshots in a real browser (PH1-T07)", () => {
   it("submits with clicks and typing at points, and hides secrets and masked elements in screenshots", async () => {
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     try {
       await kernel.registerPlugin(
         definePlugin({
@@ -144,7 +144,7 @@ describe("@taskwright/sdk coordinate actions and screenshots in a real browser (
   }, 60_000);
 
   it("refuses coordinate actions on a driver without them, and screenshots it cannot redact", async () => {
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     try {
       const real = createPlaywrightProvider({ headless: true, secretResolver: { resolve: async () => SECRET } });
       // The same driver, minus coordinate actions and redaction, as a community driver might be.

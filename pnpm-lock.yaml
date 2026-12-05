@@ -221,11 +221,11 @@ importers:
 
   examples/greetings-pack:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
     devDependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@types/node':
@@ -240,39 +240,39 @@ importers:
 
   examples/hybrid-web-desktop:
     dependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../../packages/journal
-      '@taskwright/provider-agent-desktop':
+      '@ottie-ai/provider-agent-desktop':
         specifier: workspace:*
         version: link:../../plugins/provider-agent-desktop
-      '@taskwright/provider-playwright':
+      '@ottie-ai/provider-playwright':
         specifier: workspace:*
         version: link:../../plugins/provider-playwright
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk-ts
     devDependencies:
-      '@taskwright/cli':
-        specifier: workspace:*
-        version: link:../../packages/cli
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
-      '@taskwright/provider-tck':
+      '@ottie-ai/provider-tck':
         specifier: workspace:*
         version: link:../../packages/provider-tck
+      ottie:
+        specifier: workspace:*
+        version: link:../../packages/cli
 
   examples/notes-driver:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
     devDependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@types/node':
@@ -287,22 +287,22 @@ importers:
 
   examples/orchestrators:
     dependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../../packages/journal
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
-      '@taskwright/provider-playwright':
+      '@ottie-ai/provider-playwright':
         specifier: workspace:*
         version: link:../../plugins/provider-playwright
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk-ts
-      '@taskwright/secrets-env':
+      '@ottie-ai/secrets-env':
         specifier: workspace:*
         version: link:../../plugins/secrets-env
     devDependencies:
@@ -318,90 +318,90 @@ importers:
 
   examples/phase1-exit:
     dependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../../packages/journal
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
-      '@taskwright/provider-playwright':
+      '@ottie-ai/provider-playwright':
         specifier: workspace:*
         version: link:../../plugins/provider-playwright
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk-ts
 
   examples/reference:
     dependencies:
-      '@taskwright/cli':
-        specifier: workspace:*
-        version: link:../../packages/cli
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../../packages/journal
-      '@taskwright/pack-excel':
+      '@ottie-ai/pack-excel':
         specifier: workspace:*
         version: link:../../plugins/pack-excel
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
-      '@taskwright/provider-playwright':
+      '@ottie-ai/provider-playwright':
         specifier: workspace:*
         version: link:../../plugins/provider-playwright
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk-ts
-      '@taskwright/secrets-env':
+      '@ottie-ai/secrets-env':
         specifier: workspace:*
         version: link:../../plugins/secrets-env
+      ottie:
+        specifier: workspace:*
+        version: link:../../packages/cli
 
   packages/cli:
     dependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../journal
-      '@taskwright/locators':
+      '@ottie-ai/locators':
         specifier: workspace:*
         version: link:../locators
-      '@taskwright/lockfile':
+      '@ottie-ai/lockfile':
         specifier: workspace:*
         version: link:../lockfile
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../protocol
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../sdk-ts
-      '@taskwright/secrets-env':
+      '@ottie-ai/secrets-env':
         specifier: workspace:*
         version: link:../../plugins/secrets-env
-      '@taskwright/trace':
+      '@ottie-ai/trace':
         specifier: workspace:*
         version: link:../trace
     devDependencies:
-      '@taskwright/provider-agent-desktop':
+      '@ottie-ai/provider-agent-desktop':
         specifier: workspace:*
         version: link:../../plugins/provider-agent-desktop
-      '@taskwright/provider-playwright':
+      '@ottie-ai/provider-playwright':
         specifier: workspace:*
         version: link:../../plugins/provider-playwright
 
   packages/core:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../protocol
 
-  packages/create-taskwright: {}
+  packages/create-ottie: {}
 
   packages/imaging:
     dependencies:
@@ -415,30 +415,30 @@ importers:
 
   packages/journal:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../protocol
     devDependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../core
 
   packages/locators:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../protocol
 
   packages/lockfile:
     dependencies:
-      '@taskwright/locators':
+      '@ottie-ai/locators':
         specifier: workspace:*
         version: link:../locators
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../protocol
     devDependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../core
 
@@ -447,47 +447,47 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(@cfworker/json-schema@4.1.7)(supports-color@7.2.0)(zod@4.6.7)
-      '@taskwright/cli':
-        specifier: workspace:*
-        version: link:../cli
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../journal
-      '@taskwright/locators':
+      '@ottie-ai/locators':
         specifier: workspace:*
         version: link:../locators
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../protocol
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../sdk-ts
+      ottie:
+        specifier: workspace:*
+        version: link:../cli
     devDependencies:
-      '@taskwright/provider-agent-desktop':
+      '@ottie-ai/provider-agent-desktop':
         specifier: workspace:*
         version: link:../../plugins/provider-agent-desktop
-      '@taskwright/provider-playwright':
+      '@ottie-ai/provider-playwright':
         specifier: workspace:*
         version: link:../../plugins/provider-playwright
 
   packages/playwright-test:
     dependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../core
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../protocol
-      '@taskwright/provider-playwright':
+      '@ottie-ai/provider-playwright':
         specifier: workspace:*
         version: link:../../plugins/provider-playwright
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../sdk-ts
-      '@taskwright/secrets-env':
+      '@ottie-ai/secrets-env':
         specifier: workspace:*
         version: link:../../plugins/secrets-env
     devDependencies:
@@ -503,13 +503,13 @@ importers:
 
   packages/provider-tck:
     dependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../core
-      '@taskwright/imaging':
+      '@ottie-ai/imaging':
         specifier: workspace:*
         version: link:../imaging
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../protocol
     devDependencies:
@@ -519,35 +519,35 @@ importers:
 
   packages/sdk-ts:
     dependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../journal
-      '@taskwright/locators':
+      '@ottie-ai/locators':
         specifier: workspace:*
         version: link:../locators
-      '@taskwright/lockfile':
+      '@ottie-ai/lockfile':
         specifier: workspace:*
         version: link:../lockfile
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../protocol
-      '@taskwright/secrets-env':
+      '@ottie-ai/secrets-env':
         specifier: workspace:*
         version: link:../../plugins/secrets-env
-      '@taskwright/trace':
+      '@ottie-ai/trace':
         specifier: workspace:*
         version: link:../trace
     devDependencies:
-      '@taskwright/imaging':
+      '@ottie-ai/imaging':
         specifier: workspace:*
         version: link:../imaging
-      '@taskwright/provider-agent-desktop':
+      '@ottie-ai/provider-agent-desktop':
         specifier: workspace:*
         version: link:../../plugins/provider-agent-desktop
-      '@taskwright/provider-playwright':
+      '@ottie-ai/provider-playwright':
         specifier: workspace:*
         version: link:../../plugins/provider-playwright
       playwright:
@@ -556,7 +556,7 @@ importers:
 
   packages/trace:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../protocol
 
@@ -565,33 +565,33 @@ importers:
       '@llamaindex/liteparse':
         specifier: 2.21.5
         version: 2.21.5
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
     devDependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../../packages/journal
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk-ts
 
   plugins/llm-agent-cli:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
     devDependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../../packages/journal
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk-ts
 
@@ -615,7 +615,7 @@ importers:
       '@ai-sdk/openai-compatible':
         specifier: 3.0.93
         version: 3.0.93(zod@4.6.7)
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
       ai:
@@ -625,38 +625,38 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../../packages/journal
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk-ts
 
   plugins/pack-documents:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
     devDependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@taskwright/documents-liteparse':
+      '@ottie-ai/documents-liteparse':
         specifier: workspace:*
         version: link:../documents-liteparse
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../../packages/journal
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk-ts
 
   plugins/pack-email:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
       imapflow:
@@ -669,13 +669,13 @@ importers:
         specifier: 10.6.3
         version: 10.6.3
     devDependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../../packages/journal
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk-ts
       '@types/smtp-server':
@@ -687,86 +687,86 @@ importers:
 
   plugins/pack-excel:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
       exceljs:
         specifier: 4.4.0
         version: 4.4.0
     devDependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../../packages/journal
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk-ts
 
   plugins/pack-openapi:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
     devDependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../../packages/journal
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk-ts
 
   plugins/provider-agent-desktop:
     dependencies:
-      '@taskwright/imaging':
+      '@ottie-ai/imaging':
         specifier: workspace:*
         version: link:../../packages/imaging
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
       agent-desktop:
         specifier: 1.4.0
         version: 1.4.0
     devDependencies:
-      '@taskwright/locators':
+      '@ottie-ai/locators':
         specifier: workspace:*
         version: link:../../packages/locators
-      '@taskwright/provider-tck':
+      '@ottie-ai/provider-tck':
         specifier: workspace:*
         version: link:../../packages/provider-tck
 
   plugins/provider-playwright:
     dependencies:
-      '@taskwright/imaging':
+      '@ottie-ai/imaging':
         specifier: workspace:*
         version: link:../../packages/imaging
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
       playwright:
         specifier: 1.65.2
         version: 1.65.2
     devDependencies:
-      '@taskwright/locators':
+      '@ottie-ai/locators':
         specifier: workspace:*
         version: link:../../packages/locators
-      '@taskwright/provider-tck':
+      '@ottie-ai/provider-tck':
         specifier: workspace:*
         version: link:../../packages/provider-tck
 
   plugins/secrets-env:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
 
   plugins/secrets-keychain:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
     optionalDependencies:
@@ -779,23 +779,23 @@ importers:
 
   plugins/secrets-vault:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
       age-encryption:
         specifier: 0.3.1
         version: 0.3.1
     devDependencies:
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
 
   plugins/trace-otel:
     dependencies:
-      '@taskwright/protocol':
+      '@ottie-ai/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
-      '@taskwright/trace':
+      '@ottie-ai/trace':
         specifier: workspace:*
         version: link:../../packages/trace
     devDependencies:
@@ -811,13 +811,13 @@ importers:
       '@opentelemetry/sdk-trace-base':
         specifier: 2.12.0
         version: 2.12.0(@opentelemetry/api@1.9.1)
-      '@taskwright/core':
+      '@ottie-ai/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@taskwright/journal':
+      '@ottie-ai/journal':
         specifier: workspace:*
         version: link:../../packages/journal
-      '@taskwright/sdk':
+      '@ottie-ai/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk-ts
 

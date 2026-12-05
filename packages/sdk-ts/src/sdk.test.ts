@@ -2,10 +2,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import type { ActionRequest, ActionResult, SnapshotResult, TargetDescriptor, UiNode } from "@taskwright/protocol";
-import { getExecutor } from "@taskwright/journal";
+import { OttieKernel } from "@ottie-ai/core";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import type { ActionRequest, ActionResult, SnapshotResult, TargetDescriptor, UiNode } from "@ottie-ai/protocol";
+import { getExecutor } from "@ottie-ai/journal";
 
 /** Scans the journal's database and its WAL files (recent writes live in journal.db-wal). */
 function journalContains(db: string, text: string): boolean {
@@ -101,7 +101,7 @@ function fakeDriver(id: string, app: FakeApp, resolveSecret: (name: string) => P
 }
 
 const dirs: string[] = [];
-const kernels: TaskwrightKernel[] = [];
+const kernels: OttieKernel[] = [];
 afterEach(async () => {
   while (kernels.length) await kernels.pop()?.dispose();
   while (dirs.length) rmSync(dirs.pop() as string, { recursive: true, force: true });
@@ -110,7 +110,7 @@ afterEach(async () => {
 async function setup() {
   const dir = mkdtempSync(join(tmpdir(), "tw-sdk-"));
   dirs.push(dir);
-  const kernel = new TaskwrightKernel();
+  const kernel = new OttieKernel();
   kernels.push(kernel);
   await kernel.registerPlugin(
     definePlugin({
@@ -164,7 +164,7 @@ const submitInvoice = workflow({
   },
 });
 
-describe("@taskwright/sdk", () => {
+describe("@ottie-ai/sdk", () => {
   it("runs a typed flow across web and desktop, and a second run replays without acting again", async () => {
     const { runtime, web, desktop, db } = await setup();
     const input = { invoice: "INV-1", portal: "https://portal.test/invoices" };
@@ -446,7 +446,7 @@ describe("@taskwright/sdk", () => {
   });
 
   it("explains a missing driver, a missing executor, reserved step names and bad workflow ids", async () => {
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     kernels.push(kernel);
     const flow = workflow({
       id: "t.no-driver",

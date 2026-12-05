@@ -4,20 +4,20 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { createRuntime } from "@taskwright/sdk";
-import type { Workflow } from "@taskwright/sdk";
+import { createRuntime } from "@ottie-ai/sdk";
+import type { Workflow } from "@ottie-ai/sdk";
 import { createExitKernel } from "./kernel.js";
 
 // Phase 0 exit check: "Agent eval: Claude Code authors the hybrid flow through MCP from a one-paragraph prompt;
 // transcript, code and trace attached." The eval itself runs locally (agent-eval/run-eval.mjs: it needs a Claude
 // Code login and macOS). This test checks the evidence it committed, everywhere, and on macOS runs the flow the
-// agent wrote again. Without evidence the check is "todo", and with TASKWRIGHT_EXIT_STRICT=1 it fails.
+// agent wrote again. Without evidence the check is "todo", and with OTTIE_EXIT_STRICT=1 it fails.
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const evalDir = resolve(here, "../agent-eval");
 const evidence = join(evalDir, "evidence");
 const resultFile = join(evidence, "result.json");
-const strict = process.env["TASKWRIGHT_EXIT_STRICT"] === "1";
+const strict = process.env["OTTIE_EXIT_STRICT"] === "1";
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 interface EvalResult {
@@ -32,6 +32,9 @@ interface EvalResult {
 }
 
 const hasEvidence = existsSync(resultFile);
+
+/** The project's name when this evidence was recorded (renamed to Ottie in PH1-T26, ADR-008). */
+const OLD_NAME = ["task", "wright"].join("");
 
 describe("Phase 0 exit: Claude Code authors the hybrid flow through MCP", () => {
   if (!hasEvidence) {
@@ -72,8 +75,11 @@ describe("Phase 0 exit: Claude Code authors the hybrid flow through MCP", () => 
   });
 
   it("the agent used the authoring MCP tools, and only a secret reference in the flow", () => {
+    // The evidence was recorded before the rename to Ottie (PH1-T26), when the MCP server had the old name.
+    const calls = (tool: string) =>
+      result.session.toolCalls[`mcp__ottie__${tool}`] ?? result.session.toolCalls[`mcp__${OLD_NAME}__${tool}`] ?? 0;
     for (const tool of ["snapshot", "try_step", "run"]) {
-      expect(result.session.toolCalls[`mcp__taskwright__${tool}`] ?? 0).toBeGreaterThan(0);
+      expect(calls(tool)).toBeGreaterThan(0);
     }
     expect(flow).toMatch(/secrets\.ref\(/);
     expect(flow).toContain("PORTAL_API_SECRET");
@@ -87,7 +93,7 @@ describe("Phase 0 exit: Claude Code authors the hybrid flow through MCP", () => 
   });
 
   // Launches the fixture app, so only in the full exit run (`test:exit`), never in a plain `pnpm test`.
-  it.skipIf(process.platform !== "darwin" || process.env["TASKWRIGHT_EXIT_FULL"] !== "1")(
+  it.skipIf(process.platform !== "darwin" || process.env["OTTIE_EXIT_FULL"] !== "1")(
     "the flow the agent wrote runs again on macOS: completed, zero model calls, one submission",
     async () => {
       const web = (await import(pathToFileURL(resolve(here, "../../../fixtures/web/server.mjs")).href)) as {
@@ -102,7 +108,10 @@ describe("Phase 0 exit: Claude Code authors the hybrid flow through MCP", () => 
       const { kernel } = await createExitKernel({ journal: join(work, "j.db"), secret: "rerun-secret-1b9e", desktop: true });
       try {
         // The agent wrote the portal URL and the app id into its flow; point them at this run's fixtures.
-        const source = flow.replaceAll("<portal>", fixture.url.replace(/\/$/, ""));
+        // The flow was written before the rename to Ottie (PH1-T26): it imports the SDK under its old package name.
+        const source = flow
+          .replaceAll("<portal>", fixture.url.replace(/\/$/, ""))
+          .replaceAll(`@${OLD_NAME}/`, "@ottie-ai/");
         const file = join(evalDir, `.rerun-${process.pid}.mjs`);
         writeFileSync(file, source);
         let authored: Workflow;

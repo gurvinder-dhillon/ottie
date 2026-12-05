@@ -1,5 +1,5 @@
-import { CanonicalRoleSchema } from "@taskwright/protocol";
-import type { ParsedSelector, SelectorSegment } from "@taskwright/protocol";
+import { CanonicalRoleSchema } from "@ottie-ai/protocol";
+import type { ParsedSelector, SelectorSegment } from "@ottie-ai/protocol";
 
 export class SelectorParseError extends Error {
   constructor(

@@ -2,11 +2,11 @@
 // The Phase 0 exit flow (PH0-T18, ADR-002 `examples/hybrid-web-desktop`): submit an invoice on the web fixture,
 // then enter the portal's confirmation in the macOS fixture app. No model calls, durable, resumable after a crash.
 
-import { workflow, z } from "@taskwright/sdk";
+import { workflow, z } from "@ottie-ai/sdk";
 
-/** Test seam: `TASKWRIGHT_EXIT_KILL=checkpoint` makes the process SIGKILL itself inside the checkpoint step. */
+/** Test seam: `OTTIE_EXIT_KILL=checkpoint` makes the process SIGKILL itself inside the checkpoint step. */
 function killPoint(name: string): void {
-  if (process.env["TASKWRIGHT_EXIT_KILL"] === name) process.kill(process.pid, "SIGKILL");
+  if (process.env["OTTIE_EXIT_KILL"] === name) process.kill(process.pid, "SIGKILL");
 }
 
 interface Submission {

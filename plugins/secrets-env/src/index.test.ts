@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import plugin, { SecretNotFoundError, createEnvSecretStore, createEnvSecretsPlugin } from "./index.js";
 
-describe("@taskwright/secrets-env (PH0-T10)", () => {
+describe("@ottie-ai/secrets-env (PH0-T10)", () => {
   it("exports a valid definePlugin manifest with secrets and ADR-006 secrets service", () => {
     expect(plugin.manifest.id).toBe("secrets-env");
     expect(plugin.manifest.provides.secrets).toBe(true);

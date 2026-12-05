@@ -3,10 +3,10 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createLocator } from "@taskwright/locators";
-import { formatTckReport, runProviderTck } from "@taskwright/provider-tck";
-import type { TckAdapter, TckReport } from "@taskwright/provider-tck";
-import type { UiNode } from "@taskwright/protocol";
+import { createLocator } from "@ottie-ai/locators";
+import { formatTckReport, runProviderTck } from "@ottie-ai/provider-tck";
+import type { TckAdapter, TckReport } from "@ottie-ai/provider-tck";
+import type { UiNode } from "@ottie-ai/protocol";
 import { createAgentDesktopCliRunner, createAgentDesktopProvider } from "./index.js";
 import type { AgentDesktopRunner } from "./index.js";
 
@@ -57,7 +57,7 @@ function listFixturePids(appName: string): number[] {
 }
 
 describe.skipIf(process.platform !== "darwin")(
-  "@taskwright/provider-agent-desktop macOS integration & TCK (PH0-T08)",
+  "@ottie-ai/provider-agent-desktop macOS integration & TCK (PH0-T08)",
   () => {
     // One desktop and one fixture app for every checkout and agent on this Mac: wait for any other macOS test run.
     let releaseDesktop: (() => void) | undefined;
@@ -168,7 +168,7 @@ describe.skipIf(process.platform !== "darwin")(
       // Headless: screenshots are checked; coordinate actions need the headed opt-in (the test below) (PH1-T07).
       expect(report.checks.filter((c) => c.skipped).map((c) => c.id)).toEqual(["coordinate-actions"]);
 
-      const reportPath = process.env["TASKWRIGHT_MACOS_REPORT_PATH"];
+      const reportPath = process.env["OTTIE_MACOS_REPORT_PATH"];
       if (reportPath) {
         writeFileSync(
           reportPath,
@@ -188,8 +188,8 @@ describe.skipIf(process.platform !== "darwin")(
     }, 120_000);
 
     // PH1-T07: coordinate click and type need physical input, which moves the real cursor: only when asked for.
-    it.skipIf(process.env["TASKWRIGHT_MACOS_PHYSICAL"] !== "1")(
-      "passes the screenshot and coordinate TCK checks with the headed opt-in (TASKWRIGHT_MACOS_PHYSICAL=1)",
+    it.skipIf(process.env["OTTIE_MACOS_PHYSICAL"] !== "1")(
+      "passes the screenshot and coordinate TCK checks with the headed opt-in (OTTIE_MACOS_PHYSICAL=1)",
       async () => {
         const adapter: TckAdapter = {
           name: "provider-agent-desktop (macOS TaskwrightFixture.app, headed)",

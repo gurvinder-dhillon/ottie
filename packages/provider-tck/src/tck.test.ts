@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel, computeFileSha256 } from "@taskwright/core";
-import type { StdioPluginHost } from "@taskwright/core";
-import { definePlugin } from "@taskwright/protocol";
-import type { UiNode } from "@taskwright/protocol";
+import { OttieKernel, computeFileSha256 } from "@ottie-ai/core";
+import type { StdioPluginHost } from "@ottie-ai/core";
+import { definePlugin } from "@ottie-ai/protocol";
+import type { UiNode } from "@ottie-ai/protocol";
 import { createDriver as createNotesDriver } from "notes-driver";
 import {
   MOCK_TARGET,
@@ -22,7 +22,7 @@ import type { TckAdapter } from "./index.js";
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "taskwright-tck-"));
+  const dir = mkdtempSync(join(tmpdir(), "ottie-tck-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -51,13 +51,13 @@ function findByRoleAndName(root: UiNode, role: UiNode["role"], name: string): st
   return undefined;
 }
 
-describe("@taskwright/provider-tck (PH0-T03)", () => {
+describe("@ottie-ai/provider-tck (PH0-T03)", () => {
   it("passes all TCK checks for the mock provider in the in-process host", async () => {
     const adapter: TckAdapter = {
       name: "tck-mock",
       host: "in-process",
       async setup() {
-        const kernel = new TaskwrightKernel();
+        const kernel = new OttieKernel();
         await kernel.registerPlugin(
           definePlugin({
             id: "tck-mock",
@@ -111,7 +111,7 @@ describe("@taskwright/provider-tck (PH0-T03)", () => {
       name: "tck-mock-stdio",
       host: "stdio",
       async setup() {
-        const kernel = new TaskwrightKernel();
+        const kernel = new OttieKernel();
         const loaded = await kernel.loadPluginFromConfig(
           {
             id: "tck-mock-stdio",
@@ -206,7 +206,7 @@ describe("@taskwright/provider-tck (PH0-T03)", () => {
   it("passes all TCK checks for the reference Python stdio driver plugin (examples/python-plugin, PH0-T17)", async () => {
     const repoRoot = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
     const pluginScript = join(repoRoot, "examples", "python-plugin", "plugin.py");
-    const pythonHelperSrc = join(repoRoot, "python", "taskwright-plugin", "src");
+    const pythonHelperSrc = join(repoRoot, "python", "ottie-plugin", "src");
     const checksum = computeFileSha256(pluginScript);
     const pythonCmd = process.platform === "win32" ? "python" : "python3";
 
@@ -214,7 +214,7 @@ describe("@taskwright/provider-tck (PH0-T03)", () => {
       name: "examples/python-plugin",
       host: "stdio",
       async setup() {
-        const kernel = new TaskwrightKernel();
+        const kernel = new OttieKernel();
         const loaded = await kernel.loadPluginFromConfig(
           {
             id: "python-fixture-driver",

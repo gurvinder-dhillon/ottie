@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { RunIdentity } from "@taskwright/protocol";
+import type { RunIdentity } from "@ottie-ai/protocol";
 import { Journal, PauseRequestError } from "./index.js";
 
 // PH1-T37: the two executor-contract additions that ctx.callFlow builds on (executor contract 0.3.0).

@@ -1,15 +1,15 @@
 {
-  "name": "@taskwright/trace",
+  "name": "@ottie-ai/trace",
   "version": "0.0.0",
-  "description": "Taskwright trace bundles: a portable, secret-masked record of a run (events, code locations, UI tree diffs, screenshots, network)",
+  "description": "Ottie trace bundles: a portable, secret-masked record of a run (events, code locations, UI tree diffs, screenshots, network)",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "packages/trace"
   },
   "keywords": [
-    "taskwright",
+    "ottie",
     "rpa",
     "automation",
     "trace"
@@ -32,7 +32,7 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/protocol": "workspace:*"
+    "@ottie-ai/protocol": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

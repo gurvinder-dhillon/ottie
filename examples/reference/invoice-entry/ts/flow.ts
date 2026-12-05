@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Reference automation #1 (TypeScript): invoice-entry workflow definition.
 
-import { workflow, z } from "@taskwright/sdk";
+import { workflow, z } from "@ottie-ai/sdk";
 
 export const invoiceEntryFlow = workflow({
   id: "ref.invoice-entry",

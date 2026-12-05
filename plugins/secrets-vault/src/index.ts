@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import type { DefinedPlugin, PluginFactoryContext, SecretStoreProvider } from "@taskwright/protocol";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import type { DefinedPlugin, PluginFactoryContext, SecretStoreProvider } from "@ottie-ai/protocol";
 import { Decrypter, Encrypter } from "age-encryption";
 
 export interface VaultOptions {

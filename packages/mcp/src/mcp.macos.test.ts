@@ -6,10 +6,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { getExecutor, journalExecutorPlugin } from "@taskwright/journal";
-import { definePlugin } from "@taskwright/protocol";
-import { createAgentDesktopProvider } from "@taskwright/provider-agent-desktop";
+import { OttieKernel } from "@ottie-ai/core";
+import { getExecutor, journalExecutorPlugin } from "@ottie-ai/journal";
+import { definePlugin } from "@ottie-ai/protocol";
+import { createAgentDesktopProvider } from "@ottie-ai/provider-agent-desktop";
 import { createAuthoringMcpServer } from "./index.js";
 
 function structured(result: Record<string, unknown>): Record<string, unknown> {
@@ -38,7 +38,7 @@ function listFixturePids(appName: string): number[] {
   }
 }
 
-describe.skipIf(process.platform !== "darwin")("@taskwright/mcp desktop targets on macOS (PH0-T15)", () => {
+describe.skipIf(process.platform !== "darwin")("@ottie-ai/mcp desktop targets on macOS (PH0-T15)", () => {
   // One desktop and one fixture app for every checkout and agent on this Mac: wait for any other macOS test run.
   let releaseDesktop: (() => void) | undefined;
   beforeAll(async () => {
@@ -79,7 +79,7 @@ describe.skipIf(process.platform !== "darwin")("@taskwright/mcp desktop targets 
 
   it("drives snapshot (skeleton + drill) and try_step against TaskwrightFixture.app over stdio MCP with zero leaked processes", async () => {
     const dbPath = join(dir, "journal.db");
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     const desktopDriver = createAgentDesktopProvider();
     await kernel.registerPlugin(journalExecutorPlugin({ path: dbPath }));
     await kernel.registerPlugin(definePlugin({ id: "provider-agent-desktop", provides: { driver: desktopDriver } }));
@@ -91,7 +91,7 @@ describe.skipIf(process.platform !== "darwin")("@taskwright/mcp desktop targets 
     });
 
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "taskwright-mcp-macos-test", version: "0.0.1" });
+    const client = new Client({ name: "ottie-mcp-macos-test", version: "0.0.1" });
 
     try {
       await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

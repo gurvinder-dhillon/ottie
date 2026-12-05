@@ -1,5 +1,5 @@
-import { CanHandleScoreSchema } from "@taskwright/protocol";
-import type { DriverProvider, TargetDescriptor } from "@taskwright/protocol";
+import { CanHandleScoreSchema } from "@ottie-ai/protocol";
+import type { DriverProvider, TargetDescriptor } from "@ottie-ai/protocol";
 
 export class NoProviderFoundError extends Error {
   constructor(public readonly target: TargetDescriptor) {

@@ -6,12 +6,12 @@ title: "System Architecture"
 
 # System Architecture
 
-Taskwright has two planes built on one small TypeScript kernel: a standalone **Automation Kernel** (data plane) that runs flows where the UIs live, and an optional **Control Plane** for queues, schedules, people in the loop and fleets. Everything that varies (drivers, executors, secret stores, hooks) is a plugin under one contract (ADR-003).
+Ottie has two planes built on one small TypeScript kernel: a standalone **Automation Kernel** (data plane) that runs flows where the UIs live, and an optional **Control Plane** for queues, schedules, people in the loop and fleets. Everything that varies (drivers, executors, secret stores, hooks) is a plugin under one contract (ADR-003).
 
 ## 1. Two Planes, One Kernel
 
 - **Different failure domains and placement:** workers must run where UIs live (Windows VDI, macOS VM, Docker browser sandbox, a developer laptop) and can crash or reboot. The control plane must stay up, hold approvals for days, manage queues and dispatch work to OS-tagged workers.
-- **One kernel, one plugin model:** both planes use the same kernel, plugin host and disposal rules. In local development (`taskwright dev`) everything runs in one process with no external infrastructure.
+- **One kernel, one plugin model:** both planes use the same kernel, plugin host and disposal rules. In local development (`ottie dev`) everything runs in one process with no external infrastructure.
 - **Standalone adoption:** teams on Temporal, Airflow, Google ADK, Vitest or Pytest can embed only the Automation Kernel.
 - **Phasing:** Phase 0 ships the kernel with a SQLite step journal. The control plane arrives in Phase 3 (see [Roadmap](../sdlc/roadmap.md)).
 
@@ -72,7 +72,7 @@ Drivers, executors, secret stores and triggers are plugins. Four contracts stay 
 ```mermaid
 sequenceDiagram
     participant Dev as Coding Agent / Dev
-    participant Kernel as Taskwright Kernel
+    participant Kernel as Ottie Kernel
     participant Prov as Driver Plugin
     participant Heal as Healer (read-only)
     participant Git as Git: flow + lockfile
@@ -103,7 +103,7 @@ sequenceDiagram
 - **Selector lockfile:** code keeps a readable locator; the lockfile stores a fingerprint per target (role, name, label, automation id, anchors, structural path, attributes, optional masked visual crop). See ADR-005.
 - **Post-conditions:** a state-changing step declares its expected outcome. A healed step only counts as healed when its post-condition passes.
 - **Healing ladder**, cheapest first: alternate fingerprints, structural diff, small-model match, self-hosted vision grounding, budgeted frontier model on a redacted screenshot, then a person.
-- **`taskwright fix <run-id>`:** pulls a failed run's trace, rebuilds the failing screen from its snapshot, lets the coding agent patch code or lockfile, re-runs the step and opens a pull request.
+- **`ottie fix <run-id>`:** pulls a failed run's trace, rebuilds the failing screen from its snapshot, lets the coding agent patch code or lockfile, re-runs the step and opens a pull request.
 - **APIs before UIs:** API steps (from OpenAPI) and network-to-API promotion turn UI clicks into direct calls whenever a stable API exists. UI automation is the fallback, not the identity.
 
 ## 5. Composing Code Steps and AI Steps

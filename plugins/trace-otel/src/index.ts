@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// OpenTelemetry export for Taskwright runs (PH1-T09, ADR-006 `trace` service). A thin mapping (ADR-006 §11) from a
+// OpenTelemetry export for Ottie runs (PH1-T09, ADR-006 `trace` service). A thin mapping (ADR-006 §11) from a
 // run's journaled events onto spans through the official `@opentelemetry/api`: the application owns the OTel SDK,
 // exporter and backend (Grafana, Datadog, Honeycomb, Jaeger, …), as OpenTelemetry recommends for libraries.
 //
@@ -12,15 +12,15 @@
 
 import { SpanKind, SpanStatusCode, context, metrics, trace } from "@opentelemetry/api";
 import type { Attributes, Context, Counter, Histogram, Meter, Span, Tracer } from "@opentelemetry/api";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import type { DefinedPlugin, RunEvent, ServiceImplementation } from "@taskwright/protocol";
-import { TRACE_CONTRACT_VERSION, TRACE_SERVICE } from "@taskwright/trace";
-import type { TraceService, TracedRun } from "@taskwright/trace";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import type { DefinedPlugin, RunEvent, ServiceImplementation } from "@ottie-ai/protocol";
+import { TRACE_CONTRACT_VERSION, TRACE_SERVICE } from "@ottie-ai/trace";
+import type { TraceService, TracedRun } from "@ottie-ai/trace";
 
 export interface OtelTraceOptions {
-  /** The tracer to use. Default: `trace.getTracer("taskwright")` from the global tracer provider. */
+  /** The tracer to use. Default: `trace.getTracer("ottie")` from the global tracer provider. */
   readonly tracer?: Tracer;
-  /** The meter to use for run metrics (PH1-T24). Default: `metrics.getMeter("taskwright")` from the global meter provider. */
+  /** The meter to use for run metrics (PH1-T24). Default: `metrics.getMeter("ottie")` from the global meter provider. */
   readonly meter?: Meter;
 }
 
@@ -41,19 +41,19 @@ function attrs(values: Record<string, string | number | boolean | undefined>): A
 function runAttributes(run: TracedRun): Attributes {
   const id = run.identity;
   return attrs({
-    "taskwright.run.id": run.runId,
-    "taskwright.run.status": run.status,
-    "taskwright.project": id?.project,
-    "taskwright.environment": id?.environment,
-    "taskwright.flow.id": id?.flow.id,
-    "taskwright.flow.version": id?.flow.version,
-    "taskwright.trigger.kind": id?.trigger.kind,
-    "taskwright.trigger.id": id?.trigger.id,
-    "taskwright.worker.id": id?.worker.id,
-    "taskwright.worker.host": id?.worker.host,
-    "taskwright.model_calls": run.summary.model_calls,
-    "taskwright.cost_usd": run.summary.cost_usd,
-    "taskwright.bundle": run.bundleDir,
+    "ottie.run.id": run.runId,
+    "ottie.run.status": run.status,
+    "ottie.project": id?.project,
+    "ottie.environment": id?.environment,
+    "ottie.flow.id": id?.flow.id,
+    "ottie.flow.version": id?.flow.version,
+    "ottie.trigger.kind": id?.trigger.kind,
+    "ottie.trigger.id": id?.trigger.id,
+    "ottie.worker.id": id?.worker.id,
+    "ottie.worker.host": id?.worker.host,
+    "ottie.model_calls": run.summary.model_calls,
+    "ottie.cost_usd": run.summary.cost_usd,
+    "ottie.bundle": run.bundleDir,
   });
 }
 
@@ -88,7 +88,7 @@ export function exportRunToTracer(tracer: Tracer, run: TracedRun): void {
           `step ${event.step}`,
           {
             startTime: time(event.ts),
-            attributes: attrs({ "taskwright.step.name": event.step, "taskwright.step.attempt": event.attempt }),
+            attributes: attrs({ "ottie.step.name": event.step, "ottie.step.attempt": event.attempt }),
           },
           rootContext,
         );
@@ -102,11 +102,7 @@ export function exportRunToTracer(tracer: Tracer, run: TracedRun): void {
         endStep(event, SpanStatusCode.ERROR);
         break;
       case "step.paused":
-        endStep(
-          event,
-          SpanStatusCode.UNSET,
-          attrs({ "taskwright.step.paused": true, "taskwright.reason": event.error }),
-        );
+        endStep(event, SpanStatusCode.UNSET, attrs({ "ottie.step.paused": true, "ottie.reason": event.error }));
         break;
       case "step.replayed":
         tracer
@@ -114,7 +110,7 @@ export function exportRunToTracer(tracer: Tracer, run: TracedRun): void {
             `step ${event.step}`,
             {
               startTime: time(event.ts),
-              attributes: attrs({ "taskwright.step.name": event.step, "taskwright.step.replayed": true }),
+              attributes: attrs({ "ottie.step.name": event.step, "ottie.step.replayed": true }),
             },
             rootContext,
           )
@@ -130,10 +126,10 @@ export function exportRunToTracer(tracer: Tracer, run: TracedRun): void {
             startTime: start,
             attributes: {
               ...attrs({
-                "taskwright.action": event.action,
-                "taskwright.selector": event.selector,
-                "taskwright.target.id": event.target_id,
-                "taskwright.error_code": event.error_code,
+                "ottie.action": event.action,
+                "ottie.selector": event.selector,
+                "ottie.target.id": event.target_id,
+                "ottie.error_code": event.error_code,
               }),
               ...location(event.location),
             },
@@ -157,7 +153,7 @@ export function exportRunToTracer(tracer: Tracer, run: TracedRun): void {
                 "gen_ai.request.model": event.model,
                 "gen_ai.usage.input_tokens": event.input_tokens,
                 "gen_ai.usage.output_tokens": event.output_tokens,
-                "taskwright.cost_usd": event.cost_usd,
+                "ottie.cost_usd": event.cost_usd,
               }),
             },
             parentOf(event),
@@ -177,7 +173,7 @@ export function exportRunToTracer(tracer: Tracer, run: TracedRun): void {
   } else if (run.status === "completed") {
     root.setStatus({ code: SpanStatusCode.OK });
   } else {
-    root.setAttribute("taskwright.reason", run.summary.last_error ?? "paused");
+    root.setAttribute("ottie.reason", run.summary.last_error ?? "paused");
   }
   root.end(time(last.ts));
 }
@@ -197,29 +193,29 @@ function instrumentsFor(meter: Meter): RunMetricInstruments {
   let inst = instrumentCache.get(meter);
   if (!inst) {
     inst = {
-      runs: meter.createCounter("taskwright.runs", {
+      runs: meter.createCounter("ottie.runs", {
         unit: "{run}",
-        description: "Total Taskwright run attempts.",
+        description: "Total Ottie run attempts.",
       }),
-      runsFailed: meter.createCounter("taskwright.runs.failed", {
+      runsFailed: meter.createCounter("ottie.runs.failed", {
         unit: "{run}",
-        description: "Taskwright run attempts that ended in failed status.",
+        description: "Ottie run attempts that ended in failed status.",
       }),
-      runsPaused: meter.createCounter("taskwright.runs.paused", {
+      runsPaused: meter.createCounter("ottie.runs.paused", {
         unit: "{run}",
-        description: "Taskwright run attempts that paused for intervention.",
+        description: "Ottie run attempts that paused for intervention.",
       }),
-      runDuration: meter.createHistogram("taskwright.run.duration", {
+      runDuration: meter.createHistogram("ottie.run.duration", {
         unit: "ms",
-        description: "Duration of a Taskwright run attempt in milliseconds.",
+        description: "Duration of an Ottie run attempt in milliseconds.",
       }),
-      modelCalls: meter.createCounter("taskwright.model.calls", {
+      modelCalls: meter.createCounter("ottie.model.calls", {
         unit: "{call}",
-        description: "Total model calls recorded during Taskwright runs.",
+        description: "Total model calls recorded during Ottie runs.",
       }),
-      modelCost: meter.createCounter("taskwright.model.cost", {
+      modelCost: meter.createCounter("ottie.model.cost", {
         unit: "USD",
-        description: "Reported model cost in USD for Taskwright runs.",
+        description: "Reported model cost in USD for Ottie runs.",
       }),
     };
     instrumentCache.set(meter, inst);
@@ -231,11 +227,11 @@ function instrumentsFor(meter: Meter): RunMetricInstruments {
 function metricAttributes(run: TracedRun): Attributes {
   const id = run.identity;
   return attrs({
-    "taskwright.project": id?.project,
-    "taskwright.environment": id?.environment,
-    "taskwright.flow.id": id?.flow.id,
-    "taskwright.run.status": run.status,
-    "taskwright.trigger.kind": id?.trigger.kind,
+    "ottie.project": id?.project,
+    "ottie.environment": id?.environment,
+    "ottie.flow.id": id?.flow.id,
+    "ottie.run.status": run.status,
+    "ottie.trigger.kind": id?.trigger.kind,
   });
 }
 
@@ -279,13 +275,13 @@ export function recordRunMetrics(meter: Meter, run: TracedRun): void {
 export function createOtelTraceService(options: OtelTraceOptions = {}): TraceService {
   return {
     async exportRun(run) {
-      exportRunToTracer(options.tracer ?? trace.getTracer("taskwright"), run);
-      recordRunMetrics(options.meter ?? metrics.getMeter("taskwright"), run);
+      exportRunToTracer(options.tracer ?? trace.getTracer("ottie"), run);
+      recordRunMetrics(options.meter ?? metrics.getMeter("ottie"), run);
     },
   };
 }
 
-/** The plugin: load it into the kernel (or list it in `taskwright.config.json`) to export runs to OpenTelemetry. */
+/** The plugin: load it into the kernel (or list it in `ottie.config.json`) to export runs to OpenTelemetry. */
 export function createOtelTracePlugin(options: OtelTraceOptions = {}): DefinedPlugin {
   return definePlugin({
     id: "trace-otel",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ParseTimeoutError } from "@llamaindex/liteparse";
-import { assertDocumentCloudPolicy } from "@taskwright/protocol";
+import { assertDocumentCloudPolicy } from "@ottie-ai/protocol";
 import {
   buildDocxFixture,
   buildTablePdfFixture,
@@ -10,7 +10,7 @@ import {
   runDocumentsContractSuite,
 } from "./index.js";
 
-describe("@taskwright/documents-liteparse (PH1-T14)", () => {
+describe("@ottie-ai/documents-liteparse (PH1-T14)", () => {
   it("passes the documents contract suite on fixture PDFs, tables, scanned PNG, Office file, and malformed PDF", async () => {
     const service = createLiteParseDocumentsService({ poolSize: 1, timeoutMs: 30_000 });
     const invoicePdf = buildTextPdfFixture([

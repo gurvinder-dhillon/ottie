@@ -1,6 +1,6 @@
-# Taskwright macOS Desktop Fixture
+# Ottie macOS Desktop Fixture
 
-A minimal, zero-dependency native AppKit application (`TaskwrightFixture.app`, bundle ID `dev.taskwright.fixture.macos`) used by `@taskwright/provider-agent-desktop` for local macOS Provider TCK and integration tests.
+A minimal, zero-dependency native AppKit application (`TaskwrightFixture.app`, bundle ID `dev.taskwright.fixture.macos`) used by `@ottie-ai/provider-agent-desktop` for local macOS Provider TCK and integration tests.
 
 **One registered copy (#196).** Every worktree builds its own copy under the same bundle ID, and `agent-desktop launch` takes only a bundle ID or a name, not a path. `buildMacosFixtureApp()` therefore unregisters every other copy from LaunchServices (including those of removed worktrees) and registers the one it built, so a test never launches a stale copy that shows no window. Tests build it while holding the desktop lock (`lock.mjs`).
 
@@ -23,7 +23,7 @@ Per `AGENTS.md`, desktop automation tests may only drive apps they launch themse
 
 ## Safety
 
-The app automatically terminates after 5 minutes (`TASKWRIGHT_FIXTURE_TTL_SECONDS`, default `300`) so it cannot linger even if a test harness is terminated abruptly.
+The app automatically terminates after 5 minutes (`OTTIE_FIXTURE_TTL_SECONDS`, default `300`) so it cannot linger even if a test harness is terminated abruptly.
 
 ## Build locally (macOS)
 

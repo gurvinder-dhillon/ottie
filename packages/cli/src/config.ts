@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Re-exports project config and environment profile resolution from `@taskwright/sdk` (single loader, PH1-T42),
+// Re-exports project config and environment profile resolution from `@ottie-ai/sdk` (single loader, PH1-T42),
 // plus CLI-specific workflow module loading.
 
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Json, Workflow, z } from "@taskwright/sdk";
+import type { Json, Workflow, z } from "@ottie-ai/sdk";
 
 export {
   ConfigSecretViolationError,
@@ -15,14 +15,14 @@ export {
   resolveEnvironmentProfile,
   resolveJournalPath,
   resolveRunScope,
-} from "@taskwright/sdk";
+} from "@ottie-ai/sdk";
 export type {
   EnvironmentProfile,
   PackagePluginConfigEntry,
   ResolvedEnvironmentConfig,
-  TaskwrightConfig,
-  TaskwrightPluginSpec,
-} from "@taskwright/sdk";
+  OttieConfig,
+  OttiePluginSpec,
+} from "@ottie-ai/sdk";
 
 function isWorkflowLike(value: unknown): value is Workflow<z.ZodType, Json> {
   if (!value || typeof value !== "object") return false;
@@ -52,7 +52,7 @@ export async function loadWorkflowModule(
     throw new Error(`Flow file not found: ${absPath}`);
   }
   // The file's modification time and size version the URL: an unchanged flow stays cached, an edited one (for example
-  // patched by a coding agent before `taskwright fix --retry`, or during `taskwright dev`) is loaded again. Modules the
+  // patched by a coding agent before `ottie fix --retry`, or during `ottie dev`) is loaded again. Modules the
   // flow imports are still cached by Node until the process restarts.
   const { mtimeMs, size } = statSync(absPath);
   const url = `${pathToFileURL(absPath).href}?v=${Math.trunc(mtimeMs)}-${size}`;
@@ -61,7 +61,7 @@ export async function loadWorkflowModule(
   if (exportName) {
     const candidate = mod[exportName];
     if (!isWorkflowLike(candidate)) {
-      throw new Error(`Export "${exportName}" in ${filePath} is not a valid Taskwright workflow`);
+      throw new Error(`Export "${exportName}" in ${filePath} is not a valid Ottie workflow`);
     }
     return candidate;
   }
@@ -79,6 +79,6 @@ export async function loadWorkflowModule(
   }
 
   throw new Error(
-    `No Taskwright workflow export found in ${filePath}. Export a workflow as default, "flow", or pass --export <name>.`,
+    `No Ottie workflow export found in ${filePath}. Export a workflow as default, "flow", or pass --export <name>.`,
   );
 }

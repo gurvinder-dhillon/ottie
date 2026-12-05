@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROTOCOL_VERSION } from "@taskwright/protocol";
+import { PROTOCOL_VERSION } from "@ottie-ai/protocol";
 import { computeFileSha256, isProcessAlive, listProcessTreePids } from "./index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -13,7 +13,7 @@ const coreDistEntry = resolve(here, "../dist/index.js");
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "taskwright-chaos-"));
+  const dir = mkdtempSync(join(tmpdir(), "ottie-chaos-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -156,9 +156,9 @@ rl.on("line", (line) => {
       workerPath,
       `
 import { pathToFileURL } from "node:url";
-const { TaskwrightKernel } = await import(${JSON.stringify(coreDistEntry)});
+const { OttieKernel } = await import(${JSON.stringify(coreDistEntry)});
 
-const kernel = new TaskwrightKernel();
+const kernel = new OttieKernel();
 
 const handleSignal = async () => {
   await kernel.dispose();
@@ -286,8 +286,8 @@ rl.on("line", (line) => {
     writeFileSync(
       workerPath,
       `
-const { TaskwrightKernel } = await import(${JSON.stringify(coreDistEntry)});
-const kernel = new TaskwrightKernel();
+const { OttieKernel } = await import(${JSON.stringify(coreDistEntry)});
+const kernel = new OttieKernel();
 
 process.on("SIGTERM", async () => {
   await kernel.dispose();

@@ -2,8 +2,8 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { definePlugin } from "@taskwright/protocol";
+import { OttieKernel } from "@ottie-ai/core";
+import { definePlugin } from "@ottie-ai/protocol";
 import type {
   ActionRequest,
   ActionResult,
@@ -11,8 +11,8 @@ import type {
   SecretRef,
   TargetDescriptor,
   UiNode,
-} from "@taskwright/protocol";
-import { readTraceBundle, readTreeDiff } from "@taskwright/trace";
+} from "@ottie-ai/protocol";
+import { readTraceBundle, readTreeDiff } from "@ottie-ai/trace";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 
 // PH1-T09: trace bundles written by the runtime, with in-memory drivers whose "screenshots" contain what is on screen,
@@ -124,7 +124,7 @@ const saveNote = workflow({
 });
 
 async function setup(redacts: boolean, traceDir: string, db: string) {
-  const kernel = new TaskwrightKernel();
+  const kernel = new OttieKernel();
   await kernel.registerPlugin(
     definePlugin({
       id: "env",

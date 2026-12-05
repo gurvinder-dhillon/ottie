@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Thin LangGraph node adapter (ADR-006 §11): maps a StateGraph node onto createRuntime().run()
-// and forwards the LangGraph thread_id as Taskwright run identity (trigger: { kind: "langgraph", id }).
+// and forwards the LangGraph thread_id as Ottie run identity (trigger: { kind: "langgraph", id }).
 
-import { newRunId } from "@taskwright/sdk";
-import type { Json, Runtime, Workflow, z } from "@taskwright/sdk";
+import { newRunId } from "@ottie-ai/sdk";
+import type { Json, Runtime, Workflow, z } from "@ottie-ai/sdk";
 
 /** Minimal subset of LangGraph's RunnableConfig used by StateGraph nodes. */
 export interface LangGraphNodeConfig {
   readonly configurable?: Readonly<Record<string, unknown>>;
 }
 
-export interface TaskwrightNodeOptions<TState, I extends z.ZodType, O extends Json> {
+export interface OttieNodeOptions<TState, I extends z.ZodType, O extends Json> {
   readonly runtime: Runtime;
   /** Extracts the workflow input from graph state. */
   readonly mapInput: (state: TState) => z.input<I>;
@@ -19,12 +19,12 @@ export interface TaskwrightNodeOptions<TState, I extends z.ZodType, O extends Js
 }
 
 /**
- * Wraps any Taskwright `Workflow` as a LangGraph `StateGraph` node function.
- * Pass directly to `graph.addNode("submit_invoice", taskwrightNode(flow, { ... }))`.
+ * Wraps any Ottie `Workflow` as a LangGraph `StateGraph` node function.
+ * Pass directly to `graph.addNode("submit_invoice", ottieNode(flow, { ... }))`.
  */
-export function taskwrightNode<TState, I extends z.ZodType, O extends Json>(
+export function ottieNode<TState, I extends z.ZodType, O extends Json>(
   flow: Workflow<I, O>,
-  opts: TaskwrightNodeOptions<TState, I, O>,
+  opts: OttieNodeOptions<TState, I, O>,
 ): (state: TState, config?: LangGraphNodeConfig) => Promise<Partial<TState>> {
   return async (state, config) => {
     const threadId = typeof config?.configurable?.["thread_id"] === "string" ? config.configurable["thread_id"] : undefined;
@@ -34,7 +34,7 @@ export function taskwrightNode<TState, I extends z.ZodType, O extends Json>(
     });
     if (outcome.status !== "completed") {
       const detail = outcome.status === "failed" ? outcome.error : `run paused (${outcome.reason})`;
-      throw new Error(`Taskwright flow "${flow.id}" did not complete: ${detail}`);
+      throw new Error(`Ottie flow "${flow.id}" did not complete: ${detail}`);
     }
     return opts.mapOutput(outcome.result, state);
   };

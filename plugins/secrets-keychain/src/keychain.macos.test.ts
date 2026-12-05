@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { createKeychainSecretStore, nativeKeyringPackageFor, SecretNotFoundError } from "./index.js";
 
-describe.runIf(process.platform === "darwin" && process.env.TASKWRIGHT_TEST_KEYCHAIN === "1")(
+describe.runIf(process.platform === "darwin" && process.env.OTTIE_TEST_KEYCHAIN === "1")(
   "disposable macOS keychain entry",
   () => {
     it("resolves and removes a uniquely named item", async () => {
@@ -21,8 +21,8 @@ describe.runIf(process.platform === "darwin" && process.env.TASKWRIGHT_TEST_KEYC
         };
       } = require(packageName);
       const id = randomUUID();
-      const service = `taskwright-test-${id}`;
-      const account = `taskwright-test-${id}`;
+      const service = `ottie-test-${id}`;
+      const account = `ottie-test-${id}`;
       const secret = `${randomBytes(32).toString("base64")}é\n`;
       const entry = new binding.AsyncEntry(service, account);
       if ((await entry.getPassword()) !== null) throw new Error("Disposable entry already exists");

@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { runCli } from "./index.js";
 import { runKernelServer } from "./commands/kernel.js";
 
-// PH1-T01: `taskwright kernel --stdio`, the server SDK clients in other languages talk to. No browser here: the web
-// and desktop paths are exercised from Python in python/taskwright/tests/test_kernel.py (web-fixtures job).
+// PH1-T01: `ottie kernel --stdio`, the server SDK clients in other languages talk to. No browser here: the web
+// and desktop paths are exercised from Python in python/ottie/tests/test_kernel.py (web-fixtures job).
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -40,7 +40,7 @@ async function exchange(cwd: string, requests: unknown[], library = false): Prom
 
 const rpc = (id: number, method: string, params: unknown) => ({ jsonrpc: "2.0", id, method, params });
 
-describe("taskwright kernel --stdio (PH1-T01)", () => {
+describe("ottie kernel --stdio (PH1-T01)", () => {
   it("handshakes, journals steps for a client, and answers in order", async () => {
     const replies = await exchange(await project(), [
       rpc(1, "kernel/hello", { client: "test", protocolVersion: "0.1.0" }),
@@ -69,7 +69,7 @@ describe("taskwright kernel --stdio (PH1-T01)", () => {
     expect(replies[0]?.["error"]).toMatchObject({ code: -32601 });
     expect(replies[1]?.["error"]).toMatchObject({ data: { code: "INVALID" } });
     expect(replies[2]?.["error"]).toMatchObject({ data: { code: "DRIVER_UNAVAILABLE" } });
-    expect(String((replies[2]?.["error"] as { message: string }).message)).toContain("taskwright.config.json");
+    expect(String((replies[2]?.["error"] as { message: string }).message)).toContain("ottie.config.json");
     expect(replies[3]?.["error"]).toMatchObject({ data: { code: "TARGET_NOT_FOUND" } });
   });
 

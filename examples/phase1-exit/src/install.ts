@@ -3,11 +3,11 @@
 // an empty folder (npm) or a fresh virtual environment (pip), with nothing from this repository on the path, and runs
 // a smoke flow through the installed SDK: a durable step on the journal, no browser needed.
 //
-// The release is named by environment variables, because its package names are still being chosen (PH1-T26):
-//   TASKWRIGHT_ALPHA_NPM         install specs, space separated, e.g. "@scope/sdk@0.1.0-alpha.1"
-//   TASKWRIGHT_ALPHA_NPM_IMPORT  the SDK's import name (default: the first spec without its version)
-//   TASKWRIGHT_ALPHA_PYPI        pip requirements, space separated, e.g. "taskwright-rpa==0.1.0a1"
-//   TASKWRIGHT_ALPHA_PY_IMPORT   the Python SDK's module name
+// The release is named by environment variables, because nothing is published yet (PH1-T21):
+//   OTTIE_ALPHA_NPM         install specs, space separated, e.g. "@scope/sdk@0.1.0-alpha.1"
+//   OTTIE_ALPHA_NPM_IMPORT  the SDK's import name (default: the first spec without its version)
+//   OTTIE_ALPHA_PYPI        pip requirements, space separated, e.g. "ottie-rpa==0.1.0a1"
+//   OTTIE_ALPHA_PY_IMPORT   the Python SDK's module name
 
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

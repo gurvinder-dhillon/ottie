@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import type { FaultPoint } from "@taskwright/journal";
+import { OttieKernel } from "@ottie-ai/core";
+import type { FaultPoint } from "@ottie-ai/journal";
 import { ChildRunFailedError, createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 
 // PH1-T37: ctx.callFlow runs another flow as a durable child run.
@@ -14,7 +14,7 @@ afterEach(() => {
 });
 
 async function setup(db: string, faultInjection?: (step: string, point: FaultPoint) => void) {
-  const kernel = new TaskwrightKernel();
+  const kernel = new OttieKernel();
   await kernel.registerPlugin(journalExecutorPlugin({ path: db, ...(faultInjection ? { faultInjection } : {}) }));
   return { kernel, runtime: createRuntime({ kernel, project: "acme", environment: "test" }) };
 }

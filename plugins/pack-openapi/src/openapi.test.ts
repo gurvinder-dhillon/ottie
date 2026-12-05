@@ -4,10 +4,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { getExecutor, journalExecutorPlugin } from "@taskwright/journal";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import { createRuntime, workflow, z } from "@taskwright/sdk";
+import { OttieKernel } from "@ottie-ai/core";
+import { getExecutor, journalExecutorPlugin } from "@ottie-ai/journal";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import { createRuntime, workflow, z } from "@ottie-ai/sdk";
 import { createOpenApiPlugin, generateOpenApiStepsCode, generateOpenApiStepsFile, parseOpenApiSpec } from "./index.js";
 
 const BILLING_SPEC = {
@@ -110,7 +110,7 @@ type StoredInvoice = {
   status: "open" | "paid";
 };
 
-describe("@taskwright/pack-openapi (PH1-T12)", () => {
+describe("@ottie-ai/pack-openapi (PH1-T12)", () => {
   let baseUrl = "";
   let server: ReturnType<typeof createServer>;
   let requestCount = 0;
@@ -205,9 +205,9 @@ describe("@taskwright/pack-openapi (PH1-T12)", () => {
     await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
   });
 
-  it("executes generated OpenAPI activities inside a Taskwright flow using flow secrets against a local mock API", async () => {
+  it("executes generated OpenAPI activities inside an Ottie flow using flow secrets against a local mock API", async () => {
     const dir = makeDir();
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     await kernel.registerPlugin(journalExecutorPlugin({ path: join(dir, "journal.db") }));
     await kernel.registerPlugin(
       definePlugin({
@@ -308,7 +308,7 @@ describe("@taskwright/pack-openapi (PH1-T12)", () => {
   it("validates inputs before calling HTTP, supports apiKey auth, and scrubs secrets from HTTP error responses", async () => {
     const dir = makeDir();
     const WRONG_TOKEN = "tw-wrong-secret-token-77b1";
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     await kernel.registerPlugin(journalExecutorPlugin({ path: join(dir, "journal.db") }));
     await kernel.registerPlugin(
       definePlugin({

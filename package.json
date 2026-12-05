@@ -1,5 +1,5 @@
 {
-  "name": "taskwright",
+  "name": "ottie",
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
@@ -18,12 +18,12 @@
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
-    "check:templates": "node packages/create-taskwright/index.mjs --check",
+    "check:templates": "node packages/create-ottie/index.mjs --check",
     "check:packages": "node scripts/check-packages.mjs",
     "docs:api": "node scripts/gen-api-reference.mjs",
     "check:api": "node scripts/gen-api-reference.mjs --check",
     "test:e2e-create": "node scripts/e2e-create.mjs",
-    "new": "node packages/create-taskwright/index.mjs"
+    "new": "node packages/create-ottie/index.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.28.0",

@@ -1,16 +1,16 @@
-# @taskwright/llm-agent-cli
+# @ottie-ai/llm-agent-cli
 
-A model provider for Taskwright AI steps (`ctx.ai.extract`, `ctx.ai.classify`; PH1-T17) that runs a coding-agent CLI you are already logged in to, so you can try AI steps without an API key. **For local development only:** use `@taskwright/llm-ai-sdk` for scheduled and production runs.
+A model provider for Ottie AI steps (`ctx.ai.extract`, `ctx.ai.classify`; PH1-T17) that runs a coding-agent CLI you are already logged in to, so you can try AI steps without an API key. **For local development only:** use `@ottie-ai/llm-ai-sdk` for scheduled and production runs.
 
 **Agents:** Claude Code, OpenAI Codex, Gemini CLI, Google Antigravity, opencode, pi, GitHub Copilot CLI, Cursor, or any other through `"agent": "custom"`.
 
 ```bash
-npm install @taskwright/llm-agent-cli
+npm install @ottie-ai/llm-agent-cli
 ```
 
 ```json
 {
-  "plugins": [{ "package": "@taskwright/llm-agent-cli", "options": { "agent": "claude-code", "model": "haiku" } }]
+  "plugins": [{ "package": "@ottie-ai/llm-agent-cli", "options": { "agent": "claude-code", "model": "haiku" } }]
 }
 ```
 

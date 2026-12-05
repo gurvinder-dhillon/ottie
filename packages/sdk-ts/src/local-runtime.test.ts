@@ -19,7 +19,7 @@ function makeDir(): string {
 }
 
 describe("createLocalRuntime (PH1-T42)", () => {
-  it("runs a durable flow with only @taskwright/sdk imported and disposes via `await using`", async () => {
+  it("runs a durable flow with only @ottie-ai/sdk imported and disposes via `await using`", async () => {
     const dir = makeDir();
     const flow = workflow({
       id: "local.greet",
@@ -41,20 +41,20 @@ describe("createLocalRuntime (PH1-T42)", () => {
       expect(runtime.kernel.getDriver("provider-agent-desktop")).toBeUndefined();
     }
 
-    // Default journal lives at <cwd>/.taskwright/journal.db.
-    expect(existsSync(join(dir, ".taskwright", "journal.db"))).toBe(true);
+    // Default journal lives at <cwd>/.ottie/journal.db.
+    expect(existsSync(join(dir, ".ottie", "journal.db"))).toBe(true);
   });
 
-  it("loads taskwright.config.json project, environment profile, and journal path", async () => {
+  it("loads ottie.config.json project, environment profile, and journal path", async () => {
     const dir = makeDir();
     writeFileSync(
-      join(dir, "taskwright.config.json"),
+      join(dir, "ottie.config.json"),
       JSON.stringify({
         name: "acme-finance",
         environment: "staging",
         environments: {
-          staging: { journal: ".taskwright/staging.db" },
-          prod: { journal: ".taskwright/prod.db" },
+          staging: { journal: ".ottie/staging.db" },
+          prod: { journal: ".ottie/prod.db" },
         },
       }),
     );
@@ -68,7 +68,7 @@ describe("createLocalRuntime (PH1-T42)", () => {
     await using runtime = await createLocalRuntime({ cwd: dir, environment: "prod" });
     const outcome = await runtime.run(flow, {}, { runId: "prof-1" });
     expect(outcome).toMatchObject({ status: "completed", result: "pong" });
-    expect(existsSync(join(dir, ".taskwright", "prod.db"))).toBe(true);
+    expect(existsSync(join(dir, ".ottie", "prod.db"))).toBe(true);
     const events = await runtime.events("prof-1");
     expect(events[0]).toMatchObject({ project: "acme-finance", environment: "prod" });
   });

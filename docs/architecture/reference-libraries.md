@@ -6,25 +6,25 @@ title: "Reference Libraries & Ecosystem"
 
 # Reference Libraries & Ecosystem Strategy
 
-Taskwright stands on the shoulders of the strongest modern open-source projects. This matrix documents exactly what we **depend on directly**, what we **cherry-pick into first-party modules**, what we **take architectural inspiration from**, and how we maintain strict license hygiene.
+Ottie stands on the shoulders of the strongest modern open-source projects. This matrix documents exactly what we **depend on directly**, what we **cherry-pick into first-party modules**, what we **take architectural inspiration from**, and how we maintain strict license hygiene.
 
 ## 1. Direct Runtime Dependencies (Ride Actively Maintained Giants)
 
-| Project | License | Role in Taskwright | Why Depend (Not Fork) |
+| Project | License | Role in Ottie | Why Depend (Not Fork) |
 | --- | --- | --- | --- |
 | **Playwright**<br />`microsoft/playwright` | <Badge type="tip" text="Apache 2.0" /> | Default Web & Electron `DriverProvider` | Industry standard maintained by Microsoft; unmatched CDP, Shadow DOM, auto-wait, and network capture. |
 | **Agent Desktop**<br />`vercel-labs/agent-desktop` | <Badge type="tip" text="Apache 2.0" /> | Default Cross-OS Desktop `DriverProvider` (via CLI) | Rust core across macOS AX, Windows UIA, Linux AT-SPI; skeleton & drill traversal; background-first; isolated behind our `DriverProvider` contract so it remains swappable. <Badge type="tip" text="Confirmed (G-S01)" /> on macOS (11/11) and Windows (14/14). Per ADR-006 §11, if `agent-desktop` stalls, the fallback is a fork or our own engine behind `DriverProvider` — never a dependency on smaller reference projects. See [Desktop Capability Matrix](./desktop-capability-matrix.md). |
-| **Vercel AI SDK**<br />`vercel/ai` | <Badge type="tip" text="Apache 2.0" /> | The `llm` service for AI steps (`@taskwright/llm-ai-sdk`, PH1-T17) | One interface over Anthropic, OpenAI, Google, Bedrock, Azure, OpenAI-compatible servers and local models, with typed structured output; we wrap it and keep no provider code of our own. |
-| **MCP TypeScript SDK**<br />`modelcontextprotocol/typescript-sdk` | <Badge type="tip" text="MIT" /> | Official MCP server/client transport for `@taskwright/mcp` | Official protocol SDK (`@modelcontextprotocol/sdk`, PH1-T31); keeps `@taskwright/mcp` a thin wrapper with zero hand-written JSON-RPC framing. |
-| **Zod**<br />`colinhacks/zod` | <Badge type="tip" text="MIT" /> | Schema validation and TypeScript inference across `@taskwright/protocol` and `@taskwright/sdk` | Industry-standard TypeScript schema validator; re-exported so pack and flow authors need one import. |
-| **OpenTelemetry API**<br />`open-telemetry/opentelemetry-js` | <Badge type="tip" text="Apache 2.0" /> | `trace` service export: runs, steps, actions and model calls as spans (`@taskwright/trace-otel`, peer dependency `@opentelemetry/api`) | The vendor-neutral standard for traces. Libraries depend only on the API, and the application picks the SDK, exporter and backend, so we ship no exporter code (PH1-T09). |
-| **ExcelJS**<br />`exceljs/exceljs` | <Badge type="tip" text="MIT" /> | Excel (`.xlsx`) read/write/formula helpers and activity pack (`@taskwright/pack-excel`, PH1-T13) | Mature MIT-licensed OpenXML workbook engine supporting sheets, A1 ranges, and formula expressions + cached results without requiring LibreOffice or Excel installed. |
-| **Nodemailer & ImapFlow**<br />`nodemailer/nodemailer`, `postalsys/imapflow` | <Badge type="tip" text="MIT-0 / MIT" /> | SMTP send and IMAP read/MIME helpers (`@taskwright/pack-email`, with `mailparser`, PH1-T15) | Industry-standard, zero-native-addon Node.js email stack; Microsoft Graph uses Node's built-in `fetch` directly. |
+| **Vercel AI SDK**<br />`vercel/ai` | <Badge type="tip" text="Apache 2.0" /> | The `llm` service for AI steps (`@ottie-ai/llm-ai-sdk`, PH1-T17) | One interface over Anthropic, OpenAI, Google, Bedrock, Azure, OpenAI-compatible servers and local models, with typed structured output; we wrap it and keep no provider code of our own. |
+| **MCP TypeScript SDK**<br />`modelcontextprotocol/typescript-sdk` | <Badge type="tip" text="MIT" /> | Official MCP server/client transport for `@ottie-ai/mcp` | Official protocol SDK (`@modelcontextprotocol/sdk`, PH1-T31); keeps `@ottie-ai/mcp` a thin wrapper with zero hand-written JSON-RPC framing. |
+| **Zod**<br />`colinhacks/zod` | <Badge type="tip" text="MIT" /> | Schema validation and TypeScript inference across `@ottie-ai/protocol` and `@ottie-ai/sdk` | Industry-standard TypeScript schema validator; re-exported so pack and flow authors need one import. |
+| **OpenTelemetry API**<br />`open-telemetry/opentelemetry-js` | <Badge type="tip" text="Apache 2.0" /> | `trace` service export: runs, steps, actions and model calls as spans (`@ottie-ai/trace-otel`, peer dependency `@opentelemetry/api`) | The vendor-neutral standard for traces. Libraries depend only on the API, and the application picks the SDK, exporter and backend, so we ship no exporter code (PH1-T09). |
+| **ExcelJS**<br />`exceljs/exceljs` | <Badge type="tip" text="MIT" /> | Excel (`.xlsx`) read/write/formula helpers and activity pack (`@ottie-ai/pack-excel`, PH1-T13) | Mature MIT-licensed OpenXML workbook engine supporting sheets, A1 ranges, and formula expressions + cached results without requiring LibreOffice or Excel installed. |
+| **Nodemailer & ImapFlow**<br />`nodemailer/nodemailer`, `postalsys/imapflow` | <Badge type="tip" text="MIT-0 / MIT" /> | SMTP send and IMAP read/MIME helpers (`@ottie-ai/pack-email`, with `mailparser`, PH1-T15) | Industry-standard, zero-native-addon Node.js email stack; Microsoft Graph uses Node's built-in `fetch` directly. |
 | **Steel Browser** *(Optional Sandbox)*<br />`steel-dev/steel-browser` | <Badge type="tip" text="Apache 2.0" /> | Optional managed browser pool / stealth & persistent sessions | Batteries-included CDP browser sandbox for cloud/Docker fleets without reinventing session persistence. |
 
 ## 2. Selective Cherry-Pick & First-Party Adaptation (References Only, ADR-006 §11)
 
-Where existing projects are narrow, smaller, or tied to legacy wrappers, they stay **references only** (never runtime dependencies per ADR-006 §11): we study them or adapt their best MIT / Apache-2.0 mechanics into clean first-party Taskwright packages (preserving full copyright & license attribution):
+Where existing projects are narrow, smaller, or tied to legacy wrappers, they stay **references only** (never runtime dependencies per ADR-006 §11): we study them or adapt their best MIT / Apache-2.0 mechanics into clean first-party Ottie packages (preserving full copyright & license attribution):
 
 | Project | License | What We Borrow / Adapt | Why Not Depend Directly |
 | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ Where existing projects are narrow, smaller, or tied to legacy wrappers, they st
 
 | Project | License | Architectural Pattern Adopted / Integration |
 | --- | --- | --- |
-| **DeepSeek Harness**<br />`deepseek-ai/deepseek-harness` | <Badge type="tip" text="MIT" /> | Cordis "everything is a service" spine (vendored into the repository), typed events with dispatch modes, reversible effects, profiles and bundles patched by configuration. **Inspiration only** (decided in G-S05, 2026-12-02): neither a dependency nor vendored. DeepSeek's vendored copy spans 12 packages with a long local patch log, and Cordis v4 has shipped only as release candidates; Taskwright keeps a minimal registry of its own (ADR-006). |
+| **DeepSeek Harness**<br />`deepseek-ai/deepseek-harness` | <Badge type="tip" text="MIT" /> | Cordis "everything is a service" spine (vendored into the repository), typed events with dispatch modes, reversible effects, profiles and bundles patched by configuration. **Inspiration only** (decided in G-S05, 2026-12-02): neither a dependency nor vendored. DeepSeek's vendored copy spans 12 packages with a long local patch log, and Cordis v4 has shipped only as release candidates; Ottie keeps a minimal registry of its own (ADR-006). |
 | **Pi & Pi Durable**<br />`earendil-works/pi` | <Badge type="tip" text="MIT" /> | 1-file `.ts` extensions with live `/reload` & interception guards (`permission-gate`) + append-only SQLite/Postgres event log (`commit_seq`), alarms, and multiplayer WebSocket session streaming. Evaluated in spike G-S02: PH0-T05 builds a small in-house SQLite journal (ADR-004); Pi Durable remains the design reference for sleeps, signals and child tasks in Phase 3. |
 | **Google ADK**<br />`google/adk-python` | <Badge type="tip" text="Apache 2.0" /> | Uniform `BaseAgent` / workflow composition (mixing deterministic pipelines & LLM agents), global `BasePlugin` guardrails, and native `McpToolset` interoperability. |
 | **Cua Driver & Sandboxes**<br />`trycua/cua` | <Badge type="tip" text="MIT" /> | **Reference only (ADR-006 §11, not a runtime dependency or planned fallback):** studied for element tokens with screenshots, background action patterns, and macOS Apple Silicon (Lume) & Docker/QEMU sandboxes. |
@@ -70,6 +70,6 @@ Licences above were verified against GitHub on 2026-12-01. They can change betwe
 
 ::: warning Strict Permissive Core Boundary
 - **Core Kernel, SDKs, CLI, and First-Party Providers:** Strictly **Apache 2.0** (compatible with MIT and Apache 2.0 dependencies).
-- **AGPL / Copyleft / Source-Available Tools (e.g., OmniParser icon models, Windmill, Skyvern, `workflow-use`, Notte):** NEVER statically linked or bundled into the Taskwright core. If used at all, they run exclusively as optional, user-installed, out-of-process HTTP/stdio plugins so enterprises face zero license contamination.
+- **AGPL / Copyleft / Source-Available Tools (e.g., OmniParser icon models, Windmill, Skyvern, `workflow-use`, Notte):** NEVER statically linked or bundled into the Ottie core. If used at all, they run exclusively as optional, user-installed, out-of-process HTTP/stdio plugins so enterprises face zero license contamination.
 - **Attribution:** Any adapted MIT/Apache-2.0 snippets (e.g., JAB bindings inspired by `pyjab v1.6.0+`) carry explicit SPDX headers and `THIRD_PARTY_NOTICES` entries.
 :::

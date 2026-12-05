@@ -6,7 +6,7 @@ import type {
   SecretRef,
   SnapshotResult,
   TargetDescriptor,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import { ActionFailedError, DriverUnavailableError, desktop, secrets, web } from "./index.js";
 
 // PH1-T35 library mode with an in-memory driver: no kernel, journal or config in the caller's code.
@@ -90,7 +90,7 @@ function fakeDriver(
   return { driver: base, factory, typed, calls };
 }
 
-describe("@taskwright/sdk library mode (PH1-T35)", () => {
+describe("@ottie-ai/sdk library mode (PH1-T35)", () => {
   it("web.open drives a page with locators and closes the page, then the driver, exactly once", async () => {
     const fake = fakeDriver("web");
     {

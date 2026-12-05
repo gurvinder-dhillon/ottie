@@ -1,4 +1,4 @@
-import type { ActionRequest, DriverProvider, Rect, TargetDescriptor, UiNode } from "@taskwright/protocol";
+import type { ActionRequest, DriverProvider, Rect, TargetDescriptor, UiNode } from "@ottie-ai/protocol";
 
 export interface TckFillCase {
   /** Finds a fillable node ref in the snapshot tree. */

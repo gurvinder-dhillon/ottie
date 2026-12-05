@@ -2,8 +2,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { SecretMasker } from "@taskwright/core";
-import type { UiNode } from "@taskwright/protocol";
+import { SecretMasker } from "@ottie-ai/core";
+import type { UiNode } from "@ottie-ai/protocol";
 import {
   LOCKFILE_VERSION,
   createLockfileSession,
@@ -83,7 +83,7 @@ function buildFixtureTree(secretInField = ""): UiNode {
   };
 }
 
-describe("@taskwright/lockfile (PH0-T09 / ADR-005)", () => {
+describe("@ottie-ai/lockfile (PH0-T09 / ADR-005)", () => {
   it("Round-trip test: recording the same flow twice produces byte-identical lockfiles", () => {
     const dir = tempDir();
     const flowPath = join(dir, "invoice-entry.flow.ts");

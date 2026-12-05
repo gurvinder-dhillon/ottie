@@ -141,7 +141,7 @@ export interface DefinedPlugin extends PluginDefinition {
 
 /**
  * Context passed to a plugin package's `createPlugin(context)` factory when
- * loaded from `taskwright.config.json` (ADR-003, ADR-006).
+ * loaded from `ottie.config.json` (ADR-003, ADR-006).
  */
 export interface PluginFactoryContext<TOptions = Record<string, unknown>> {
   /**
@@ -150,20 +150,20 @@ export interface PluginFactoryContext<TOptions = Record<string, unknown>> {
    * moment of typing and registers every resolved value with the masker.
    */
   readonly secretResolver: SecretStoreProvider;
-  /** Plugin-specific configuration options from `taskwright.config.json`. */
+  /** Plugin-specific configuration options from `ottie.config.json`. */
   readonly options: Readonly<TOptions>;
 }
 
 /**
  * Standard factory export (`export function createPlugin(context)`) for
- * configured Taskwright plugin packages.
+ * configured Ottie plugin packages.
  */
 export type PluginFactory<TOptions = Record<string, unknown>> = (
   context: PluginFactoryContext<TOptions>,
 ) => DefinedPlugin | Promise<DefinedPlugin>;
 
 /**
- * Declares a Taskwright plugin conforming to ADR-003 and validates its
+ * Declares an Ottie plugin conforming to ADR-003 and validates its
  * serializable manifest immediately.
  */
 export function definePlugin(definition: PluginDefinition): DefinedPlugin {

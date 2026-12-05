@@ -1,15 +1,15 @@
 {
-  "name": "@taskwright/protocol",
+  "name": "@ottie-ai/protocol",
   "version": "0.0.0",
-  "description": "Versioned public contracts for Taskwright plugins, services, activities and drivers (TypeScript types, Zod schemas and JSON Schema)",
+  "description": "Versioned public contracts for Ottie plugins, services, activities and drivers (TypeScript types, Zod schemas and JSON Schema)",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "packages/protocol"
   },
   "keywords": [
-    "taskwright",
+    "ottie",
     "rpa",
     "automation"
   ],

@@ -1,16 +1,16 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { TaskwrightKernel } from "@taskwright/core";
-import { getExecutor } from "@taskwright/journal";
-import { createRuntime, journalExecutorPlugin, newRunId } from "@taskwright/sdk";
-import type { Json, RunEvent, RunEventSummary, RunIdentity, RunOutcome } from "@taskwright/sdk";
+import { OttieKernel } from "@ottie-ai/core";
+import { getExecutor } from "@ottie-ai/journal";
+import { createRuntime, journalExecutorPlugin, newRunId } from "@ottie-ai/sdk";
+import type { Json, RunEvent, RunEventSummary, RunIdentity, RunOutcome } from "@ottie-ai/sdk";
 import {
   loadWorkflowModule,
   modelCallBudgetSetting,
   resolveEnvironmentProfile,
   resolveJournalPath,
 } from "../config.js";
-import { safeName } from "@taskwright/trace";
+import { safeName } from "@ottie-ai/trace";
 import { loadConfiguredPlugins } from "../plugins.js";
 
 export interface RunFlowCommandOptions {
@@ -51,15 +51,15 @@ export function generateRunId(): string {
 
 /**
  * Creates a local kernel wired with the SQLite journal executor and all plugins
- * configured in `taskwright.config.json` for `environment` (defaulting to
+ * configured in `ottie.config.json` for `environment` (defaulting to
  * environment secrets when omitted).
  */
 export async function createLocalKernel(
   dbPath: string,
   cwd: string = process.cwd(),
   environment?: string,
-): Promise<TaskwrightKernel> {
-  const kernel = new TaskwrightKernel();
+): Promise<OttieKernel> {
+  const kernel = new OttieKernel();
   try {
     await kernel.registerPlugin(journalExecutorPlugin({ path: dbPath }));
     const profile = resolveEnvironmentProfile(cwd, environment);
@@ -125,7 +125,7 @@ export async function executeFlow(options: RunFlowCommandOptions): Promise<RunFl
   }
 }
 
-/** Where `taskwright run --trace` writes trace bundles: a `traces` folder next to the journal. */
+/** Where `ottie run --trace` writes trace bundles: a `traces` folder next to the journal. */
 export function traceDirFor(cwd: string, dbPath?: string): string {
   return join(dirname(resolveJournalPath(cwd, dbPath)), "traces");
 }

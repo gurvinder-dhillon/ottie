@@ -15,13 +15,13 @@ import {
 import { Annotation, END, MemorySaver, START, StateGraph } from "@langchain/langgraph";
 import { getStepMetadata, getWorkflowMetadata } from "@workflow/core";
 import { createWorld, setWorld, start, workflowEntrypoint } from "@workflow/core/runtime";
-import { TaskwrightKernel } from "@taskwright/core";
-import { getExecutor, journalExecutorPlugin } from "@taskwright/journal";
-import { createRuntime, workflow, z } from "@taskwright/sdk";
-import { createTaskwrightActivity, createTaskwrightStep, taskwrightNode, taskwrightTool } from "./index.js";
+import { OttieKernel } from "@ottie-ai/core";
+import { getExecutor, journalExecutorPlugin } from "@ottie-ai/journal";
+import { createRuntime, workflow, z } from "@ottie-ai/sdk";
+import { createOttieActivity, createOttieStep, ottieNode, ottieTool } from "./index.js";
 
 const dirs: string[] = [];
-const kernels: TaskwrightKernel[] = [];
+const kernels: OttieKernel[] = [];
 
 afterEach(async () => {
   while (kernels.length > 0) {
@@ -36,7 +36,7 @@ afterEach(async () => {
 async function createTestRuntime() {
   const dir = mkdtempSync(join(tmpdir(), "tw-orch-unit-"));
   dirs.push(dir);
-  const kernel = new TaskwrightKernel();
+  const kernel = new OttieKernel();
   kernels.push(kernel);
   await kernel.registerPlugin(journalExecutorPlugin({ path: join(dir, "journal.db") }));
   return { dir, kernel, runtime: createRuntime({ kernel, project: "acme-finance", environment: "staging" }) };
@@ -62,7 +62,7 @@ describe("Orchestrator thin adapters (PH1-T36)", () => {
     const graph = new StateGraph(InvoiceState)
       .addNode(
         "submit_invoice",
-        taskwrightNode(flow, {
+        ottieNode(flow, {
           runtime,
           mapInput: (s: typeof InvoiceState.State) => ({ invoice: s.invoice }),
           mapOutput: (res) => ({ confirmation: res.confirmation }),
@@ -95,7 +95,7 @@ describe("Orchestrator thin adapters (PH1-T36)", () => {
       },
     });
 
-    const adapter = taskwrightTool(flow, { runtime });
+    const adapter = ottieTool(flow, { runtime });
     const adkTool = new FunctionTool({
       name: adapter.name,
       description: adapter.description,
@@ -106,7 +106,7 @@ describe("Orchestrator thin adapters (PH1-T36)", () => {
 
     const sessionService = new InMemorySessionService();
     const session = await sessionService.createSession({
-      appName: "taskwright-test",
+      appName: "ottie-test",
       userId: "user-1",
       sessionId: "sess-99",
     });
@@ -143,7 +143,7 @@ describe("Orchestrator thin adapters (PH1-T36)", () => {
     });
 
     let currentExecutionRunId = "exec-run-1";
-    const activity = createTaskwrightActivity(flow, {
+    const activity = createOttieActivity(flow, {
       runtime,
       getActivityInfo: () => ({
         workflowExecution: { workflowId: "wf-invoice-7", runId: currentExecutionRunId },
@@ -182,7 +182,7 @@ describe("Orchestrator thin adapters (PH1-T36)", () => {
       },
     });
 
-    const runStep = createTaskwrightStep(flow, { runtime });
+    const runStep = createOttieStep(flow, { runtime });
     const stepKey = "step//invoice.ts//submitInvoiceStep";
     const registeredStepsSym = Symbol.for("@workflow/core//registeredSteps");
     const registry = (

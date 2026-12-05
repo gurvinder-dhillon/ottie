@@ -7,12 +7,12 @@ import type { AddressInfo } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { TaskwrightKernel } from "@taskwright/core";
-import { journalExecutorPlugin } from "@taskwright/journal";
-import { createPlugin as createPlaywrightPlugin } from "@taskwright/provider-playwright";
-import { createRuntime } from "@taskwright/sdk";
-import type { Runtime } from "@taskwright/sdk";
-import { createPlugin as createEnvSecretsPlugin } from "@taskwright/secrets-env";
+import { OttieKernel } from "@ottie-ai/core";
+import { journalExecutorPlugin } from "@ottie-ai/journal";
+import { createPlugin as createPlaywrightPlugin } from "@ottie-ai/provider-playwright";
+import { createRuntime } from "@ottie-ai/sdk";
+import type { Runtime } from "@ottie-ai/sdk";
+import { createPlugin as createEnvSecretsPlugin } from "@ottie-ai/secrets-env";
 
 export interface LocalPortal {
   readonly url: string;
@@ -34,18 +34,18 @@ export async function startLocalPortal(
 
 export interface ReferenceTestEnv {
   readonly dir: string;
-  readonly kernel: TaskwrightKernel;
+  readonly kernel: OttieKernel;
   readonly runtime: Runtime;
   dispose(): Promise<void>;
 }
 
-/** Creates an isolated TaskwrightKernel + Playwright + SQLite journal + env secrets runtime. */
+/** Creates an isolated OttieKernel + Playwright + SQLite journal + env secrets runtime. */
 export async function createReferenceEnv(
   name: string,
   secrets: Readonly<Record<string, string>> = {},
 ): Promise<ReferenceTestEnv> {
   const dir = mkdtempSync(join(tmpdir(), `tw-ref-${name}-`));
-  const kernel = new TaskwrightKernel();
+  const kernel = new OttieKernel();
   await kernel.registerPlugin(journalExecutorPlugin({ path: join(dir, "journal.db") }));
   await kernel.registerPlugin(
     createEnvSecretsPlugin({

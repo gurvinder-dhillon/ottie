@@ -39,7 +39,7 @@ describe("E1 reference automations", () => {
         it(check, (ctx) => {
           if (sdk === "py") {
             // The SDK is part of the repository since PH1-T01: if it is missing, that is a failure, not a pending check.
-            expect(pythonSdkAvailable(), "python/taskwright is missing").toBe(true);
+            expect(pythonSdkAvailable(), "python/ottie is missing").toBe(true);
             if (!onPath("uv")) {
               pending(ctx, "E1", check, "uv is not installed (the Python SDK's tests run with uv)");
               return;

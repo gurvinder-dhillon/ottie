@@ -1,4 +1,4 @@
-// A sample Playwright Test project that uses the `taskwright` fixture (PH1-T33). Run: npx playwright test -c example
+// A sample Playwright Test project that uses the `ottie` fixture (PH1-T33). Run: npx playwright test -c example
 import { defineConfig } from "@playwright/test";
 
 // Secrets reach flows only by reference; the env secrets plugin resolves them in the driver.

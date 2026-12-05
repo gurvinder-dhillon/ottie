@@ -8,11 +8,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { TaskwrightKernel } from "@taskwright/core";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import { createPlaywrightProvider } from "@taskwright/provider-playwright";
-import { createRuntime, journalExecutorPlugin, workflow, z } from "@taskwright/sdk";
-import type { RunEvent, RunOutcome } from "@taskwright/sdk";
+import { OttieKernel } from "@ottie-ai/core";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import { createPlaywrightProvider } from "@ottie-ai/provider-playwright";
+import { createRuntime, journalExecutorPlugin, workflow, z } from "@ottie-ai/sdk";
+import type { RunEvent, RunOutcome } from "@ottie-ai/sdk";
 import { REPO_ROOT } from "./exit.js";
 
 export interface WebFixture {
@@ -71,7 +71,7 @@ export async function runInvoice(
   runId: string,
   update = false,
 ): Promise<HealingCase> {
-  const kernel = new TaskwrightKernel();
+  const kernel = new OttieKernel();
   try {
     await kernel.registerPlugin(
       definePlugin({ id: "s", provides: { services: [defineService("secrets", "1.0.0", { resolve: async () => "" })] } }),

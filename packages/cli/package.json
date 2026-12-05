@@ -1,15 +1,15 @@
 {
-  "name": "@taskwright/cli",
+  "name": "ottie",
   "version": "0.0.0",
-  "description": "Command line interface for Taskwright local development (init, run, runs, dev)",
+  "description": "Command line interface for Ottie local development (init, run, runs, dev)",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "packages/cli"
   },
   "keywords": [
-    "taskwright",
+    "ottie",
     "cli",
     "rpa",
     "automation"
@@ -19,7 +19,7 @@
   },
   "type": "module",
   "bin": {
-    "taskwright": "./dist/bin.js"
+    "ottie": "./dist/bin.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -35,18 +35,18 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/core": "workspace:*",
-    "@taskwright/journal": "workspace:*",
-    "@taskwright/locators": "workspace:*",
-    "@taskwright/lockfile": "workspace:*",
-    "@taskwright/protocol": "workspace:*",
-    "@taskwright/sdk": "workspace:*",
-    "@taskwright/secrets-env": "workspace:*",
-    "@taskwright/trace": "workspace:*"
+    "@ottie-ai/core": "workspace:*",
+    "@ottie-ai/journal": "workspace:*",
+    "@ottie-ai/locators": "workspace:*",
+    "@ottie-ai/lockfile": "workspace:*",
+    "@ottie-ai/protocol": "workspace:*",
+    "@ottie-ai/sdk": "workspace:*",
+    "@ottie-ai/secrets-env": "workspace:*",
+    "@ottie-ai/trace": "workspace:*"
   },
   "devDependencies": {
-    "@taskwright/provider-agent-desktop": "workspace:*",
-    "@taskwright/provider-playwright": "workspace:*"
+    "@ottie-ai/provider-agent-desktop": "workspace:*",
+    "@ottie-ai/provider-playwright": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

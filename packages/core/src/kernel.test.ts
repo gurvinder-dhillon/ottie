@@ -2,14 +2,14 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { PROTOCOL_VERSION, definePlugin } from "@taskwright/protocol";
-import type { DriverProvider, TargetDescriptor } from "@taskwright/protocol";
+import { PROTOCOL_VERSION, definePlugin } from "@ottie-ai/protocol";
+import type { DriverProvider, TargetDescriptor } from "@ottie-ai/protocol";
 import {
   DisposalStack,
   NoProviderFoundError,
   PluginChecksumError,
   PluginVersionMismatchError,
-  TaskwrightKernel,
+  OttieKernel,
   computeFileSha256,
   isProcessAlive,
 } from "./index.js";
@@ -18,7 +18,7 @@ import type { StdioPluginHost } from "./index.js";
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "taskwright-core-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "ottie-core-test-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -106,11 +106,11 @@ process.stdin.on("end", () => process.exit(0));
 `;
 }
 
-describe("@taskwright/core", () => {
+describe("@ottie-ai/core", () => {
   describe("DisposalStack (LIFO)", () => {
     it("releases resources in strict last-in-first-out order across plugin, run, and step scopes", async () => {
       const order: string[] = [];
-      const kernel = new TaskwrightKernel();
+      const kernel = new OttieKernel();
 
       await kernel.registerPlugin(
         definePlugin({
@@ -250,7 +250,7 @@ export default {
       );
 
       const checksum = computeFileSha256(pluginPath);
-      const kernel = new TaskwrightKernel();
+      const kernel = new OttieKernel();
 
       try {
         const loaded = await kernel.loadPluginFromConfig(
@@ -273,7 +273,7 @@ export default {
       }
 
       // Tampered checksum must fail before import.
-      const kernelBadChecksum = new TaskwrightKernel();
+      const kernelBadChecksum = new OttieKernel();
       await expect(
         kernelBadChecksum.loadPluginFromConfig(
           {
@@ -288,7 +288,7 @@ export default {
       ).rejects.toBeInstanceOf(PluginChecksumError);
 
       // Mismatched version pin must fail.
-      const kernelBadVersion = new TaskwrightKernel();
+      const kernelBadVersion = new OttieKernel();
       await expect(
         kernelBadVersion.loadPluginFromConfig(
           {
@@ -319,7 +319,7 @@ export default {
       );
       const checksum = computeFileSha256(scriptPath);
 
-      const kernel = new TaskwrightKernel();
+      const kernel = new OttieKernel();
       let childPid = -1;
 
       try {

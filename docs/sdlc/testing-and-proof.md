@@ -2,11 +2,11 @@
 title: "Testing & Proof"
 ---
 
-<Badge type="info" text="Tier 3 · SDLC Rules" /> <Badge type="danger" text="Non-negotiable" /> <Badge type="info" text="Audience: Everyone who builds Taskwright, including AI coding agents" />
+<Badge type="info" text="Tier 3 · SDLC Rules" /> <Badge type="danger" text="Non-negotiable" /> <Badge type="info" text="Audience: Everyone who builds Ottie, including AI coding agents" />
 
 # Testing & Proof
 
-Taskwright's promise is deterministic, trustworthy automation. We hold our own work to the same standard: **nothing is done until it is tested, and nothing is claimed until it is proven.**
+Ottie's promise is deterministic, trustworthy automation. We hold our own work to the same standard: **nothing is done until it is tested, and nothing is claimed until it is proven.**
 
 ::: warning The rule
 Every change ships with automated tests. Every issue closes with linked evidence. Every phase exit is an automated test in CI, not a demo.

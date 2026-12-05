@@ -1,4 +1,4 @@
-# `@taskwright/lockfile`
+# `@ottie-ai/lockfile`
 
 Per-flow selector lockfile v0 implementing **ADR-005** (`PH0-T09`).
 
@@ -13,7 +13,7 @@ Per-flow selector lockfile v0 implementing **ADR-005** (`PH0-T09`).
 ## Usage
 
 ```ts
-import { createLockfileSession, loadLockfile, saveLockfile } from "@taskwright/lockfile";
+import { createLockfileSession, loadLockfile, saveLockfile } from "@ottie-ai/lockfile";
 
 const session = createLockfileSession({
   flowId: "finance.submit-invoice",

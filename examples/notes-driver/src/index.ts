@@ -1,8 +1,8 @@
-// A Taskwright driver plugin (ADR-003, ADR-006). A driver turns an application into a UiNode tree and
+// An Ottie driver plugin (ADR-003, ADR-006). A driver turns an application into a UiNode tree and
 // performs actions on refs from it. This template drives a tiny in-memory "notes" app so it runs anywhere;
 // replace the App class with calls to the real application or automation library you wrap.
-// Import only from @taskwright/protocol.
-import { definePlugin } from "@taskwright/protocol";
+// Import only from @ottie-ai/protocol.
+import { definePlugin } from "@ottie-ai/protocol";
 import type {
   ActionRequest,
   ActionResult,
@@ -14,7 +14,7 @@ import type {
   SnapshotResult,
   TargetDescriptor,
   UiNode,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 
 const DRIVER_ID = "notes-driver";
 const TARGET: TargetDescriptor = { id: "notes-driver-app", kind: "custom", appName: "notes-driver", title: "Notes" };
@@ -99,7 +99,7 @@ export function createDriver(app = new App(), opts: DriverOptions = {}): DriverP
 
 /**
  * Standard plugin factory called by the CLI and kernel when this package is
- * listed in `taskwright.config.json`. Receives the kernel's masking
+ * listed in `ottie.config.json`. Receives the kernel's masking
  * `secretResolver` and any configured plugin `options`.
  */
 export function createPlugin(context?: PluginFactoryContext): DefinedPlugin {

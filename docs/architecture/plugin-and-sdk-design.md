@@ -6,7 +6,7 @@ title: "Plugin & SDK Design"
 
 # Plugin & SDK Design
 
-Taskwright is engineered so **nobody has to wait on core maintainers** to support a new enterprise app, orchestrator, vault, or guardrail. This document defines the stable contracts that make plugins small to write in both TypeScript and Python.
+Ottie is engineered so **nobody has to wait on core maintainers** to support a new enterprise app, orchestrator, vault, or guardrail. This document defines the stable contracts that make plugins small to write in both TypeScript and Python.
 
 ## 1. One Plugin Model, Two Hosts (ADR-003)
 
@@ -14,18 +14,18 @@ Every extension is a plugin declared with `definePlugin({ id, provides, setup })
 
 | Host | How it runs | Best for | Languages |
 | --- | --- | --- | --- |
-| **In-process** | Loaded into the kernel; resources registered on the plugin's disposal stack (`ctx.defer`, released last-in-first-out). | Hooks and guards, built-in drivers (Playwright, agent-desktop), executors, secret stores, extra MCP tools. A single file in `.taskwright/plugins/` is enough. | TypeScript |
+| **In-process** | Loaded into the kernel; resources registered on the plugin's disposal stack (`ctx.defer`, released last-in-first-out). | Hooks and guards, built-in drivers (Playwright, agent-desktop), executors, secret stores, extra MCP tools. A single file in `.ottie/plugins/` is enough. | TypeScript |
 | **Out-of-process (stdio)** | Child process speaking JSON-RPC 2.0 over stdio, with messages generated from the protocol schemas. Cleaned up by terminating its process tree. | Drivers that need native or Python bindings: **SAP GUI Scripting** (`win32com`), **Java Access Bridge** (32/64-bit), Excel COM, mainframe 3270, local document or vision models. | **Python, or any language**; TypeScript too, for isolation |
 
 A plugin can `provide` any of: `driver`, `hooks` (`beforeAction`, `afterAction`, `onTargetNotFound`), `tools`, `secrets`, and later `executor`. Plugins receive only the capabilities they are granted; the healer is never granted secrets or write actions.
 
 ### Configured Plugin Factory (`createPlugin`)
 
-Any in-process plugin package listed in `taskwright.config.json` can export `createPlugin(context)` (matching `PluginFactory` from `@taskwright/protocol`):
+Any in-process plugin package listed in `ottie.config.json` can export `createPlugin(context)` (matching `PluginFactory` from `@ottie-ai/protocol`):
 
 ```ts
-import { definePlugin } from "@taskwright/protocol";
-import type { DefinedPlugin, PluginFactoryContext } from "@taskwright/protocol";
+import { definePlugin } from "@ottie-ai/protocol";
+import type { DefinedPlugin, PluginFactoryContext } from "@ottie-ai/protocol";
 
 export function createPlugin(context?: PluginFactoryContext): DefinedPlugin {
   return definePlugin({
@@ -43,15 +43,15 @@ export function createPlugin(context?: PluginFactoryContext): DefinedPlugin {
 export default createPlugin();
 ```
 
-`context.secretResolver` is the kernel's lazy, masking `SecretStoreProvider` (Threat Model T1): drivers resolve `{ $secret }` references at the moment of typing without knowing which secrets plugin is installed, and every resolved value is automatically registered with the kernel's masker. `context.options` carries the plugin's options object from `taskwright.config.json`. Secrets providers are recognised by the `"secrets"` service they declare (ADR-006), never by package name. Plugins that need neither options nor secret resolution can export a default `DefinedPlugin` directly.
+`context.secretResolver` is the kernel's lazy, masking `SecretStoreProvider` (Threat Model T1): drivers resolve `{ $secret }` references at the moment of typing without knowing which secrets plugin is installed, and every resolved value is automatically registered with the kernel's masker. `context.options` carries the plugin's options object from `ottie.config.json`. Secrets providers are recognised by the `"secrets"` service they declare (ADR-006), never by package name. Plugins that need neither options nor secret resolution can export a default `DefinedPlugin` directly.
 
 ### One-file project plugins
 
-`createLocalRuntime()` and `taskwright run` automatically load top-level `.js`, `.mjs` and `.ts` files in `.taskwright/plugins/`, in filename order, after configured package plugins. Each file default-exports a plugin created with `definePlugin`; project files are trusted executable code, not installed or sandboxed by Taskwright. Node versions where TypeScript stripping is opt-in need `--experimental-strip-types` to load `.ts` files; `.mjs` works without it. Python files are not auto-discovered; Python stdio plugins still use explicit, checksum-pinned config entries. ADR-006 §2.8 also describes `.py` discovery; that broader cross-language path remains a follow-up.
+`createLocalRuntime()` and `ottie run` automatically load top-level `.js`, `.mjs` and `.ts` files in `.ottie/plugins/`, in filename order, after configured package plugins. Each file default-exports a plugin created with `definePlugin`; project files are trusted executable code, not installed or sandboxed by Ottie. Node versions where TypeScript stripping is opt-in need `--experimental-strip-types` to load `.ts` files; `.mjs` works without it. Python files are not auto-discovered; Python stdio plugins still use explicit, checksum-pinned config entries. ADR-006 §2.8 also describes `.py` discovery; that broader cross-language path remains a follow-up.
 
 ```ts
-// .taskwright/plugins/wire-transfer-guard.ts
-import { definePlugin } from "@taskwright/sdk";
+// .ottie/plugins/wire-transfer-guard.ts
+import { definePlugin } from "@ottie-ai/sdk";
 
 export default definePlugin({
   id: "wire-transfer-guard",
@@ -131,7 +131,7 @@ export interface DriverProvider {
 
 ## 3. Turning Snapshot-Ref Drivers into Playwright-Style Code
 
-Both `vercel-labs/agent-desktop` and `cua-driver` expose snapshot-bound ephemeral refs (e.g., `@s8f3k2p9:e14`) rather than persistent selectors. Taskwright's Kernel bridges this transparently:
+Both `vercel-labs/agent-desktop` and `cua-driver` expose snapshot-bound ephemeral refs (e.g., `@s8f3k2p9:e14`) rather than persistent selectors. Ottie's Kernel bridges this transparently:
 
 1. Bot calls `erp.locator("role=button[name='Post']").click()` or `erp.xpath("//Table//Row[2]/Cell[3]").fill("42")`.
 2. Kernel's **Auto-Wait Loop** calls `provider.snapshot(targetId, { skeleton: true })` and drills only into matching branches.
@@ -160,26 +160,26 @@ interface ExecutorService {
 
 For **batch DAG schedulers** (**Airflow**, Dagster, Prefect, Kestra, n8n, GitHub Actions):
 
-- Call flows via thin `TaskwrightOperator`, Python SDK, CLI (`taskwright run <flow> --json`), or Worker HTTP/gRPC API.
+- Call flows via thin `OttieOperator`, Python SDK, CLI (`ottie run <flow> --json`), or Worker HTTP/gRPC API.
 - Returns structured JSON output + trace bundle URL straight into DAG metadata/XCom.
 
 ## 5. TypeScript & Python SDKs (Playwright Model)
 
 One engine, two first-class SDKs, following Playwright's architecture:
 
-- **TypeScript SDK (`@taskwright/sdk`):** in-process interface to the kernel.
-- **Python SDK (`taskwright` on PyPI):** idiomatic sync and async client speaking JSON-RPC over stdio to the kernel, which ships *inside the wheel* as a single executable, so `pip install taskwright` needs no separate Node install (proven by spike G-S03).
-  > **Amended 2026-12-03 (ADR-001):** the kernel is not bundled. The SDK starts the Taskwright CLI installed from npm, which needs Node.js 22.13 or later. `taskwright doctor` and the install guide cover setup.
+- **TypeScript SDK (`@ottie-ai/sdk`):** in-process interface to the kernel.
+- **Python SDK (`ottie` on PyPI):** idiomatic sync and async client speaking JSON-RPC over stdio to the kernel, which ships *inside the wheel* as a single executable, so `pip install ottie` needs no separate Node install (proven by spike G-S03).
+  > **Amended 2026-12-03 (ADR-001):** the kernel is not bundled. The SDK starts the Ottie CLI installed from npm, which needs Node.js 22.13 or later. `ottie doctor` and the install guide cover setup.
 - **No hand-written drift:** the Python client and Pydantic models are generated from the protocol schemas; a parity test runs the same reference flows through both SDKs.
 - **Python steps run in Python:** a step body written in Python executes in the Python process and its result is journaled by the kernel (ADR-004). Pytest, Pydantic, Pandas and Airflow work natively.
 - **Timing:** the Python SDK ships in the first public release (Phase 1), not later.
 
 > **As built (PH1-T01, slices 1 to 4a):**
-> - **Python** (`python/taskwright`): the client starts `taskwright kernel --stdio` and speaks the kernel protocol (`@taskwright/protocol` `kernel-rpc.ts`, plus the `journal/*` methods). The flow's code, step bodies, checks and post-conditions run in Python, and every step is journaled by the kernel.
+> - **Python** (`python/ottie`): the client starts `ottie kernel --stdio` and speaks the kernel protocol (`@ottie-ai/protocol` `kernel-rpc.ts`, plus the `journal/*` methods). The flow's code, step bodies, checks and post-conditions run in Python, and every step is journaled by the kernel.
 > - **Kernel:** it drives targets through the locator engine on the project's configured plugins, and secret references are resolved by the driver, never in Python.
 > - **Also built:** Pydantic protocol models generated from the JSON Schemas, the async API, library mode, and healing with parity against the TypeScript SDK (the Phase 1 exit suite).
-> - **Delivery:** the kernel comes from the npm CLI (`taskwright` on PATH, or `TASKWRIGHT_KERNEL`), not from the wheel; `taskwright doctor` checks the machine (ADR-001, amended 2026-12-03; PH1-T43).
+> - **Delivery:** the kernel comes from the npm CLI (`ottie` on PATH, or `OTTIE_KERNEL`), not from the wheel; `ottie doctor` checks the machine (ADR-001, amended 2026-12-03; PH1-T43).
 
 ## 6. Plugin Verification: The Provider TCK
 
-Every official and community driver plugin ships against `@taskwright/provider-tck` (Technology Compatibility Kit): a fixture suite verifying node normalization, `STALE_REF` handling, timeout enforcement, screenshot alignment and leak-free disposal. The same suite runs against both plugin hosts. When upstream `agent-desktop` or Playwright releases a new version, CI runs the TCK automatically.
+Every official and community driver plugin ships against `@ottie-ai/provider-tck` (Technology Compatibility Kit): a fixture suite verifying node normalization, `STALE_REF` handling, timeout enforcement, screenshot alignment and leak-free disposal. The same suite runs against both plugin hosts. When upstream `agent-desktop` or Playwright releases a new version, CI runs the TCK automatically.

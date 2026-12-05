@@ -1,16 +1,16 @@
 {
-  "name": "@taskwright/secrets-vault",
+  "name": "@ottie-ai/secrets-vault",
   "version": "0.0.0",
-  "description": "Age-encrypted local secret store plugin for Taskwright",
+  "description": "Age-encrypted local secret store plugin for Ottie",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "plugins/secrets-vault"
   },
   "keywords": [
-    "taskwright",
-    "taskwright-plugin",
+    "ottie",
+    "ottie-plugin",
     "secrets",
     "rpa",
     "automation"
@@ -33,11 +33,11 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/protocol": "workspace:*",
+    "@ottie-ai/protocol": "workspace:*",
     "age-encryption": "0.3.1"
   },
   "devDependencies": {
-    "@taskwright/core": "workspace:*"
+    "@ottie-ai/core": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

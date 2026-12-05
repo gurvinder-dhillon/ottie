@@ -1,0 +1,36 @@
+{
+  "name": "create-ottie",
+  "version": "0.0.0",
+  "description": "Start an Ottie activity pack or plugin from a template: npm create ottie@latest -- pack my-pack",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
+    "directory": "packages/create-ottie"
+  },
+  "keywords": [
+    "ottie",
+    "rpa",
+    "automation",
+    "create",
+    "template"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "type": "module",
+  "bin": {
+    "create-ottie": "./index.mjs"
+  },
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "templates",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Shared web invoice flow and library-mode helper used by all orchestrator examples (PH1-T36).
 
-import { secrets, web, workflow, z } from "@taskwright/sdk";
+import { secrets, web, workflow, z } from "@ottie-ai/sdk";
 
 export const InvoiceInputSchema = z.object({
   portal: z.string().url(),
@@ -11,7 +11,7 @@ export const InvoiceInputSchema = z.object({
 
 export type InvoiceInput = z.infer<typeof InvoiceInputSchema>;
 
-/** Durable Taskwright flow: submits an invoice on the portal with blind secret injection and a post-condition. */
+/** Durable Ottie flow: submits an invoice on the portal with blind secret injection and a post-condition. */
 export const submitInvoiceFlow = workflow({
   id: "orchestrators.submit-invoice",
   version: "1.0.0",

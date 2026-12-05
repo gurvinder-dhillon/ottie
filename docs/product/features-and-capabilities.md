@@ -6,7 +6,7 @@ title: "Features & Capabilities"
 
 # Features & Capabilities Catalog
 
-The master registry of every capability Taskwright will deliver. Every item carries a permanent **`CAP-xx`** identifier that links forward to the [Phased Roadmap](../sdlc/roadmap.md), PRDs and GitHub issues. A capability is only marked shipped when automated tests in CI cover it. Phases shown as *PH0 → PH2* arrive in slices.
+The master registry of every capability Ottie will deliver. Every item carries a permanent **`CAP-xx`** identifier that links forward to the [Phased Roadmap](../sdlc/roadmap.md), PRDs and GitHub issues. A capability is only marked shipped when automated tests in CI cover it. Phases shown as *PH0 → PH2* arrive in slices.
 
 ## 1. Authoring & Multi-Surface Execution
 
@@ -30,8 +30,8 @@ The master registry of every capability Taskwright will deliver. Every item carr
 | `CAP-08` | **Screenshot & Vision Grounding Provider** | Screen and window capture with coordinate fallback (Phase 1); pluggable visual grounding models for Citrix, RDP and canvas UIs (Phase 2). | <Badge type="info" text="PH1 → PH2" /> |
 | `CAP-14` | **Legacy Java Swing/AWT Provider (32/64-bit JAB)** | First-party Windows Java Access Bridge sidecar auto-routed for `SunAwtFrame`/`SunAwtDialog` windows with automatic 32-bit vs. 64-bit JVM bitness matching. | <Badge type="info" text="PH2" /> |
 | `CAP-09` | **One Plugin Contract (In-Process + stdio)** | One `definePlugin` contract for drivers, hooks, tools and secret stores; TypeScript plugins run in-process, Python or any language over JSON-RPC on stdio (ADR-003). Verified by the Provider TCK. | <Badge type="tip" text="PH0" /> |
-| `CAP-10` | **Plugin Hooks & Single-File Plugins** | `beforeAction`, `afterAction` and `onTargetNotFound` hooks, approval gates and custom MCP tools, written as one file in `.taskwright/plugins/`. | <Badge type="info" text="PH1" /> |
-| `CAP-27` | **Flow Testing (`taskwright test`)** | Run flows in CI against recorded snapshots and fixture apps, so automations are tested like any other code. | <Badge type="info" text="PH1" /> |
+| `CAP-10` | **Plugin Hooks & Single-File Plugins** | `beforeAction`, `afterAction` and `onTargetNotFound` hooks, approval gates and custom MCP tools, written as one file in `.ottie/plugins/`. | <Badge type="info" text="PH1" /> |
+| `CAP-27` | **Flow Testing (`ottie test`)** | Run flows in CI against recorded snapshots and fixture apps, so automations are tested like any other code. | <Badge type="info" text="PH1" /> |
 
 ## 3. AI-Agent Native Authoring & Self-Healing
 
@@ -52,6 +52,6 @@ The master registry of every capability Taskwright will deliver. Every item carr
 | `CAP-18` | **Schedules, Webhooks & Pluggable Triggers** | Built-in Cron and HTTP webhooks plus pluggable triggers for Email/IMAP, S3/SharePoint file arrivals, Kafka/SQS, and OS window events. | <Badge type="warning" text="PH3" /> |
 | `CAP-19` | **HITL Action Center & Live WebRTC/noVNC Takeover** | Auto-generated approval forms (from Zod/Pydantic schemas), Slack/Teams/Email routing, and live interactive browser/desktop takeover to resolve 2FA/CAPTCHA and resume execution. | <Badge type="warning" text="PH3" /> |
 | `CAP-20` | **Secrets & Authenticated Session Vault (Blind Injection)** | Secrets held as references and injected by the driver at the moment of typing, masked everywhere (Phase 0); local encrypted vault (Phase 1); session and identity vault plus CyberArk / HashiCorp / AWS plugins (Phase 3). | <Badge type="tip" text="PH0 → PH3" /> |
-| `CAP-21` | **Time-Travel Trace Viewer & `taskwright fix`** | Structured run events from Phase 0; trace bundle and viewer (code line, tree diff, screenshots, network, model cost) and `taskwright fix <run-id>` in Phase 1. | <Badge type="tip" text="PH0 → PH1" /> |
+| `CAP-21` | **Time-Travel Trace Viewer & `ottie fix`** | Structured run events from Phase 0; trace bundle and viewer (code line, tree diff, screenshots, network, model cost) and `ottie fix <run-id>` in Phase 1. | <Badge type="tip" text="PH0 → PH1" /> |
 | `CAP-22` | **Swappable Orchestrators (Temporal, Airflow, ADK)** | First-class `ExecutorPlugin` for Temporal/Hatchet, thin Python Operators/CLI for Airflow/Dagster/Kestra, and seamless `McpToolset` integration for Google ADK / LangGraph. | <Badge type="info" text="PH4" /> |
 | `CAP-24` | **Enterprise Governance, Sandboxes & Domain Packs** | PII redaction and per-flow model policy (Phase 2); RBAC, SSO and audit (Phase 3); sandbox fleets and the plugin registry (Phase 4). | <Badge type="info" text="PH2 → PH4" /> |

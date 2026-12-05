@@ -1,20 +1,20 @@
 ---
-title: "Taskwright — Documentation Hub"
+title: "Ottie — Documentation Hub"
 ---
 
 <Badge type="info" text="Open-Source Code-First RPA" /> <Badge type="info" text="AI-Agent Native" /> <Badge type="tip" text="Apache 2.0 Core" />
 
-# Taskwright Documentation
+# Ottie Documentation
 
-**Taskwright** is a next-generation, open-source, code-first Robotic Process Automation (RPA) and Agentic Automation platform—built to be **authored by AI coding agents as plain TypeScript & Python code, run deterministically, healed on UI change through reviewed pull requests, and extended through one plugin contract** across Web, Desktop, Legacy Enterprise Apps, and Vision. **Status: pre-alpha**, at the spike-and-decision gate before Phase 0.
+**Ottie** is a next-generation, open-source, code-first Robotic Process Automation (RPA) and Agentic Automation platform—built to be **authored by AI coding agents as plain TypeScript & Python code, run deterministically, healed on UI change through reviewed pull requests, and extended through one plugin contract** across Web, Desktop, Legacy Enterprise Apps, and Vision. **Status: pre-alpha**, at the spike-and-decision gate before Phase 0.
 
 ::: info Core Thesis
-Legacy RPA tools (UiPath, Automation Anywhere, Power Automate) lock enterprises into brittle drag-and-drop silos. Pure AI computer-use agents are too slow, expensive, and non-deterministic for high-volume production ops. **Taskwright unifies both worlds:** deterministic by default (zero LLM cost on the happy path), agentic on ambiguity, and pluggable from OS drivers all the way up to enterprise orchestrators.
+Legacy RPA tools (UiPath, Automation Anywhere, Power Automate) lock enterprises into brittle drag-and-drop silos. Pure AI computer-use agents are too slow, expensive, and non-deterministic for high-volume production ops. **Ottie unifies both worlds:** deterministic by default (zero LLM cost on the happy path), agentic on ambiguity, and pluggable from OS drivers all the way up to enterprise orchestrators.
 :::
 
 ## Choose Your Reading Path
 
-This documentation portal is tailored for every stakeholder evaluating, building on, or investing in Taskwright.
+This documentation portal is tailored for every stakeholder evaluating, building on, or investing in Ottie.
 
 - **[Executive & Market Brief](strategy/product-vision.md)** (Investors & Tech Leaders) — Start with **Product Vision**, continue to **MOAT & Positioning**, then review **GTM & Community** and the **Phased Roadmap**.
 - **[Architecture, Security & Stack](architecture/system-architecture.md)** (Enterprise Architects & Buyers) — Explore the **Two-Plane Architecture**, **Plugin & SDK Design** (SAP, Java, Temporal, Airflow), the **Threat Model**, and **Reference Libraries & License Hygiene**.
@@ -35,11 +35,11 @@ Docs are intentionally separated by **audience** and **change frequency** so pub
 The original market and technology research that preceded these docs (landscape of commercial and open-source RPA, AI-native automation, build-vs-fork analysis, and sources) is kept as the [Code-First RPA Blueprint](research/code-first-rpa-blueprint.md). Where it differs from these docs, these docs win.
 :::
 
-## Taskwright at a Glance
+## Ottie at a Glance
 
 ```mermaid
 flowchart LR
-    A["AI Coding Agents / Developers\n(TS & Python SDK, MCP)"] --> B["Taskwright Kernel\n(Plugin Host + Step Journal + Locators + Lockfile Healing)"]
+    A["AI Coding Agents / Developers\n(TS & Python SDK, MCP)"] --> B["Ottie Kernel\n(Plugin Host + Step Journal + Locators + Lockfile Healing)"]
     B --> C["Driver Plugins\n(Playwright, agent-desktop, Java Access Bridge, Screenshot, your SAP plugin)"]
     B <--> D["Control Plane (optional)\n(Queues, Human Tasks, Vault, Audit, or Temporal / Airflow)"]
       

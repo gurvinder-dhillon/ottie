@@ -2,14 +2,14 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import type { ActionRequest, SnapshotResult } from "@taskwright/protocol";
-import { REDACTED_MARKER, SecretMasker, TaskwrightKernel } from "./index.js";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import type { ActionRequest, SnapshotResult } from "@ottie-ai/protocol";
+import { REDACTED_MARKER, SecretMasker, OttieKernel } from "./index.js";
 
 const tempDirs: string[] = [];
 
 function makeTempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "taskwright-secrets-"));
+  const dir = mkdtempSync(join(tmpdir(), "ottie-secrets-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -23,7 +23,7 @@ afterEach(() => {
   }
 });
 
-describe("@taskwright/core secret references, masking & artifact scan (PH0-T10)", () => {
+describe("@ottie-ai/core secret references, masking & artifact scan (PH0-T10)", () => {
   it("resolves ctx.secrets.ref(name) inside the driver at typing time and masks logs, events, snapshots and errors", async () => {
     const SECRET_A = "tw-secret-alpha-847291";
     const SECRET_B = "tw-secret-alpha-847291-extended"; // tests longest-first overlap masking
@@ -33,7 +33,7 @@ describe("@taskwright/core secret references, masking & artifact scan (PH0-T10)"
       ERP_TOKEN: SECRET_B,
     };
 
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     await kernel.registerPlugin(
       definePlugin({
         id: "test-env-secrets",

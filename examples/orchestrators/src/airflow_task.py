@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Thin Apache Airflow task helper (ADR-006 §11).
 
-Runs a Taskwright library-mode script (or `taskwright run --json`) as a subprocess, passes secrets
+Runs an Ottie library-mode script (or `ottie run --json`) as a subprocess, passes secrets
 through the environment (never CLI arguments), and returns parsed JSON for Airflow XCom.
 Standard library only — drop directly into an Airflow `@task` function.
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 
-def run_taskwright_script(
+def run_ottie_script(
     script_path: str | Path,
     args: list[str],
     *,
@@ -24,7 +24,7 @@ def run_taskwright_script(
     node_bin: str = "node",
     timeout_s: float = 120.0,
 ) -> dict[str, Any]:
-    """Runs a Taskwright library-mode script and parses its single JSON output line for XCom."""
+    """Runs an Ottie library-mode script and parses its single JSON output line for XCom."""
     env = os.environ.copy()
     if env_secrets:
         env.update(env_secrets)
@@ -39,10 +39,10 @@ def run_taskwright_script(
     )
     lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
     if not lines:
-        raise RuntimeError(f"Taskwright script exited {proc.returncode} with no JSON output: {proc.stderr.strip()}")
+        raise RuntimeError(f"Ottie script exited {proc.returncode} with no JSON output: {proc.stderr.strip()}")
     payload = json.loads(lines[-1])
     if proc.returncode != 0 or not payload.get("ok", True):
-        raise RuntimeError(f"Taskwright task failed (exit {proc.returncode}): {payload.get('error', proc.stderr)}")
+        raise RuntimeError(f"Ottie task failed (exit {proc.returncode}): {payload.get('error', proc.stderr)}")
     return payload
 
 
@@ -57,9 +57,9 @@ def submit_invoice_airflow_task(
     task_id: str = "submit_invoice",
     api_secret: str | None = None,
 ) -> dict[str, Any]:
-    """Airflow `@task` body: submits an invoice via Taskwright and returns an XCom-ready dict."""
+    """Airflow `@task` body: submits an invoice via Ottie and returns an XCom-ready dict."""
     secrets = {"PORTAL_API_SECRET": api_secret} if api_secret is not None else None
-    result = run_taskwright_script(
+    result = run_ottie_script(
         script_path,
         [portal_url, invoice, f"{amount:.2f}"],
         env_secrets=secrets,

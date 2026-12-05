@@ -6,6 +6,10 @@ title: "ADR-007: Scale-Out and Operations Contracts"
 
 # ADR-007: Scale-Out and Operations Contracts
 
+::: info Renamed
+Taskwright is now **Ottie** (ADR-008, 2026-12-04). This record keeps the names of its time.
+:::
+
 Taskwright runs automations on one machine today. Teams also expect what an RPA orchestrator gives them: many runs in parallel, many machines, triggers, reports and analytics, managed workers and secrets. This ADR decides **where each of those plugs in**, now, while it is cheap. Most of the implementations come later, and many will be other people's software.
 
 ## 1. Context

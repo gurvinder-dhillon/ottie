@@ -4,7 +4,7 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { getExecutor } from "@taskwright/journal";
+import { getExecutor } from "@ottie-ai/journal";
 import { createReferenceEnv } from "../../shared/harness.js";
 import { invoiceEntryFlow } from "./flow.js";
 

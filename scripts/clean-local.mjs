@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// Leaves this machine as Taskwright's tests found it (#198):
+// Leaves this machine as Ottie's tests found it (#198):
 //
 //   node scripts/clean-local.mjs          lists what is left (dry run)
 //   node scripts/clean-local.mjs --yes    removes it
 //
-// - test temp folders older than an hour (tw-*, taskwright-*, Playwright's artifact and profile folders);
+// - test temp folders older than an hour (tw-*, ottie-*, Playwright's artifact and profile folders);
 // - LaunchServices registrations of the macOS fixture app whose folder is gone (a removed worktree's copy, #196);
 // - the desktop test lock, when the process holding it has exited.
-// Only Taskwright's own leftovers are touched. Folders younger than an hour may belong to a run in progress.
+// Only Ottie's own leftovers are touched. Folders younger than an hour may belong to a run in progress.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
@@ -17,7 +17,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
-export const TEMP_PATTERNS = [/^tw-/, /^taskwright-/, /^playwright-artifacts-/, /^playwright_chromiumdev_profile-/];
+export const TEMP_PATTERNS = [/^tw-/, /^ottie-/, /^playwright-artifacts-/, /^playwright_chromiumdev_profile-/];
 const LSREGISTER =
   "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
 

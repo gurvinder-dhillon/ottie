@@ -1,4 +1,4 @@
-import type { ActivityDefinition, ActivityDescriptor, ServiceLookup } from "@taskwright/protocol";
+import type { ActivityDefinition, ActivityDescriptor, ServiceLookup } from "@ottie-ai/protocol";
 
 export class ActivityNotFoundError extends Error {
   constructor(id: string, available: readonly string[]) {

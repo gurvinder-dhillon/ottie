@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Runs the contract fixture on @taskwright/journal (build it first). Usage: node run-journal.mjs <workdir>
+// Runs the contract fixture on @ottie-ai/journal (build it first). Usage: node run-journal.mjs <workdir>
 // Exit 0: completed, 3: paused. KILL_AT=<step>:<point> makes the journal's fault hook SIGKILL this process.
 import { join } from "node:path";
 import { Journal } from "../dist/index.js";

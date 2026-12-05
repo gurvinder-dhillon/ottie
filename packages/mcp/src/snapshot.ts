@@ -1,4 +1,4 @@
-import type { SnapshotResult, UiNode } from "@taskwright/protocol";
+import type { SnapshotResult, UiNode } from "@ottie-ai/protocol";
 
 export interface CompactSnapshotOptions {
   /** Target identifier shown in the untrusted-data header. */

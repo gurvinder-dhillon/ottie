@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
-import { createLocalKernel, resolveJournalPath } from "@taskwright/cli";
+import { createLocalKernel, resolveJournalPath } from "ottie";
 import { createAuthoringMcpServer, serveAuthoringMcp } from "./server.js";
 
 const parsed = parseArgs({
@@ -16,7 +16,7 @@ const parsed = parseArgs({
 
 const cwd = parsed.values.cwd ?? process.cwd();
 const dbPath = resolveJournalPath(cwd, parsed.values.db);
-const kernel = await createLocalKernel(dbPath, cwd); // plugins come from <cwd>/taskwright.config.json
+const kernel = await createLocalKernel(dbPath, cwd); // plugins come from <cwd>/ottie.config.json
 
 try {
   const server = createAuthoringMcpServer({

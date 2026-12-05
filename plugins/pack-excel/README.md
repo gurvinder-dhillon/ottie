@@ -1,11 +1,11 @@
-# @taskwright/pack-excel
+# @ottie-ai/pack-excel
 
-Read and write Excel (`.xlsx`) spreadsheets — sheets, A1 ranges, rows, and formulas — inside Taskwright flows (PH1-T13). It is a thin wrapper (ADR-006 §11) around [`exceljs`](https://www.npmjs.com/package/exceljs) (MIT) and ships both direct TypeScript helpers and a typed Taskwright activity pack (ADR-006 §4).
+Read and write Excel (`.xlsx`) spreadsheets — sheets, A1 ranges, rows, and formulas — inside Ottie flows (PH1-T13). It is a thin wrapper (ADR-006 §11) around [`exceljs`](https://www.npmjs.com/package/exceljs) (MIT) and ships both direct TypeScript helpers and a typed Ottie activity pack (ADR-006 §4).
 
 ## Direct helpers in flows
 
 ```ts
-import { appendRows, readFormulas, readRange, readSheet, setFormula, writeSheet } from "@taskwright/pack-excel";
+import { appendRows, readFormulas, readRange, readSheet, setFormula, writeSheet } from "@ottie-ai/pack-excel";
 
 const rows = await readSheet("invoices.xlsx", { sheet: "Invoices" });
 const totals = await readRange("invoices.xlsx", { sheet: "Invoices", range: "A1:D5" });
@@ -27,10 +27,10 @@ await setFormula("report.xlsx", { sheet: "Summary", cell: "D4", formula: "SUM(D2
 
 ## Activity pack plugin
 
-Register the plugin in a `TaskwrightKernel` (or add `"@taskwright/pack-excel"` to `taskwright.config.json`):
+Register the plugin in a `OttieKernel` (or add `"@ottie-ai/pack-excel"` to `ottie.config.json`):
 
 ```ts
-import { createPlugin } from "@taskwright/pack-excel";
+import { createPlugin } from "@ottie-ai/pack-excel";
 
 await kernel.registerPlugin(createPlugin());
 const sheets = await kernel.activities.run("excel.list-sheets", { filePath: "invoices.xlsx" });

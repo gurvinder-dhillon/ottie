@@ -1,4 +1,4 @@
-import type { ActionRequest, ParsedSelector, SelectorSegment, UiNode } from "@taskwright/protocol";
+import type { ActionRequest, ParsedSelector, SelectorSegment, UiNode } from "@ottie-ai/protocol";
 import { parseSelector } from "./parser.js";
 
 function normalizeText(value: string): string {

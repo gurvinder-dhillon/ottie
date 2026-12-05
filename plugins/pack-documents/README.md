@@ -1,8 +1,8 @@
-# `@taskwright/pack-documents`
+# `@ottie-ai/pack-documents`
 
-Document activity pack (`PH1-T14`, `CAP-26`, `ADR-006`) providing `pdf.parse`, `pdf.toMarkdown`, `pdf.needsOcr`, and `pdf.screenshot` on top of Taskwright's replaceable `documents` service.
+Document activity pack (`PH1-T14`, `CAP-26`, `ADR-006`) providing `pdf.parse`, `pdf.toMarkdown`, `pdf.needsOcr`, and `pdf.screenshot` on top of Ottie's replaceable `documents` service.
 
-This package depends only on `@taskwright/protocol`: switching profiles from `@taskwright/documents-liteparse` to another `documents` provider (for example Docling, Unstructured, or a policy-permitted cloud parser) requires zero changes to flows.
+This package depends only on `@ottie-ai/protocol`: switching profiles from `@ottie-ai/documents-liteparse` to another `documents` provider (for example Docling, Unstructured, or a policy-permitted cloud parser) requires zero changes to flows.
 
 ## Activities
 
@@ -14,11 +14,11 @@ This package depends only on `@taskwright/protocol`: switching profiles from `@t
 ## Usage
 
 ```ts
-import { TaskwrightKernel } from "@taskwright/core";
-import { createPlugin as liteparsePlugin } from "@taskwright/documents-liteparse";
-import { createPlugin as documentsPackPlugin } from "@taskwright/pack-documents";
+import { OttieKernel } from "@ottie-ai/core";
+import { createPlugin as liteparsePlugin } from "@ottie-ai/documents-liteparse";
+import { createPlugin as documentsPackPlugin } from "@ottie-ai/pack-documents";
 
-const kernel = new TaskwrightKernel();
+const kernel = new OttieKernel();
 await kernel.registerPlugin(liteparsePlugin());
 await kernel.registerPlugin(documentsPackPlugin());
 

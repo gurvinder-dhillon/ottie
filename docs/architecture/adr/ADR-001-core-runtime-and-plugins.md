@@ -6,6 +6,10 @@ title: "ADR-001: Core Runtime & Plugin Spine"
 
 # ADR-001: TypeScript Cordis Spine, Pi-Style Extensions & Polyglot Driver Boundary
 
+::: info Renamed
+Taskwright is now **Ottie** (ADR-008, 2026-12-04). This record keeps the names of its time.
+:::
+
 Defines the core implementation language, internal plugin container, user extension model, and native driver integration boundary for Taskwright.
 
 ::: warning Amendment — 2026-12-01

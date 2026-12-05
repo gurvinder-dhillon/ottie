@@ -1,6 +1,6 @@
-// A Taskwright activity pack (ADR-006 §4). Activities are business-level steps with typed input and output;
-// the kernel validates both on every run. Import only from @taskwright/protocol.
-import { defineActivity, definePlugin, z } from "@taskwright/protocol";
+// An Ottie activity pack (ADR-006 §4). Activities are business-level steps with typed input and output;
+// the kernel validates both on every run. Import only from @ottie-ai/protocol.
+import { defineActivity, definePlugin, z } from "@ottie-ai/protocol";
 
 export const greet = defineActivity({
   id: "greetings-pack.greet",

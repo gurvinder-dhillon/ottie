@@ -1,5 +1,5 @@
 import { dirname, basename, join } from "node:path";
-import { CanonicalRoleSchema, TargetKindSchema, TargetOsSchema, z } from "@taskwright/protocol";
+import { CanonicalRoleSchema, TargetKindSchema, TargetOsSchema, z } from "@ottie-ai/protocol";
 
 export const LOCKFILE_VERSION = 1 as const;
 

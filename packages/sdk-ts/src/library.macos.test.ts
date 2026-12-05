@@ -23,7 +23,7 @@ function fixturePids(appName: string): number[] {
   }
 }
 
-describe.skipIf(process.platform !== "darwin")("@taskwright/sdk library mode on macOS (PH1-T35)", () => {
+describe.skipIf(process.platform !== "darwin")("@ottie-ai/sdk library mode on macOS (PH1-T35)", () => {
   // One desktop and one fixture app for every checkout and agent on this Mac: wait for any other macOS test run.
   let releaseDesktop: (() => void) | undefined;
   beforeAll(async () => {

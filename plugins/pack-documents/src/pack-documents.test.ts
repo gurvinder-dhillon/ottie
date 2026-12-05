@@ -2,19 +2,19 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { buildTextPdfFixture, createPlugin as liteparsePlugin } from "@taskwright/documents-liteparse";
-import { journalExecutorPlugin } from "@taskwright/journal";
+import { OttieKernel } from "@ottie-ai/core";
+import { buildTextPdfFixture, createPlugin as liteparsePlugin } from "@ottie-ai/documents-liteparse";
+import { journalExecutorPlugin } from "@ottie-ai/journal";
 import {
   DOCUMENTS_CONTRACT_VERSION,
   DOCUMENTS_SERVICE,
   assertDocumentCloudPolicy,
   definePlugin,
   defineService,
-} from "@taskwright/protocol";
-import type { DocumentParseRequest, DocumentParseResult } from "@taskwright/protocol";
-import { createRuntime, workflow, z } from "@taskwright/sdk";
-import type { Json } from "@taskwright/sdk";
+} from "@ottie-ai/protocol";
+import type { DocumentParseRequest, DocumentParseResult } from "@ottie-ai/protocol";
+import { createRuntime, workflow, z } from "@ottie-ai/sdk";
+import type { Json } from "@ottie-ai/sdk";
 import { createPlugin as documentsPackPlugin } from "./index.js";
 
 const dirs: string[] = [];
@@ -32,14 +32,14 @@ function makeDir(): string {
   return dir;
 }
 
-describe("@taskwright/pack-documents (PH1-T14)", () => {
+describe("@ottie-ai/pack-documents (PH1-T14)", () => {
   it("runs pdf.parse, pdf.toMarkdown, pdf.needsOcr, and pdf.screenshot through a flow and swaps providers with zero flow changes", async () => {
     const dir = makeDir();
     const pdfPath = join(dir, "invoice.pdf");
     writeFileSync(pdfPath, buildTextPdfFixture([["INVOICE INV-PACK-77", "Amount: 500.00"]]));
 
     // Flow uses only `pdf.*` activities and is completely agnostic to which `documents` provider is loaded.
-    const createFlow = (kernel: TaskwrightKernel) =>
+    const createFlow = (kernel: OttieKernel) =>
       workflow({
         id: "docs.invoice-pipeline",
         input: z.object({ pdfPath: z.string(), allowCloud: z.boolean().optional() }),
@@ -95,7 +95,7 @@ describe("@taskwright/pack-documents (PH1-T14)", () => {
       });
 
     // 1. Run with default LiteParse provider.
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     await kernel.registerPlugin(journalExecutorPlugin({ path: join(dir, "journal.db") }));
     await kernel.registerPlugin(liteparsePlugin());
     await kernel.registerPlugin(documentsPackPlugin());

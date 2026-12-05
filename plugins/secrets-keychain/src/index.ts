@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import type { DefinedPlugin, PluginFactoryContext, SecretStoreProvider } from "@taskwright/protocol";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import type { DefinedPlugin, PluginFactoryContext, SecretStoreProvider } from "@ottie-ai/protocol";
 
 const MAX_SECRET_BYTES = 1024 * 1024;
 const COMMAND_TIMEOUT_MS = 15_000;
@@ -23,7 +23,7 @@ export type NativeKeychainEntryFactory = (
 ) => NativeKeychainEntry | Promise<NativeKeychainEntry>;
 
 export interface KeychainSecretStoreOptions {
-  /** Service namespace used for all keychain items. Defaults to `taskwright`. */
+  /** Service namespace used for all keychain items. Defaults to `ottie`. */
   service?: string;
   /** Injected by tests to inspect command construction without accessing an OS keychain. */
   commandRunner?: KeychainCommandRunner;
@@ -197,7 +197,7 @@ function executeKeychainCommand(command: KeychainCommand): Promise<Uint8Array> {
  * decoded as UTF-8 verbatim; it is never trimmed or written to logs.
  */
 export function createKeychainSecretStore(opts: KeychainSecretStoreOptions = {}): SecretStoreProvider {
-  const service = opts.service ?? "taskwright";
+  const service = opts.service ?? "ottie";
   const platform = opts.platform ?? process.platform;
   const commandRunner = opts.commandRunner ?? executeKeychainCommand;
   const nativeEntryFactory = opts.nativeEntryFactory ?? createMacNativeEntry;
@@ -269,7 +269,7 @@ export function createKeychainSecretsPlugin(opts: KeychainSecretStoreOptions = {
   });
 }
 
-/** Standard factory for configured `@taskwright/secrets-keychain` loading (ADR-003). */
+/** Standard factory for configured `@ottie-ai/secrets-keychain` loading (ADR-003). */
 export function createPlugin(context?: PluginFactoryContext<KeychainSecretStoreOptions>): DefinedPlugin {
   return createKeychainSecretsPlugin(context?.options);
 }

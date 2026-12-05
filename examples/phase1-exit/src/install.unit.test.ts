@@ -23,7 +23,7 @@ function packFake(): string {
 describe("clean-install checker (PH1-T22 E3)", () => {
   it("names packages from specs", () => {
     expect(npmName("@scope/sdk@0.1.0-alpha.1")).toBe("@scope/sdk");
-    expect(npmName("taskwright-rpa@1.0.0")).toBe("taskwright-rpa");
+    expect(npmName("ottie-rpa@1.0.0")).toBe("ottie-rpa");
     expect(npmName("@scope/sdk")).toBe("@scope/sdk");
   });
 

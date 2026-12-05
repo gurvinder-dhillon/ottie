@@ -1,6 +1,6 @@
 # Phase 1 exit suite (PH1-T22)
 
-The test whose green **strict** run proves Phase 1, the developer alpha, is done. It is in CI while Phase 1 is being built: checks that cannot run yet are reported as **pending** and skipped, so each run prints a scoreboard of what is left. `TASKWRIGHT_EXIT_STRICT=1` turns every pending check into a failure.
+The test whose green **strict** run proves Phase 1, the developer alpha, is done. It is in CI while Phase 1 is being built: checks that cannot run yet are reported as **pending** and skipped, so each run prints a scoreboard of what is left. `OTTIE_EXIT_STRICT=1` turns every pending check into a failure.
 
 The exit criterion, from the roadmap:
 
@@ -10,13 +10,13 @@ The exit criterion, from the roadmap:
 | --- | --- | --- |
 | **E1** Ten reference automations, TypeScript and Python, on their target OS | `src/reference.exit.test.ts` | **Passes in both SDKs (PH1-T19).** All 10 automations in `examples/reference/` run in TypeScript and Python (`20/20` checks) |
 | **E2** Mutated fixture UIs recovered by healing rungs 1–2, post-conditions passing; ambiguous and removed elements never healed | `src/healing.exit.test.ts`, with the Python flow in `python/invoice_flow.py` | **Passes in both SDKs.** The six mutations of `fixtures/web` run through TypeScript and Python, and each Python result must match TypeScript's (parity: same outcome, same heal strategy) |
-| **E3** Clean installs from npm and PyPI, on Linux, macOS and Windows | `src/install.exit.test.ts` | pending: release PH1-T21 (#37), name PH1-T26 (#97) |
+| **E3** Clean installs from npm and PyPI, on Linux, macOS and Windows | `src/install.exit.test.ts` | pending: release PH1-T21 (#37) |
 
 ```bash
 pnpm --filter phase1-exit build
 pnpm --filter phase1-exit test:exit                                  # scoreboard; pending checks skipped
-TASKWRIGHT_EXIT_EVIDENCE_DIR=/tmp/ph1 pnpm --filter phase1-exit test:exit   # also writes scoreboard.jsonl
-TASKWRIGHT_EXIT_STRICT=1 pnpm --filter phase1-exit test:exit         # the run that proves Phase 1 done
+OTTIE_EXIT_EVIDENCE_DIR=/tmp/ph1 pnpm --filter phase1-exit test:exit   # also writes scoreboard.jsonl
+OTTIE_EXIT_STRICT=1 pnpm --filter phase1-exit test:exit         # the run that proves Phase 1 done
 pnpm --filter phase1-exit test                                       # the suite's own unit tests (fast)
 ```
 
@@ -49,13 +49,13 @@ Where each target is checked:
 
 ## Clean installs (E3)
 
-The release is named in the environment, because the package names are still being chosen (PH1-T26). See `src/install.ts`:
+The release is named in the environment, because nothing is published yet (PH1-T21). See `src/install.ts`:
 
 | Variable | What it holds |
 | --- | --- |
-| `TASKWRIGHT_ALPHA_NPM` | npm install specs |
-| `TASKWRIGHT_ALPHA_NPM_IMPORT` | the SDK's import name |
-| `TASKWRIGHT_ALPHA_PYPI` | pip requirements |
-| `TASKWRIGHT_ALPHA_PY_IMPORT` | the Python SDK's module |
+| `OTTIE_ALPHA_NPM` | npm install specs |
+| `OTTIE_ALPHA_NPM_IMPORT` | the SDK's import name |
+| `OTTIE_ALPHA_PYPI` | pip requirements |
+| `OTTIE_ALPHA_PY_IMPORT` | the Python SDK's module |
 
 Each install goes into an empty folder or a fresh virtual environment, and runs a smoke flow (one durable step) through the installed SDK. The same check passes today against the SDK packed into local tarballs.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SnapshotResult, UiNode } from "@taskwright/protocol";
+import type { SnapshotResult, UiNode } from "@ottie-ai/protocol";
 import { formatCompactSnapshot, resolveShortRef } from "./index.js";
 
 function node(ref: string, role: UiNode["role"], extra: Partial<UiNode> = {}): UiNode {
@@ -66,7 +66,7 @@ function makeDesktopAppFixture(): SnapshotResult {
   return {
     snapshotId: "mac-snap-001",
     root: node("@ad:win-1", "window", {
-      name: "Taskwright Ledger",
+      name: "Ottie Ledger",
       bounds: { x: 100, y: 100, w: 960, h: 640 },
       children: [
         node("@ad:tb", "toolbar", {
@@ -103,7 +103,7 @@ function makeDesktopAppFixture(): SnapshotResult {
   };
 }
 
-describe("@taskwright/mcp compact snapshot format (PH0-T13)", () => {
+describe("@ottie-ai/mcp compact snapshot format (PH0-T13)", () => {
   it("serializes web trees to compact text with short refs mapping back to nodes and stays within size budget", () => {
     const fixture = makeWebInvoiceFixture();
     const compact = formatCompactSnapshot(fixture, {

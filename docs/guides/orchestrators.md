@@ -1,18 +1,18 @@
 ---
-title: "Use Taskwright from your orchestrator"
+title: "Use Ottie from your orchestrator"
 ---
 
 <Badge type="info" text="Guide" /> <Badge type="tip" text="PH1-T36" /> <Badge type="info" text="Linked: CAP-22, ADR-006, ADR-007" />
 
-# Use Taskwright from your orchestrator
+# Use Ottie from your orchestrator
 
-Teams already run **LangGraph**, **Google ADK**, **Temporal**, **Apache Airflow**, **Vercel Workflow SDK**, or **UiPath**. You do not need to replace your orchestrator to use Taskwright: drop a Taskwright flow (`createRuntime().run()`) or [library mode](./library-mode.md) (`web.open`, `desktop.launch`) straight inside your existing node, tool, activity, task, or step.
+Teams already run **LangGraph**, **Google ADK**, **Temporal**, **Apache Airflow**, **Vercel Workflow SDK**, or **UiPath**. You do not need to replace your orchestrator to use Ottie: drop an Ottie flow (`createRuntime().run()`) or [library mode](./library-mode.md) (`web.open`, `desktop.launch`) straight inside your existing node, tool, activity, task, or step.
 
-All adapters below follow **ADR-006 §11**: they are thin (15–40 lines), keep orchestrator SDKs out of Taskwright core packages, and forward the orchestrator's unit-of-work identity as Taskwright's `trigger` (`{ kind, id }`, ADR-007).
+All adapters below follow **ADR-006 §11**: they are thin (15–40 lines), keep orchestrator SDKs out of Ottie core packages, and forward the orchestrator's unit-of-work identity as Ottie's `trigger` (`{ kind, id }`, ADR-007).
 
 ## Library mode or a durable flow?
 
-| When your orchestrator calls Taskwright | Use | Why |
+| When your orchestrator calls Ottie | Use | Why |
 | --- | --- | --- |
 | A single UI action where the orchestrator owns retries and idempotency | **Library mode** (`web.open`, `desktop.launch`) | Zero kernel or journal setup; closes the browser/app on exit. |
 | A multi-step UI flow or any state-changing submit where a retry must **not** repeat a side effect | **Durable flow** (`createRuntime().run(flow, input, { runId, trigger })`) | Deterministic `runId` lets orchestrator retries resume from the journal instead of double-submitting (ADR-004), and records run identity + traces. |
@@ -21,7 +21,7 @@ All adapters below follow **ADR-006 §11**: they are thin (15–40 lines), keep 
 
 ## 1. LangGraph node
 
-Wrap any Taskwright `Workflow` as a `StateGraph` node function with `taskwrightNode`. Pass it straight to `graph.addNode(...)` — `configurable.thread_id` is recorded as `trigger: { kind: "langgraph", id }`:
+Wrap any Ottie `Workflow` as a `StateGraph` node function with `ottieNode`. Pass it straight to `graph.addNode(...)` — `configurable.thread_id` is recorded as `trigger: { kind: "langgraph", id }`:
 
 <<< ../../examples/orchestrators/src/langgraph.ts
 
@@ -29,7 +29,7 @@ Wrap any Taskwright `Workflow` as a `StateGraph` node function with `taskwrightN
 // Inside your LangGraph StateGraph:
 graph.addNode(
   "submit_invoice",
-  taskwrightNode(submitInvoiceFlow, {
+  ottieNode(submitInvoiceFlow, {
     runtime,
     mapInput: (state) => ({ portal: state.portal, invoice: state.invoice, amount: state.amount }),
     mapOutput: (res) => ({ confirmation: res.confirmation }),
@@ -41,17 +41,17 @@ graph.addNode(
 
 ## 2. Google ADK tool or agent
 
-Expose any Taskwright flow as a typed Google ADK `FunctionTool` with `taskwrightTool` (`sessionId` or `invocationId` becomes `trigger: { kind: "google-adk", id }`):
+Expose any Ottie flow as a typed Google ADK `FunctionTool` with `ottieTool` (`sessionId` or `invocationId` becomes `trigger: { kind: "google-adk", id }`):
 
 <<< ../../examples/orchestrators/src/google-adk.ts
 
-For Python ADK agents that want interactive exploration as well as deterministic execution, mount Taskwright's authoring MCP server (`@taskwright/mcp`) directly via ADK's `McpToolset` with `--allow-origin` / `--allow-app` (Threat Model T2).
+For Python ADK agents that want interactive exploration as well as deterministic execution, mount Ottie's authoring MCP server (`@ottie-ai/mcp`) directly via ADK's `McpToolset` with `--allow-origin` / `--allow-app` (Threat Model T2).
 
 ---
 
 ## 3. Temporal activity
 
-Derive Taskwright's `runId` from Temporal's `workflowId` + `activityId` (`Context.current().info` from `@temporalio/activity`). When Temporal retries an activity after a worker crash or timeout, Taskwright **resumes** the same journaled run and skips completed steps — preventing duplicate submissions:
+Derive Ottie's `runId` from Temporal's `workflowId` + `activityId` (`Context.current().info` from `@temporalio/activity`). When Temporal retries an activity after a worker crash or timeout, Ottie **resumes** the same journaled run and skips completed steps — preventing duplicate submissions:
 
 <<< ../../examples/orchestrators/src/temporal.ts
 
@@ -59,7 +59,7 @@ Derive Taskwright's `runId` from Temporal's `workflowId` + `activityId` (`Contex
 // Inside your Temporal activities.ts:
 import { Context } from "@temporalio/activity";
 
-export const submitInvoice = createTaskwrightActivity(submitInvoiceFlow, {
+export const submitInvoice = createOttieActivity(submitInvoiceFlow, {
   runtime,
   getActivityInfo: () => Context.current().info,
 });
@@ -69,7 +69,7 @@ export const submitInvoice = createTaskwrightActivity(submitInvoiceFlow, {
 
 ## 4. Apache Airflow task
 
-In Python Airflow DAGs (`@task` or a thin operator), call a Taskwright library-mode script (or `taskwright run --json`) as a subprocess. Pass secrets only via `env` (never CLI arguments) and parse the single JSON output line straight into Airflow XCom:
+In Python Airflow DAGs (`@task` or a thin operator), call an Ottie library-mode script (or `ottie run --json`) as a subprocess. Pass secrets only via `env` (never CLI arguments) and parse the single JSON output line straight into Airflow XCom:
 
 <<< ../../examples/orchestrators/src/airflow_task.py
 
@@ -84,7 +84,7 @@ def submit_invoice(portal_url: str, invoice: str, amount: float, **context):
         portal_url,
         invoice,
         amount,
-        script_path="/opt/taskwright/submit-invoice.mjs",
+        script_path="/opt/ottie/submit-invoice.mjs",
         dag_id=context["dag"].dag_id,
         dag_run_id=context["run_id"],
         task_id=context["task"].task_id,
@@ -96,14 +96,14 @@ def submit_invoice(portal_url: str, invoice: str, amount: float, **context):
 
 ## 5. Vercel Workflow SDK step
 
-Wrap a Taskwright flow inside a `"use step"` function with `createTaskwrightStep`, forwarding `getWorkflowMetadata().workflowRunId` and `getStepMetadata().stepId` into `runId` and `trigger: { kind: "vercel-workflow", id }`:
+Wrap an Ottie flow inside a `"use step"` function with `createOttieStep`, forwarding `getWorkflowMetadata().workflowRunId` and `getStepMetadata().stepId` into `runId` and `trigger: { kind: "vercel-workflow", id }`:
 
 <<< ../../examples/orchestrators/src/vercel-workflow.ts
 
 ```ts
 import { getStepMetadata, getWorkflowMetadata } from "@workflow/core";
 
-const runSubmitInvoice = createTaskwrightStep(submitInvoiceFlow, { runtime });
+const runSubmitInvoice = createOttieStep(submitInvoiceFlow, { runtime });
 
 export async function submitInvoiceStep(input: InvoiceInput) {
   "use step";
@@ -118,7 +118,7 @@ export async function submitInvoiceStep(input: InvoiceInput) {
 
 ## 6. UiPath workflow
 
-UiPath calls Taskwright through **Invoke Power Shell** (or any process-running activity) using the single-JSON-line library-mode script in `packages/sdk-ts/examples/submit-invoice.mjs`, or via `taskwright run ... --json` for durable resume. See the full walkthrough in [Use Taskwright as a library, and from UiPath](./library-mode.md).
+UiPath calls Ottie through **Invoke Power Shell** (or any process-running activity) using the single-JSON-line library-mode script in `packages/sdk-ts/examples/submit-invoice.mjs`, or via `ottie run ... --json` for durable resume. See the full walkthrough in [Use Ottie as a library, and from UiPath](./library-mode.md).
 
 ---
 

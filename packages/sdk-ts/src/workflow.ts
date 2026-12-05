@@ -1,16 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// `workflow()`: the public way to write a Taskwright flow (CAP-01, ADR-004).
+// `workflow()`: the public way to write an Ottie flow (CAP-01, ADR-004).
 
-import type {
-  MouseButton,
-  KeyModifier,
-  Rect,
-  SecretRef,
-  TargetDescriptor,
-  TextOrSecret,
-  z,
-} from "@taskwright/protocol";
-import type { Json, StepContext } from "@taskwright/journal";
+import type { MouseButton, KeyModifier, Rect, SecretRef, TargetDescriptor, TextOrSecret, z } from "@ottie-ai/protocol";
+import type { Json, StepContext } from "@ottie-ai/journal";
 import type { Locator, LocatorOptions } from "./locator.js";
 import type { FlowAi } from "./ai.js";
 
@@ -92,7 +84,7 @@ export interface WebPage extends CoordinateApi {
   playwright<P = unknown>(): P;
 }
 
-/** An app launched by `ctx.desktop.launch`. Taskwright only acts on apps it launched; it closes when the run ends. */
+/** An app launched by `ctx.desktop.launch`. Ottie only acts on apps it launched; it closes when the run ends. */
 export interface DesktopApp extends CoordinateApi {
   readonly target: TargetDescriptor;
   locator(selector: string, options?: LocatorOptions): Locator;

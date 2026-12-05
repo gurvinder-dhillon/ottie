@@ -4,9 +4,9 @@
 // tokens, cost). A resumed run returns the journaled answer and never pays for the call again.
 
 import { performance } from "node:perf_hooks";
-import { findLlmService, z } from "@taskwright/protocol";
-import type { LlmGenerateRequest, LlmGenerateResult, RunEventInput, ServiceLookup } from "@taskwright/protocol";
-import type { Json } from "@taskwright/journal";
+import { findLlmService, z } from "@ottie-ai/protocol";
+import type { LlmGenerateRequest, LlmGenerateResult, RunEventInput, ServiceLookup } from "@ottie-ai/protocol";
+import type { Json } from "@ottie-ai/journal";
 import type { FlowContext } from "./workflow.js";
 
 /** At most this many model calls per run, over all its attempts, unless the runtime says otherwise. */
@@ -16,8 +16,8 @@ export const DEFAULT_MODEL_CALL_BUDGET = 50;
 export class AiProviderMissingError extends Error {
   constructor() {
     super(
-      "AI steps need a model provider, and none is configured. Add one to taskwright.config.json, for example " +
-        '{ "package": "@taskwright/llm-ai-sdk", "options": { "provider": "anthropic", "model": "<model id>" } }. ' +
+      "AI steps need a model provider, and none is configured. Add one to ottie.config.json, for example " +
+        '{ "package": "@ottie-ai/llm-ai-sdk", "options": { "provider": "anthropic", "model": "<model id>" } }. ' +
         "See the AI steps guide.",
     );
     this.name = "AiProviderMissingError";

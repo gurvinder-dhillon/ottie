@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Project configuration and environment profiles (`taskwright.config.json`, PH0-T24, PH1-T25, ADR-007 §2.5).
-// Shared by `@taskwright/sdk` (`createLocalRuntime`) and `@taskwright/cli` (`taskwright run` / `dev`).
+// Project configuration and environment profiles (`ottie.config.json`, PH0-T24, PH1-T25, ADR-007 §2.5).
+// Shared by `@ottie-ai/sdk` (`createLocalRuntime`) and `ottie` (`ottie run` / `dev`).
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
-import { EnvironmentNameSchema, SecretRefSchema } from "@taskwright/protocol";
-import type { PluginConfigEntry } from "@taskwright/protocol";
+import { EnvironmentNameSchema, SecretRefSchema } from "@ottie-ai/protocol";
+import type { PluginConfigEntry } from "@ottie-ai/protocol";
 
 export interface PackagePluginConfigEntry {
   readonly package: string;
@@ -14,36 +14,36 @@ export interface PackagePluginConfigEntry {
 }
 
 /**
- * A plugin entry in `taskwright.config.json`:
- * - shorthand npm/workspace package name (e.g. `"@taskwright/provider-playwright"`),
+ * A plugin entry in `ottie.config.json`:
+ * - shorthand npm/workspace package name (e.g. `"@ottie-ai/provider-playwright"`),
  * - package object with optional checksum and options, or
  * - full ADR-003 `PluginConfigEntry` (in-process or stdio, pinned by version and SHA-256 checksum).
  */
-export type TaskwrightPluginSpec = string | PackagePluginConfigEntry | PluginConfigEntry;
+export type OttiePluginSpec = string | PackagePluginConfigEntry | PluginConfigEntry;
 
 /**
- * Per-environment profile in `taskwright.config.json` (ADR-007 §2.5, PH1-T25).
+ * Per-environment profile in `ottie.config.json` (ADR-007 §2.5, PH1-T25).
  * Each environment chooses its providers, secrets backend, journal, and non-secret settings.
  */
 export interface EnvironmentProfile {
-  /** Journal path override for this environment (e.g. `.taskwright/staging.db`). */
+  /** Journal path override for this environment (e.g. `.ottie/staging.db`). */
   readonly journal?: string;
   /** Plugins for this environment (replaces top-level `plugins` when given). */
-  readonly plugins?: readonly TaskwrightPluginSpec[];
+  readonly plugins?: readonly OttiePluginSpec[];
   /** Secrets backend plugin for this environment (overrides default env secrets). */
-  readonly secrets?: TaskwrightPluginSpec;
+  readonly secrets?: OttiePluginSpec;
   /** Non-secret settings for this environment (merged over top-level `settings`). */
   readonly settings?: Readonly<Record<string, unknown>>;
 }
 
-export interface TaskwrightConfig {
+export interface OttieConfig {
   /** The project name, recorded on every run (ADR-007 §2.4). */
   readonly name?: string;
   readonly journal?: string;
   /** The default environment for runs (`dev` when absent; `--env` or `environment` option overrides it). */
   readonly environment?: string;
-  /** Plugins loaded into the kernel for `createLocalRuntime`, `taskwright run` and `taskwright dev` (PH0-T24). */
-  readonly plugins?: readonly TaskwrightPluginSpec[];
+  /** Plugins loaded into the kernel for `createLocalRuntime`, `ottie run` and `ottie dev` (PH0-T24). */
+  readonly plugins?: readonly OttiePluginSpec[];
   /** Non-secret project settings (merged with the active environment profile's `settings`). */
   readonly settings?: Readonly<Record<string, unknown>>;
   /** Named environment profiles (`dev`, `staging`, `prod`, …) (ADR-007 §2.5, PH1-T25). */
@@ -54,12 +54,12 @@ export interface ResolvedEnvironmentConfig {
   readonly project: string;
   readonly environment: string;
   readonly journal: string;
-  readonly plugins: readonly TaskwrightPluginSpec[];
+  readonly plugins: readonly OttiePluginSpec[];
   readonly settings: Readonly<Record<string, unknown>>;
 }
 
 /**
- * Thrown when `taskwright.config.json` contains a literal secret value instead
+ * Thrown when `ottie.config.json` contains a literal secret value instead
  * of a `{ "$secret": "NAME" }` reference or a secrets plugin (Threat Model T1).
  */
 export class ConfigSecretViolationError extends Error {
@@ -75,7 +75,7 @@ export class ConfigSecretViolationError extends Error {
   }
 }
 
-export const DEFAULT_JOURNAL_PATH = ".taskwright/journal.db";
+export const DEFAULT_JOURNAL_PATH = ".ottie/journal.db";
 
 const INLINE_SECRET_KEY_RE =
   /(?:^|[_-])(secret|password|passwd|token|api[_-]?key|private[_-]?key|client[_-]?secret|access[_-]?key|auth[_-]?key)$/i;
@@ -90,7 +90,7 @@ function isSecretRef(value: unknown): boolean {
 
 /**
  * Recursively scans config settings and plugin options to enforce Threat Model T1:
- * `taskwright.config.json` may hold `{ "$secret": "NAME" }` references, never literal secret values.
+ * `ottie.config.json` may hold `{ "$secret": "NAME" }` references, never literal secret values.
  */
 function assertNoInlineSecrets(value: unknown, configPath: string, fieldPath: string): void {
   if (Array.isArray(value)) {
@@ -114,7 +114,7 @@ function assertNoInlineSecrets(value: unknown, configPath: string, fieldPath: st
   }
 }
 
-function validatePluginSpecSecrets(spec: TaskwrightPluginSpec, configPath: string, fieldPath: string): void {
+function validatePluginSpecSecrets(spec: OttiePluginSpec, configPath: string, fieldPath: string): void {
   if (typeof spec === "string" || !isPlainRecord(spec)) return;
   if ("options" in spec && spec["options"] !== undefined) {
     assertNoInlineSecrets(spec["options"], configPath, `${fieldPath}.options`);
@@ -131,8 +131,8 @@ function parseEnvironmentProfile(raw: unknown, configPath: string, envName: stri
   if (!isPlainRecord(raw)) {
     throw new Error(`Invalid environment profile "${envName}" in ${configPath}: expected a JSON object`);
   }
-  const plugins = Array.isArray(raw["plugins"]) ? (raw["plugins"] as TaskwrightPluginSpec[]) : undefined;
-  const secrets = raw["secrets"] as TaskwrightPluginSpec | undefined;
+  const plugins = Array.isArray(raw["plugins"]) ? (raw["plugins"] as OttiePluginSpec[]) : undefined;
+  const secrets = raw["secrets"] as OttiePluginSpec | undefined;
   const settings = isPlainRecord(raw["settings"]) ? raw["settings"] : undefined;
 
   if (plugins) {
@@ -154,19 +154,19 @@ function parseEnvironmentProfile(raw: unknown, configPath: string, envName: stri
 }
 
 /**
- * Reads `taskwright.config.json` from `cwd` when present, validating that no
+ * Reads `ottie.config.json` from `cwd` when present, validating that no
  * inline secret values are stored in configuration (Threat Model T1).
  */
-export function loadProjectConfig(cwd: string): TaskwrightConfig {
-  const configPath = resolve(cwd, "taskwright.config.json");
+export function loadProjectConfig(cwd: string): OttieConfig {
+  const configPath = resolve(cwd, "ottie.config.json");
   if (!existsSync(configPath)) {
     return {};
   }
   const raw = JSON.parse(readFileSync(configPath, "utf8")) as unknown;
   if (!isPlainRecord(raw)) {
-    throw new Error(`Invalid taskwright.config.json at ${configPath}: expected a JSON object`);
+    throw new Error(`Invalid ottie.config.json at ${configPath}: expected a JSON object`);
   }
-  const plugins = Array.isArray(raw["plugins"]) ? (raw["plugins"] as TaskwrightPluginSpec[]) : undefined;
+  const plugins = Array.isArray(raw["plugins"]) ? (raw["plugins"] as OttiePluginSpec[]) : undefined;
   const settings = isPlainRecord(raw["settings"]) ? raw["settings"] : undefined;
 
   if (plugins) {
@@ -199,9 +199,9 @@ export function loadProjectConfig(cwd: string): TaskwrightConfig {
   };
 }
 
-function isDefaultEnvSecretsSpec(spec: TaskwrightPluginSpec): boolean {
-  if (typeof spec === "string") return spec === "@taskwright/secrets-env";
-  if ("package" in spec) return spec.package === "@taskwright/secrets-env";
+function isDefaultEnvSecretsSpec(spec: OttiePluginSpec): boolean {
+  if (typeof spec === "string") return spec === "@ottie-ai/secrets-env";
+  if ("package" in spec) return spec.package === "@ottie-ai/secrets-env";
   return spec.id === "secrets-env";
 }
 
@@ -222,14 +222,12 @@ export function resolveEnvironmentProfile(cwd: string, explicitEnv?: string): Re
   const definedEnvs = config.environments;
   if (definedEnvs !== undefined && explicitEnv !== undefined && !(explicitEnv in definedEnvs)) {
     const available = Object.keys(definedEnvs).sort().join(", ") || "(none)";
-    throw new Error(
-      `Unknown environment "${explicitEnv}". Defined environments in taskwright.config.json: ${available}`,
-    );
+    throw new Error(`Unknown environment "${explicitEnv}". Defined environments in ottie.config.json: ${available}`);
   }
 
   const profile = definedEnvs?.[environment];
   const basePlugins = profile?.plugins ?? config.plugins ?? [];
-  const plugins: TaskwrightPluginSpec[] =
+  const plugins: OttiePluginSpec[] =
     profile?.secrets !== undefined
       ? [
           profile.secrets,
@@ -280,7 +278,7 @@ export function modelCallBudgetSetting(settings: Readonly<Record<string, unknown
 
 /**
  * Resolves the SQLite journal path from `explicitDb`, the active environment profile,
- * `taskwright.config.json`, or the default, creating parent directories if needed.
+ * `ottie.config.json`, or the default, creating parent directories if needed.
  */
 export function resolveJournalPath(cwd: string, explicitDb?: string, env?: string): string {
   const resolved = resolveEnvironmentProfile(cwd, env);

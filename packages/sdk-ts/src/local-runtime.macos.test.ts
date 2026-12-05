@@ -40,7 +40,7 @@ describe.skipIf(process.platform !== "darwin")("createLocalRuntime on macOS desk
     fixture = mod.buildMacosFixtureApp();
   }, 120_000);
 
-  it("runs a desktop flow end to end with only @taskwright/sdk imported", async () => {
+  it("runs a desktop flow end to end with only @ottie-ai/sdk imported", async () => {
     expect(fixturePids(fixture.appName)).toEqual([]);
     const dir = mkdtempSync(resolve(tmpdir(), "tw-local-rt-mac-"));
     const prevSecret = process.env["PORTAL_API_SECRET"];

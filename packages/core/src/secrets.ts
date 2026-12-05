@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { SecretRefSchema } from "@taskwright/protocol";
-import type { SecretRef, SecretStoreProvider } from "@taskwright/protocol";
+import { SecretRefSchema } from "@ottie-ai/protocol";
+import type { SecretRef, SecretStoreProvider } from "@ottie-ai/protocol";
 
 export const REDACTED_MARKER = "[REDACTED]" as const;
 

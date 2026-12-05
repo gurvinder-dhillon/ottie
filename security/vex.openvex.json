@@ -1,7 +1,7 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "https://github.com/gurvinder-dhillon/taskwright/security/vex.openvex.json",
-  "author": "Taskwright maintainers",
+  "@id": "https://github.com/gurvinder-dhillon/ottie/security/vex.openvex.json",
+  "author": "Ottie maintainers",
   "timestamp": "2026-12-03T00:00:00Z",
   "version": 1,
   "statements": []

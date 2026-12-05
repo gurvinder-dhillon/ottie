@@ -14,8 +14,8 @@
 
 import { hostname } from "node:os";
 import { DatabaseSync } from "node:sqlite";
-import { RunEventInputSchema, RunIdentitySchema, summarizeRunEvents } from "@taskwright/protocol";
-import type { RunEvent, RunEventInput, RunEventSummary, RunIdentity } from "@taskwright/protocol";
+import { RunEventInputSchema, RunIdentitySchema, summarizeRunEvents } from "@ottie-ai/protocol";
+import type { RunEvent, RunEventInput, RunEventSummary, RunIdentity } from "@ottie-ai/protocol";
 
 /** A value that can be journaled: what JSON can represent exactly. */
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -290,9 +290,7 @@ export class Journal implements Disposable {
     const version = (this.db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
     if (version > SCHEMA_VERSION) {
       this.db.close();
-      throw new Error(
-        `journal ${path} has schema version ${version}; this version of Taskwright reads ${SCHEMA_VERSION}`,
-      );
+      throw new Error(`journal ${path} has schema version ${version}; this version of Ottie reads ${SCHEMA_VERSION}`);
     }
     // Switching a new file to WAL can report "busy" at once, without honouring busy_timeout, when several
     // processes open it together; setup is retried until the busy timeout instead.

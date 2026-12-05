@@ -2,12 +2,12 @@
   "name": "greetings-pack",
   "version": "0.1.0",
   "private": true,
-  "description": "A Taskwright activity pack",
+  "description": "An Ottie activity pack",
   "license": "Apache-2.0",
   "type": "module",
   "keywords": [
-    "taskwright",
-    "taskwright-pack"
+    "ottie",
+    "ottie-pack"
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -18,10 +18,10 @@
     }
   },
   "dependencies": {
-    "@taskwright/protocol": "workspace:*"
+    "@ottie-ai/protocol": "workspace:*"
   },
   "devDependencies": {
-    "@taskwright/core": "workspace:*",
+    "@ottie-ai/core": "workspace:*",
     "@types/node": "22.20.7",
     "typescript": "5.8.3",
     "vitest": "3.2.2"

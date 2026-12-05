@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// `taskwright test` (PH1-T16, CAP-27): run flows in CI against recorded snapshots (JSON or trace bundles)
+// `ottie test` (PH1-T16, CAP-27): run flows in CI against recorded snapshots (JSON or trace bundles)
 // or execute flow test suites against fixture apps, so automations are tested like code.
 
 import { execFileSync } from "node:child_process";
@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { isDeepStrictEqual } from "node:util";
-import { TaskwrightKernel } from "@taskwright/core";
-import { definePlugin, defineService } from "@taskwright/protocol";
+import { OttieKernel } from "@ottie-ai/core";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
 import type {
   ActionRequest,
   ActionResult,
@@ -18,11 +18,11 @@ import type {
   SnapshotResult,
   TargetDescriptor,
   UiNode,
-} from "@taskwright/protocol";
-import { createRuntime, journalExecutorPlugin, newRunId } from "@taskwright/sdk";
-import type { Json, Workflow, z } from "@taskwright/sdk";
-import { createEnvSecretsPlugin } from "@taskwright/secrets-env";
-import { readTraceBundle } from "@taskwright/trace";
+} from "@ottie-ai/protocol";
+import { createRuntime, journalExecutorPlugin, newRunId } from "@ottie-ai/sdk";
+import type { Json, Workflow, z } from "@ottie-ai/sdk";
+import { createEnvSecretsPlugin } from "@ottie-ai/secrets-env";
+import { readTraceBundle } from "@ottie-ai/trace";
 import { loadWorkflowModule } from "../config.js";
 
 export interface RecordedScreen {
@@ -124,7 +124,7 @@ function toRecordedScreen(raw: unknown, index: number): RecordedScreen {
 
 /**
  * Loads one or more recorded screens from a JSON snapshot file (`UiNode`, `SnapshotResult`,
- * `{ screens: [...] }`, or `UiNode[]`) or a Taskwright trace bundle directory (`manifest.json` + `screens/*.json`).
+ * `{ screens: [...] }`, or `UiNode[]`) or an Ottie trace bundle directory (`manifest.json` + `screens/*.json`).
  */
 export function loadRecordedSnapshots(snapshotPath: string): RecordedScreen[] {
   if (!existsSync(snapshotPath)) {
@@ -135,7 +135,7 @@ export function loadRecordedSnapshots(snapshotPath: string): RecordedScreen[] {
   if (stat.isDirectory()) {
     const bundle = readTraceBundle(snapshotPath);
     if (!bundle) {
-      throw new Error(`Directory "${snapshotPath}" is not a valid Taskwright trace bundle (missing manifest.json)`);
+      throw new Error(`Directory "${snapshotPath}" is not a valid Ottie trace bundle (missing manifest.json)`);
     }
     const screenPaths: string[] = [];
     const lastAttempt = bundle.manifest.attempts.at(-1);
@@ -459,7 +459,7 @@ export async function runFlowSnapshotTest(options: SnapshotTestOptions): Promise
 
   const tempDir = mkdtempSync(join(tmpdir(), "tw-test-"));
   const dbPath = join(tempDir, "journal.db");
-  const kernel = new TaskwrightKernel();
+  const kernel = new OttieKernel();
   const runId = newRunId();
 
   try {
@@ -497,7 +497,7 @@ export async function runFlowSnapshotTest(options: SnapshotTestOptions): Promise
 
     const runtime = createRuntime({
       kernel,
-      project: "taskwright-test",
+      project: "ottie-test",
       environment: "test",
       webDriver: replayDriver.id,
       desktopDriver: replayDriver.id,

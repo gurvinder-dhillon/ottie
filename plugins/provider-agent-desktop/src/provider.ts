@@ -20,10 +20,10 @@ import type {
   TargetDescriptor,
   TargetOs,
   UiNode,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import { createAgentDesktopCliRunner } from "./cli.js";
 import type { AgentDesktopRunner } from "./cli.js";
-import { editPng, pngSize } from "@taskwright/imaging";
+import { editPng, pngSize } from "@ottie-ai/imaging";
 import {
   formatAgentDesktopError,
   isSecretRef,

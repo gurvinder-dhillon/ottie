@@ -1,16 +1,16 @@
 {
-  "name": "@taskwright/secrets-keychain",
+  "name": "@ottie-ai/secrets-keychain",
   "version": "0.1.0",
-  "description": "OS keychain-backed secret store plugin for Taskwright (Threat Model T1)",
+  "description": "OS keychain-backed secret store plugin for Ottie (Threat Model T1)",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "plugins/secrets-keychain"
   },
   "keywords": [
-    "taskwright",
-    "taskwright-plugin",
+    "ottie",
+    "ottie-plugin",
     "secrets",
     "keychain",
     "rpa",
@@ -34,7 +34,7 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/protocol": "workspace:*"
+    "@ottie-ai/protocol": "workspace:*"
   },
   "optionalDependencies": {
     "@napi-rs/keyring-darwin-arm64": "2.1.2",

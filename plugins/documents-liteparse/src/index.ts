@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// LiteParse adapter for Taskwright's `documents` service (`PH1-T14`, `CAP-26`, `ADR-006`).
+// LiteParse adapter for Ottie's `documents` service (`PH1-T14`, `CAP-26`, `ADR-006`).
 // Thin wrap over `@llamaindex/liteparse` (Apache-2.0): runs parsing out-of-process with hard timeouts,
 // disables OCRia-nano-1 models pending licence review, and keeps document bytes local unless cloud policy allows.
 
@@ -19,7 +19,7 @@ import {
   definePlugin,
   defineService,
   z,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import type {
   DefinedPlugin,
   DocumentComplexityRequest,
@@ -33,7 +33,7 @@ import type {
   DocumentTable,
   DocumentsService,
   PluginFactoryContext,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 
 export * from "./contract.js";
 
@@ -400,7 +400,7 @@ export function createLiteParseDocumentsService(
   };
 }
 
-/** Standard plugin factory for `@taskwright/documents-liteparse` (ADR-003, ADR-006). */
+/** Standard plugin factory for `@ottie-ai/documents-liteparse` (ADR-003, ADR-006). */
 export function createPlugin(context?: PluginFactoryContext<LiteParseDocumentsOptions>): DefinedPlugin {
   const parsed = LiteParsePluginOptionsSchema.parse(context?.options ?? {});
   const service = createLiteParseDocumentsService({

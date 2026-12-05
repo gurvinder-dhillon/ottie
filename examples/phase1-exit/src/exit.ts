@@ -3,16 +3,16 @@
 //   pass     the criterion is met and was observed in this run;
 //   fail     it was tried and is not met (always fails the suite);
 //   pending  what it needs does not exist yet (the SDK, the release, an OS run). Normal runs report it and stay
-//            green, so the suite can live in CI while Phase 1 is built; TASKWRIGHT_EXIT_STRICT=1 turns every pending
+//            green, so the suite can live in CI while Phase 1 is built; OTTIE_EXIT_STRICT=1 turns every pending
 //            check into a failure. The strict run is the one that proves Phase 1 done.
-// Each check prints one scoreboard line and, with TASKWRIGHT_EXIT_EVIDENCE_DIR, appends it to scoreboard.jsonl.
+// Each check prints one scoreboard line and, with OTTIE_EXIT_EVIDENCE_DIR, appends it to scoreboard.jsonl.
 
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const STRICT = process.env["TASKWRIGHT_EXIT_STRICT"] === "1";
-export const EVIDENCE_DIR = process.env["TASKWRIGHT_EXIT_EVIDENCE_DIR"];
+export const STRICT = process.env["OTTIE_EXIT_STRICT"] === "1";
+export const EVIDENCE_DIR = process.env["OTTIE_EXIT_EVIDENCE_DIR"];
 
 /** The repository root (this file is examples/phase1-exit/src/exit.ts, or its dist/ copy). */
 export const REPO_ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)), "../../..");

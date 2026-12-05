@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// `@taskwright/llm-ai-sdk` (PH1-T17): the `llm` service on the Vercel AI SDK (ADR-006: `llm` is a wrapped service).
+// `@ottie-ai/llm-ai-sdk` (PH1-T17): the `llm` service on the Vercel AI SDK (ADR-006: `llm` is a wrapped service).
 // A thin adapter: the project's config picks a provider and a model, and each AI step becomes one `generateText` call
 // with a JSON Schema output. API keys come from the secrets service as `{ "$secret": "NAME" }` references, or from
 // the provider's usual environment variable; they are never in config, flows or traces (Threat Model T1).
@@ -24,7 +24,7 @@ import {
   definePlugin,
   defineService,
   llmCost,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import type {
   DefinedPlugin,
   LlmGenerateRequest,
@@ -32,7 +32,7 @@ import type {
   LlmService,
   PluginFactoryContext,
   SecretStoreProvider,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 
 export const PROVIDERS = [
   "anthropic",
@@ -82,7 +82,7 @@ export const LlmAiSdkOptionsSchema = z
     module: z.string().min(1).optional(),
     /** `module`: the factory to call (default: the package's only `create…` export). */
     factory: z.string().min(1).optional(),
-    /** Prices per million tokens by model id, so runs report a cost. Taskwright never guesses prices. */
+    /** Prices per million tokens by model id, so runs report a cost. Ottie never guesses prices. */
     pricing: z.record(z.string(), LlmPricingSchema).optional(),
     /** Retries on rate limits and server errors (AI SDK default 2). */
     maxRetries: z.number().int().min(0).max(10).optional(),
@@ -262,7 +262,7 @@ export function createLlmService(s: LlmAiSdkServiceOptions): LlmService {
   };
 }
 
-/** The plugin, as listed in `taskwright.config.json`: `{ "package": "@taskwright/llm-ai-sdk", "options": {…} }`. */
+/** The plugin, as listed in `ottie.config.json`: `{ "package": "@ottie-ai/llm-ai-sdk", "options": {…} }`. */
 export function createPlugin(context: PluginFactoryContext<LlmAiSdkOptions>): DefinedPlugin {
   const service = createLlmService({ options: context.options, secretResolver: context.secretResolver });
   return definePlugin({

@@ -16,10 +16,10 @@ import type {
   TargetDescriptor,
   UiNode,
   ParsedSelector,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import { isSecretRef, redactActionForEvent, scoreWebTarget } from "./normalise.js";
 import { describeMatches, toPlaywrightLocator } from "./pushdown.js";
-import { editPng } from "@taskwright/imaging";
+import { editPng } from "@ottie-ai/imaging";
 
 /** Elements hidden in redacted screenshots: fields a secret was typed into, and password inputs. */
 const SENSITIVE_SELECTOR = '[data-tw-sensitive="true"], input[type="password"]';

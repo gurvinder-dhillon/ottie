@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Thin Google ADK FunctionTool adapter (ADR-006 §11): exposes any Taskwright flow as a typed ADK tool
+// Thin Google ADK FunctionTool adapter (ADR-006 §11): exposes any Ottie flow as a typed ADK tool
 // and forwards the ADK session id as run identity (trigger: { kind: "google-adk", id }).
 
-import { newRunId } from "@taskwright/sdk";
-import type { Json, Runtime, Workflow, z } from "@taskwright/sdk";
+import { newRunId } from "@ottie-ai/sdk";
+import type { Json, Runtime, Workflow, z } from "@ottie-ai/sdk";
 
 /** Minimal subset of Google ADK's ToolContext passed to FunctionTool.execute. */
 export interface AdkToolContext {
@@ -19,13 +19,13 @@ export interface AdkFunctionTool<TInput, TOutput> {
   execute(args: TInput, context?: AdkToolContext): Promise<TOutput>;
 }
 
-export function taskwrightTool<I extends z.ZodType, O extends Json>(
+export function ottieTool<I extends z.ZodType, O extends Json>(
   flow: Workflow<I, O>,
   opts: { readonly runtime: Runtime; readonly name?: string },
 ): AdkFunctionTool<z.input<I>, O> {
   return {
     name: opts.name ?? flow.id.replace(/[^a-z0-9_]/gi, "_"),
-    description: flow.description ?? `Run Taskwright workflow ${flow.id}`,
+    description: flow.description ?? `Run Ottie workflow ${flow.id}`,
     async execute(args: z.input<I>, context?: AdkToolContext): Promise<O> {
       const triggerId = context?.invocationContext?.session?.id ?? context?.sessionId ?? context?.invocationId;
       const outcome = await opts.runtime.run(flow, args, {
@@ -34,7 +34,7 @@ export function taskwrightTool<I extends z.ZodType, O extends Json>(
       });
       if (outcome.status !== "completed") {
         const detail = outcome.status === "failed" ? outcome.error : `run paused (${outcome.reason})`;
-        throw new Error(`Taskwright flow "${flow.id}" did not complete: ${detail}`);
+        throw new Error(`Ottie flow "${flow.id}" did not complete: ${detail}`);
       }
       return outcome.result;
     },

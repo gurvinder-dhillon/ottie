@@ -1,17 +1,17 @@
 {
-  "name": "@taskwright/provider-agent-desktop",
+  "name": "@ottie-ai/provider-agent-desktop",
   "version": "0.0.0",
-  "description": "Default desktop driver plugin for Taskwright built on agent-desktop (macOS first)",
+  "description": "Default desktop driver plugin for Ottie built on agent-desktop (macOS first)",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "plugins/provider-agent-desktop"
   },
   "keywords": [
-    "taskwright",
-    "taskwright-plugin",
-    "taskwright-driver",
+    "ottie",
+    "ottie-plugin",
+    "ottie-driver",
     "agent-desktop",
     "desktop",
     "macos",
@@ -36,13 +36,13 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/protocol": "workspace:*",
+    "@ottie-ai/protocol": "workspace:*",
     "agent-desktop": "1.4.0",
-    "@taskwright/imaging": "workspace:*"
+    "@ottie-ai/imaging": "workspace:*"
   },
   "devDependencies": {
-    "@taskwright/locators": "workspace:*",
-    "@taskwright/provider-tck": "workspace:*"
+    "@ottie-ai/locators": "workspace:*",
+    "@ottie-ai/provider-tck": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

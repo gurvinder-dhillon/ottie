@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LlmGenerateRequest, SecretStoreProvider } from "@taskwright/protocol";
+import type { LlmGenerateRequest, SecretStoreProvider } from "@ottie-ai/protocol";
 import { GITHUB_MODELS_URL, LlmAiSdkOptionsSchema, OLLAMA_URL, createLlmService } from "./index.js";
 import type { LlmAiSdkOptions } from "./index.js";
 
@@ -131,7 +131,7 @@ async function call(options: LlmAiSdkOptions, values: Record<string, string> = {
   return { result, seen };
 }
 
-describe("@taskwright/llm-ai-sdk (PH1-T17)", () => {
+describe("@ottie-ai/llm-ai-sdk (PH1-T17)", () => {
   it.each([
     ["anthropic", { provider: "anthropic", model: "claude-haiku-5-5" }, "api.anthropic.com/v1/messages", "x-api-key"],
     ["openai", { provider: "openai", model: "gpt-5-mini" }, "api.openai.com/v1/responses", "authorization"],

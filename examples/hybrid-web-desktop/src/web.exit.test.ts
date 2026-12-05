@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { runCli } from "@taskwright/cli";
-import { Journal } from "@taskwright/journal";
-import { createRuntime } from "@taskwright/sdk";
+import { runCli } from "ottie";
+import { Journal } from "@ottie-ai/journal";
+import { createRuntime } from "@ottie-ai/sdk";
 import { hybridInvoice } from "./flow.js";
 import { createExitKernel } from "./kernel.js";
 
@@ -24,7 +24,7 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const runner = resolve(here, "../dist/runner.js");
 let fixture: Fixture;
 let work: string;
-const evidence = process.env["TASKWRIGHT_EXIT_EVIDENCE_DIR"];
+const evidence = process.env["OTTIE_EXIT_EVIDENCE_DIR"];
 
 beforeAll(async () => {
   const server = (await import(pathToFileURL(resolve(here, "../../../fixtures/web/server.mjs")).href)) as {
@@ -46,7 +46,7 @@ const submitted = (invoice: string) => fixture.submissions.filter((s) => s.invoi
 function runInProcess(journal: string, runId: string, invoice: string, env: Record<string, string> = {}) {
   return new Promise<{ code: number | null; signal: NodeJS.Signals | null; stdout: string }>((done) => {
     const child = spawn(process.execPath, [runner, journal, runId, JSON.stringify(input(invoice))], {
-      env: { ...process.env, ...env, TASKWRIGHT_EXIT_SECRET: SECRET },
+      env: { ...process.env, ...env, OTTIE_EXIT_SECRET: SECRET },
       stdio: ["ignore", "pipe", "inherit"],
     });
     let stdout = "";
@@ -84,7 +84,7 @@ describe("Phase 0 exit: web part (Linux CI)", () => {
 
   it("is killed mid-run, resumes from the last completed step, and no step's side effect happens twice", async () => {
     const journal = join(work, "killed.db");
-    const killed = await runInProcess(journal, "killed-run", "INV-EXIT-KILL", { TASKWRIGHT_EXIT_KILL: "checkpoint" });
+    const killed = await runInProcess(journal, "killed-run", "INV-EXIT-KILL", { OTTIE_EXIT_KILL: "checkpoint" });
     expect(killed.signal).toBe("SIGKILL");
     expect(submitted("INV-EXIT-KILL")).toBe(1);
 
@@ -116,16 +116,16 @@ describe("Phase 0 exit: web part (Linux CI)", () => {
     }
   }, 60_000);
 
-  it("runs the exit flow through `taskwright run` with plugins loaded from taskwright.config.json (PH0-T24)", async () => {
+  it("runs the exit flow through `ottie run` with plugins loaded from ottie.config.json (PH0-T24)", async () => {
     const cliDir = join(work, "cli-web-project");
     mkdirSync(cliDir, { recursive: true });
     writeFileSync(
-      join(cliDir, "taskwright.config.json"),
+      join(cliDir, "ottie.config.json"),
       JSON.stringify(
         {
           name: "phase0-exit-cli",
           journal: "cli.db",
-          plugins: ["@taskwright/secrets-env", "@taskwright/provider-playwright"],
+          plugins: ["@ottie-ai/secrets-env", "@ottie-ai/provider-playwright"],
         },
         null,
         2,

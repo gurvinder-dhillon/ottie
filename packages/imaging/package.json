@@ -1,15 +1,15 @@
 {
-  "name": "@taskwright/imaging",
+  "name": "@ottie-ai/imaging",
   "version": "0.0.0",
-  "description": "PNG helpers for Taskwright drivers: crop a screenshot to a region and paint masked regions, in target coordinates (PH1-T07)",
+  "description": "PNG helpers for Ottie drivers: crop a screenshot to a region and paint masked regions, in target coordinates (PH1-T07)",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "packages/imaging"
   },
   "keywords": [
-    "taskwright",
+    "ottie",
     "rpa",
     "automation",
     "screenshot"

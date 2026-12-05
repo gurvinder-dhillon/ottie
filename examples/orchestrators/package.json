@@ -6,12 +6,12 @@
   "license": "Apache-2.0",
   "type": "module",
   "dependencies": {
-    "@taskwright/core": "workspace:*",
-    "@taskwright/journal": "workspace:*",
-    "@taskwright/protocol": "workspace:*",
-    "@taskwright/provider-playwright": "workspace:*",
-    "@taskwright/sdk": "workspace:*",
-    "@taskwright/secrets-env": "workspace:*"
+    "@ottie-ai/core": "workspace:*",
+    "@ottie-ai/journal": "workspace:*",
+    "@ottie-ai/protocol": "workspace:*",
+    "@ottie-ai/provider-playwright": "workspace:*",
+    "@ottie-ai/sdk": "workspace:*",
+    "@ottie-ai/secrets-env": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

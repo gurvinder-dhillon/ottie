@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
-// `@taskwright/llm-agent-cli` (PH1-T17): the `llm` service on a coding-agent CLI you are already logged in to, so AI
+// `@ottie-ai/llm-agent-cli` (PH1-T17): the `llm` service on a coding-agent CLI you are already logged in to, so AI
 // steps can be tried on a laptop without an API key. For local development only: these CLIs are slow to start,
 // rate-limited, need a person logged in, and their plans are meant for personal, interactive use. It refuses to run in
-// CI unless told otherwise. Production runs use `@taskwright/llm-ai-sdk`.
+// CI unless told otherwise. Production runs use `@ottie-ai/llm-ai-sdk`.
 
 import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LLM_CONTRACT_VERSION, LLM_SERVICE, definePlugin, defineService, z } from "@taskwright/protocol";
+import { LLM_CONTRACT_VERSION, LLM_SERVICE, definePlugin, defineService, z } from "@ottie-ai/protocol";
 import type {
   DefinedPlugin,
   LlmGenerateRequest,
   LlmGenerateResult,
   LlmService,
   PluginFactoryContext,
-} from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
 import { AGENTS, PRESETS, extractJson } from "./agents.js";
 import type { AgentCall, AgentInvocation, AgentName, AgentPreset } from "./agents.js";
 
@@ -139,8 +139,8 @@ export function createLlmService(s: LlmAgentCliServiceOptions): LlmService {
     async generateObject(request: LlmGenerateRequest): Promise<LlmGenerateResult> {
       if (env["CI"] && env["CI"] !== "false" && !o.allowInCI) {
         throw new AgentCliError(
-          `@taskwright/llm-agent-cli is for local development and does not run in CI (CI is set). ` +
-            `Use @taskwright/llm-ai-sdk with an API key, or set "allowInCI": true if your agent's terms allow it.`,
+          `@ottie-ai/llm-agent-cli is for local development and does not run in CI (CI is set). ` +
+            `Use @ottie-ai/llm-ai-sdk with an API key, or set "allowInCI": true if your agent's terms allow it.`,
         );
       }
       const modelId = request.model ?? o.model;
@@ -192,7 +192,7 @@ export function createLlmService(s: LlmAgentCliServiceOptions): LlmService {
   };
 }
 
-/** The plugin, as listed in `taskwright.config.json`: `{ "package": "@taskwright/llm-agent-cli", "options": {…} }`. */
+/** The plugin, as listed in `ottie.config.json`: `{ "package": "@ottie-ai/llm-agent-cli", "options": {…} }`. */
 export function createPlugin(context: PluginFactoryContext<LlmAgentCliOptions>): DefinedPlugin {
   const service = createLlmService({ options: context.options });
   return definePlugin({

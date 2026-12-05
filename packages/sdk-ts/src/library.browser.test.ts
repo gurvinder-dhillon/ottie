@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { LocatorTimeoutError } from "@taskwright/locators";
+import { LocatorTimeoutError } from "@ottie-ai/locators";
 import { secrets, web } from "./index.js";
 
 // PH1-T35 library mode in a real browser (web-fixtures CI job): no kernel, journal or config in the caller's code,
@@ -42,7 +42,7 @@ afterAll(async () => {
   await fixture?.close();
 });
 
-describe("@taskwright/sdk library mode in Chromium (PH1-T35)", () => {
+describe("@ottie-ai/sdk library mode in Chromium (PH1-T35)", () => {
   it("fills and reads the web fixture with `await using`, then leaves no browser running", async () => {
     const before = children();
     process.env["PORTAL_API_SECRET"] = SECRET;

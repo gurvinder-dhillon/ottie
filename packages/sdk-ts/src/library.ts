@@ -3,10 +3,10 @@
 // LangGraph node) with no kernel, journal or config to set up. Same locators and secret references as a flow, but
 // nothing is journaled: a call that is interrupted is not resumed. Use `workflow()` when you need that.
 
-import { TaskwrightKernel } from "@taskwright/core";
-import { definePlugin } from "@taskwright/protocol";
-import type { DriverProvider, SecretRef, SecretStoreProvider } from "@taskwright/protocol";
-import { createEnvSecretStore } from "@taskwright/secrets-env";
+import { OttieKernel } from "@ottie-ai/core";
+import { definePlugin } from "@ottie-ai/protocol";
+import type { DriverProvider, SecretRef, SecretStoreProvider } from "@ottie-ai/protocol";
+import { createEnvSecretStore } from "@ottie-ai/secrets-env";
 import { maskError } from "./locator.js";
 import { launchDesktopApp, openWebPage } from "./targets.js";
 import type { DesktopApp, LaunchOptions, WebPage } from "./workflow.js";
@@ -38,8 +38,8 @@ export interface LibraryPage extends WebPage, AsyncDisposable {}
 export interface LibraryApp extends DesktopApp, AsyncDisposable {}
 
 const PROVIDERS = {
-  web: { module: "@taskwright/provider-playwright", factory: "createPlaywrightProvider", peer: "playwright" },
-  desktop: { module: "@taskwright/provider-agent-desktop", factory: "createAgentDesktopProvider", peer: "" },
+  web: { module: "@ottie-ai/provider-playwright", factory: "createPlaywrightProvider", peer: "playwright" },
+  desktop: { module: "@ottie-ai/provider-agent-desktop", factory: "createAgentDesktopProvider", peer: "" },
 } as const;
 
 /** A driver package library mode needs is not installed. */
@@ -78,8 +78,8 @@ async function privateKernel(
   kind: "web" | "desktop",
   options: LibraryOptions,
   driverOptions: Record<string, unknown>,
-): Promise<{ kernel: TaskwrightKernel; driver: DriverProvider }> {
-  const kernel = new TaskwrightKernel();
+): Promise<{ kernel: OttieKernel; driver: DriverProvider }> {
+  const kernel = new OttieKernel();
   try {
     await kernel.registerPlugin(
       definePlugin({ id: "library-secrets", provides: { secrets: options.secrets ?? createEnvSecretStore() } }),
@@ -96,7 +96,7 @@ async function privateKernel(
   }
 }
 
-function disposable<T extends { close(): Promise<void> }>(handle: T, kernel: TaskwrightKernel): T & AsyncDisposable {
+function disposable<T extends { close(): Promise<void> }>(handle: T, kernel: OttieKernel): T & AsyncDisposable {
   let closing: Promise<void> | undefined;
   const close = () =>
     (closing ??= (async () => {

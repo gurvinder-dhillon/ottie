@@ -1,5 +1,5 @@
-// A Taskwright flow, written once and used from Playwright tests.
-import { workflow, z } from "@taskwright/sdk";
+// An Ottie flow, written once and used from Playwright tests.
+import { workflow, z } from "@ottie-ai/sdk";
 
 export const submitInvoice = workflow({
   id: "example.submit-invoice",

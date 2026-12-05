@@ -2,7 +2,7 @@
 // The `trace` service (ADR-006, ADR-007 §2.3): where finished runs go after the journal. The runtime calls every
 // loaded implementation once per run attempt; an exporter (OpenTelemetry, a log shipper) replaces or adds to it.
 
-import type { RunEvent, RunEventSummary, RunIdentity, ServiceLookup } from "@taskwright/protocol";
+import type { RunEvent, RunEventSummary, RunIdentity, ServiceLookup } from "@ottie-ai/protocol";
 
 export const TRACE_SERVICE = "trace";
 /** 0.x: may still change before the public alpha. */

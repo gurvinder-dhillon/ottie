@@ -1,15 +1,15 @@
 {
-  "name": "@taskwright/lockfile",
+  "name": "@ottie-ai/lockfile",
   "version": "0.0.0",
-  "description": "Per-flow selector lockfile v0 for Taskwright (ADR-005): stable step/target keys, deterministic serialization, fingerprint recording and resolution",
+  "description": "Per-flow selector lockfile v0 for Ottie (ADR-005): stable step/target keys, deterministic serialization, fingerprint recording and resolution",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "packages/lockfile"
   },
   "keywords": [
-    "taskwright",
+    "ottie",
     "lockfile",
     "locators",
     "rpa",
@@ -33,11 +33,11 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/locators": "workspace:*",
-    "@taskwright/protocol": "workspace:*"
+    "@ottie-ai/locators": "workspace:*",
+    "@ottie-ai/protocol": "workspace:*"
   },
   "devDependencies": {
-    "@taskwright/core": "workspace:*"
+    "@ottie-ai/core": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

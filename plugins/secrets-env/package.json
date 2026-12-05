@@ -1,16 +1,16 @@
 {
-  "name": "@taskwright/secrets-env",
+  "name": "@ottie-ai/secrets-env",
   "version": "0.0.0",
-  "description": "Environment-backed secret store plugin for Taskwright (Threat Model T1)",
+  "description": "Environment-backed secret store plugin for Ottie (Threat Model T1)",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gurvinder-dhillon/taskwright.git",
+    "url": "git+https://github.com/gurvinder-dhillon/ottie.git",
     "directory": "plugins/secrets-env"
   },
   "keywords": [
-    "taskwright",
-    "taskwright-plugin",
+    "ottie",
+    "ottie-plugin",
     "secrets",
     "rpa",
     "automation"
@@ -33,7 +33,7 @@
     "README.md"
   ],
   "dependencies": {
-    "@taskwright/protocol": "workspace:*"
+    "@ottie-ai/protocol": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

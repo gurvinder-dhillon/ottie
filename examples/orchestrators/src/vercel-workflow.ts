@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Thin Vercel Workflow SDK step adapter (ADR-006 §11): wraps a Taskwright flow inside a `"use step"`
-// function and forwards the Workflow SDK run/step id as Taskwright run identity.
+// Thin Vercel Workflow SDK step adapter (ADR-006 §11): wraps an Ottie flow inside a `"use step"`
+// function and forwards the Workflow SDK run/step id as Ottie run identity.
 
-import { newRunId } from "@taskwright/sdk";
-import type { Json, Runtime, Workflow, z } from "@taskwright/sdk";
+import { newRunId } from "@ottie-ai/sdk";
+import type { Json, Runtime, Workflow, z } from "@ottie-ai/sdk";
 
 /** Minimal step identity metadata (from Vercel Workflow SDK `getStepMetadata()`). */
 export interface VercelStepMetadata {
@@ -11,7 +11,7 @@ export interface VercelStepMetadata {
   readonly stepId?: string;
 }
 
-export function createTaskwrightStep<I extends z.ZodType, O extends Json>(
+export function createOttieStep<I extends z.ZodType, O extends Json>(
   flow: Workflow<I, O>,
   opts: { readonly runtime: Runtime },
 ): (input: z.input<I>, meta?: VercelStepMetadata) => Promise<O> {
@@ -28,7 +28,7 @@ export function createTaskwrightStep<I extends z.ZodType, O extends Json>(
     });
     if (outcome.status !== "completed") {
       const detail = outcome.status === "failed" ? outcome.error : `run paused (${outcome.reason})`;
-      throw new Error(`Taskwright flow "${flow.id}" did not complete: ${detail}`);
+      throw new Error(`Ottie flow "${flow.id}" did not complete: ${detail}`);
     }
     return outcome.result;
   };

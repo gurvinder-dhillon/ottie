@@ -6,7 +6,7 @@ pnpm-lock.yaml
 uv.lock
 **/results/
 LICENSE
-# Generated from packages/create-taskwright/templates and checked by `pnpm check:templates`.
+# Generated from packages/create-ottie/templates and checked by `pnpm check:templates`.
 examples/
 
 # Agent eval evidence is kept exactly as generated (its hashes are checked by the Phase 0 exit suite).

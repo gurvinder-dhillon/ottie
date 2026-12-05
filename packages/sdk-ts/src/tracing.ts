@@ -4,13 +4,13 @@
 // errors are written into the bundle instead.
 
 import { performance } from "node:perf_hooks";
-import type { DriverProvider, RunIdentity, TargetDescriptor } from "@taskwright/protocol";
-import type { ExecutorService } from "@taskwright/journal";
-import { TraceBundleWriter, diffTrees, safeName, scrubUrl, toTraceNode } from "@taskwright/trace";
-import type { TargetCapture, TraceHeal, TraceNode, TraceStep } from "@taskwright/trace";
+import type { DriverProvider, RunIdentity, TargetDescriptor } from "@ottie-ai/protocol";
+import type { ExecutorService } from "@ottie-ai/journal";
+import { TraceBundleWriter, diffTrees, safeName, scrubUrl, toTraceNode } from "@ottie-ai/trace";
+import type { TargetCapture, TraceHeal, TraceNode, TraceStep } from "@ottie-ai/trace";
 
 export interface TraceOptions {
-  /** Folder that holds one bundle per run, e.g. `.taskwright/traces`. */
+  /** Folder that holds one bundle per run, e.g. `.ottie/traces`. */
   readonly dir: string;
   /** Code locations are written relative to this folder (default: the working directory). */
   readonly root?: string;
@@ -72,7 +72,7 @@ export class RunTracer {
     return () => this.targets.delete(target.id);
   }
 
-  /** Records an accepted heal, with its new fingerprint, for `taskwright fix --apply-heals`. */
+  /** Records an accepted heal, with its new fingerprint, for `ottie fix --apply-heals`. */
   healAccepted(heal: TraceHeal): void {
     this.writer.addHeal(heal);
   }

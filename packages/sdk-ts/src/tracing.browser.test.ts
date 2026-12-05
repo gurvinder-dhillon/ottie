@@ -5,10 +5,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium } from "playwright";
 import type { Page } from "playwright";
-import { TaskwrightKernel } from "@taskwright/core";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import { createPlaywrightProvider } from "@taskwright/provider-playwright";
-import { readTraceBundle } from "@taskwright/trace";
+import { OttieKernel } from "@ottie-ai/core";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import { createPlaywrightProvider } from "@ottie-ai/provider-playwright";
+import { readTraceBundle } from "@ottie-ai/trace";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 
 // PH1-T09 in Chromium against the web fixture (web-fixtures CI job): network metadata without bodies or secrets, and
@@ -96,7 +96,7 @@ async function blackShare(png: Buffer, box: Box): Promise<number> {
 
 describe("trace bundles in Chromium (PH1-T09)", () => {
   it("records network metadata and a screenshot with the secret field painted over, and no secret anywhere", async () => {
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     try {
       await kernel.registerPlugin(
         definePlugin({

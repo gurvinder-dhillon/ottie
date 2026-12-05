@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // One kernel for the exit flow: journal executor, a secrets service, Playwright and (on macOS) agent-desktop.
 
-import { TaskwrightKernel } from "@taskwright/core";
-import { createAgentDesktopProvider } from "@taskwright/provider-agent-desktop";
-import type { AgentDesktopDriverProvider } from "@taskwright/provider-agent-desktop";
-import { createPlaywrightProvider } from "@taskwright/provider-playwright";
-import type { PlaywrightDriverProvider } from "@taskwright/provider-playwright";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import { journalExecutorPlugin } from "@taskwright/sdk";
+import { OttieKernel } from "@ottie-ai/core";
+import { createAgentDesktopProvider } from "@ottie-ai/provider-agent-desktop";
+import type { AgentDesktopDriverProvider } from "@ottie-ai/provider-agent-desktop";
+import { createPlaywrightProvider } from "@ottie-ai/provider-playwright";
+import type { PlaywrightDriverProvider } from "@ottie-ai/provider-playwright";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import { journalExecutorPlugin } from "@ottie-ai/sdk";
 
 export interface ExitKernel {
-  readonly kernel: TaskwrightKernel;
+  readonly kernel: OttieKernel;
   readonly web: PlaywrightDriverProvider;
   readonly desktop?: AgentDesktopDriverProvider;
 }
@@ -21,7 +21,7 @@ export async function createExitKernel(options: {
   secret: string;
   desktop: boolean;
 }): Promise<ExitKernel> {
-  const kernel = new TaskwrightKernel();
+  const kernel = new OttieKernel();
   await kernel.registerPlugin(
     definePlugin({
       id: "exit-secrets",

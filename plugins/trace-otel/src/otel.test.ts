@@ -14,11 +14,11 @@ import {
 } from "@opentelemetry/sdk-metrics";
 import { BasicTracerProvider, InMemorySpanExporter, SimpleSpanProcessor } from "@opentelemetry/sdk-trace-base";
 import type { ReadableSpan } from "@opentelemetry/sdk-trace-base";
-import { TaskwrightKernel } from "@taskwright/core";
-import { PauseRequestError, getExecutor } from "@taskwright/journal";
-import { definePlugin } from "@taskwright/protocol";
-import type { ActionRequest, ActionResult, SecretRef, TargetDescriptor } from "@taskwright/protocol";
-import { createRuntime, journalExecutorPlugin, workflow, z } from "@taskwright/sdk";
+import { OttieKernel } from "@ottie-ai/core";
+import { PauseRequestError, getExecutor } from "@ottie-ai/journal";
+import { definePlugin } from "@ottie-ai/protocol";
+import type { ActionRequest, ActionResult, SecretRef, TargetDescriptor } from "@ottie-ai/protocol";
+import { createRuntime, journalExecutorPlugin, workflow, z } from "@ottie-ai/sdk";
 import { createOtelTracePlugin, createPlugin } from "./index.js";
 
 // PH1-T09 part 2: runs exported as OpenTelemetry spans, checked with the real OTel SDK and an in-memory exporter.
@@ -75,7 +75,7 @@ function appDriver(resolve: (name: string) => Promise<string>) {
 async function setup(plugin = createOtelTracePlugin()) {
   const dir = mkdtempSync(join(tmpdir(), "tw-otel-"));
   dirs.push(dir);
-  const kernel = new TaskwrightKernel();
+  const kernel = new OttieKernel();
   await kernel.registerPlugin(definePlugin({ id: "s", provides: { secrets: { resolve: async () => SECRET } } }));
   const resolver = kernel.createDriverSecretResolver();
   await kernel.registerPlugin(definePlugin({ id: "app", provides: { driver: appDriver((n) => resolver.resolve(n)) } }));
@@ -115,12 +115,12 @@ const flow = workflow({
     );
   },
 });
-let kernelRef: TaskwrightKernel;
+let kernelRef: OttieKernel;
 
 const byName = (spans: ReadableSpan[], name: string) => spans.filter((s) => s.name === name);
 const parentId = (span: ReadableSpan | undefined) => span?.parentSpanContext?.spanId;
 
-describe("@taskwright/trace-otel (PH1-T09)", () => {
+describe("@ottie-ai/trace-otel (PH1-T09)", () => {
   it("exports a run as nested run, step, action and model spans with identity, code locations and cost", async () => {
     const { exporter, tracer } = otel();
     const { kernel, runtime } = await setup(createOtelTracePlugin({ tracer }));
@@ -138,12 +138,12 @@ describe("@taskwright/trace-otel (PH1-T09)", () => {
     expect(runs).toHaveLength(2); // one per attempt
     const [first, second] = runs;
     expect(first?.attributes).toMatchObject({
-      "taskwright.run.id": "otel-1",
-      "taskwright.run.status": "failed",
-      "taskwright.project": "acme",
-      "taskwright.environment": "prod",
-      "taskwright.flow.version": "2.0.0",
-      "taskwright.trigger.kind": "sdk",
+      "ottie.run.id": "otel-1",
+      "ottie.run.status": "failed",
+      "ottie.project": "acme",
+      "ottie.environment": "prod",
+      "ottie.flow.version": "2.0.0",
+      "ottie.trigger.kind": "sdk",
     });
     expect(first?.status.code).toBe(SpanStatusCode.ERROR);
     expect(second?.status.code).toBe(SpanStatusCode.OK);
@@ -162,12 +162,12 @@ describe("@taskwright/trace-otel (PH1-T09)", () => {
     expect(click?.status.code).toBe(SpanStatusCode.ERROR);
     const model = byName(inFirst, "model claude-haiku-5-5")[0];
     expect(parentId(model)).toBe(summarise?.spanContext().spanId);
-    expect(model?.attributes).toMatchObject({ "gen_ai.usage.input_tokens": 1200, "taskwright.cost_usd": 0.0013 });
-    expect(first?.attributes["taskwright.cost_usd"]).toBe(0.0013);
+    expect(model?.attributes).toMatchObject({ "gen_ai.usage.input_tokens": 1200, "ottie.cost_usd": 0.0013 });
+    expect(first?.attributes["ottie.cost_usd"]).toBe(0.0013);
 
     // Attempt 2 replays login and reruns summarise.
     const inSecond = spans.filter((s) => s.spanContext().traceId === second?.spanContext().traceId);
-    expect(byName(inSecond, "step login")[0]?.attributes["taskwright.step.replayed"]).toBe(true);
+    expect(byName(inSecond, "step login")[0]?.attributes["ottie.step.replayed"]).toBe(true);
     expect(byName(inSecond, "step summarise")[0]?.status.code).toBe(SpanStatusCode.OK);
 
     // Threat Model T1: the secret the driver typed, and the one in the driver's error, are in no span.
@@ -191,7 +191,7 @@ describe("@taskwright/trace-otel (PH1-T09)", () => {
       id: "broken-trace",
       provides: {
         services: [
-          (await import("@taskwright/protocol")).defineService("trace", "0.1.0", {
+          (await import("@ottie-ai/protocol")).defineService("trace", "0.1.0", {
             exportRun: async () => {
               throw new Error("collector down");
             },
@@ -212,7 +212,7 @@ describe("@taskwright/trace-otel (PH1-T09)", () => {
     const exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
     const reader = new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 60_000 });
     const meterProvider = new MeterProvider({ readers: [reader] });
-    const meter = meterProvider.getMeter("taskwright-test");
+    const meter = meterProvider.getMeter("ottie-test");
     const { tracer } = otel();
 
     const pauseFlow = workflow({
@@ -246,27 +246,27 @@ describe("@taskwright/trace-otel (PH1-T09)", () => {
     );
 
     expect([...metricMap.keys()].sort()).toEqual([
-      "taskwright.model.calls",
-      "taskwright.model.cost",
-      "taskwright.run.duration",
-      "taskwright.runs",
-      "taskwright.runs.failed",
-      "taskwright.runs.paused",
+      "ottie.model.calls",
+      "ottie.model.cost",
+      "ottie.run.duration",
+      "ottie.runs",
+      "ottie.runs.failed",
+      "ottie.runs.paused",
     ]);
 
-    const runsMetric = metricMap.get("taskwright.runs");
+    const runsMetric = metricMap.get("ottie.runs");
     expect(runsMetric?.dataPoints.reduce((acc, dp) => acc + Number(dp.value), 0)).toBe(3);
     // Low-cardinality check: run IDs must never appear on metric attributes.
     for (const dp of runsMetric?.dataPoints ?? []) {
-      expect(dp.attributes["taskwright.run.id"]).toBeUndefined();
-      expect(dp.attributes["taskwright.project"]).toBe("acme");
-      expect(dp.attributes["taskwright.environment"]).toBe("prod");
+      expect(dp.attributes["ottie.run.id"]).toBeUndefined();
+      expect(dp.attributes["ottie.project"]).toBe("acme");
+      expect(dp.attributes["ottie.environment"]).toBe("prod");
     }
 
-    expect(metricMap.get("taskwright.runs.failed")?.dataPoints.reduce((a, dp) => a + Number(dp.value), 0)).toBe(1);
-    expect(metricMap.get("taskwright.runs.paused")?.dataPoints.reduce((a, dp) => a + Number(dp.value), 0)).toBe(1);
-    expect(metricMap.get("taskwright.model.calls")?.dataPoints.reduce((a, dp) => a + Number(dp.value), 0)).toBe(2);
-    expect(metricMap.get("taskwright.model.cost")?.dataPoints.reduce((a, dp) => a + Number(dp.value), 0)).toBeCloseTo(
+    expect(metricMap.get("ottie.runs.failed")?.dataPoints.reduce((a, dp) => a + Number(dp.value), 0)).toBe(1);
+    expect(metricMap.get("ottie.runs.paused")?.dataPoints.reduce((a, dp) => a + Number(dp.value), 0)).toBe(1);
+    expect(metricMap.get("ottie.model.calls")?.dataPoints.reduce((a, dp) => a + Number(dp.value), 0)).toBe(2);
+    expect(metricMap.get("ottie.model.cost")?.dataPoints.reduce((a, dp) => a + Number(dp.value), 0)).toBeCloseTo(
       0.0026,
       6,
     );
@@ -290,7 +290,7 @@ describe("@taskwright/trace-otel (PH1-T09)", () => {
     const otlpExporter = new OTLPMetricExporter({ url: `http://127.0.0.1:${port}/v1/metrics` });
     const reader = new PeriodicExportingMetricReader({ exporter: otlpExporter, exportIntervalMillis: 60_000 });
     const meterProvider = new MeterProvider({ readers: [reader] });
-    const meter = meterProvider.getMeter("taskwright-collector-test");
+    const meter = meterProvider.getMeter("ottie-collector-test");
     const { tracer } = otel();
 
     const { kernel, runtime } = await setup(createOtelTracePlugin({ tracer, meter }));
@@ -325,11 +325,11 @@ describe("@taskwright/trace-otel (PH1-T09)", () => {
       ) ?? [];
     expect(metricNames).toEqual(
       expect.arrayContaining([
-        "taskwright.runs",
-        "taskwright.runs.failed",
-        "taskwright.run.duration",
-        "taskwright.model.calls",
-        "taskwright.model.cost",
+        "ottie.runs",
+        "ottie.runs.failed",
+        "ottie.run.duration",
+        "ottie.model.calls",
+        "ottie.model.cost",
       ]),
     );
   });

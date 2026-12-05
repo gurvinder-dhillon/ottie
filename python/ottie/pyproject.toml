@@ -1,0 +1,23 @@
+[project]
+# Published on PyPI as "ottie" with the alpha release (PH1-T21); the import name `ottie` is what flows use.
+name = "ottie"
+version = "0.0.0"
+description = "The Ottie Python SDK: durable automation flows across web, desktop and APIs, on the Ottie kernel"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+  # Validates the kernel protocol (models generated from its JSON Schemas) and flow inputs. MIT.
+  "pydantic>=2.14,<3",
+]
+keywords = ["ottie", "rpa", "automation", "workflow", "sdk"]
+
+[project.urls]
+Repository = "https://github.com/gurvinder-dhillon/ottie"
+
+[build-system]
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ottie"]

@@ -13,8 +13,8 @@ import {
   JournalStepCompleteParamsSchema,
   JournalStepProbedParamsSchema,
   PROTOCOL_METHODS,
-} from "@taskwright/protocol";
-import type { z } from "@taskwright/protocol";
+} from "@ottie-ai/protocol";
+import type { z } from "@ottie-ai/protocol";
 import type { Journal, Json, StepPolicy } from "./journal.js";
 
 type Handler = (params: unknown) => unknown;

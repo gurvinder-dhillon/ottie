@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { TaskwrightKernel } from "@taskwright/core";
-import { definePlugin, defineService } from "@taskwright/protocol";
-import { createAgentDesktopProvider } from "@taskwright/provider-agent-desktop";
-import { readTraceBundle, readTreeDiff } from "@taskwright/trace";
+import { OttieKernel } from "@ottie-ai/core";
+import { definePlugin, defineService } from "@ottie-ai/protocol";
+import { createAgentDesktopProvider } from "@ottie-ai/provider-agent-desktop";
+import { readTraceBundle, readTreeDiff } from "@ottie-ai/trace";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 
 // PH1-T09 on macOS, run locally (AGENTS.md rule 3): a desktop flow's trace has trees and diffs for every step, and no
@@ -73,7 +73,7 @@ describe.skipIf(process.platform !== "darwin")("trace bundles for a desktop flow
         });
       },
     });
-    const kernel = new TaskwrightKernel();
+    const kernel = new OttieKernel();
     try {
       await kernel.registerPlugin(
         definePlugin({

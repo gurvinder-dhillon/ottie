@@ -1,7 +1,7 @@
 import { performance } from "node:perf_hooks";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { LocatorTimeoutError, StrictModeViolationError, createLocator } from "@taskwright/locators";
-import type { DriverProvider, SnapshotResult } from "@taskwright/protocol";
+import { LocatorTimeoutError, StrictModeViolationError, createLocator } from "@ottie-ai/locators";
+import type { DriverProvider, SnapshotResult } from "@ottie-ai/protocol";
 import { createPlaywrightProvider } from "./index.js";
 import type { PlaywrightDriverProvider } from "./index.js";
 
@@ -40,7 +40,7 @@ function counting(driver: PlaywrightDriverProvider): { driver: DriverProvider; s
   return { driver: wrapped, snapshots: () => snapshots };
 }
 
-describe("@taskwright/provider-playwright locator pushdown (PH1-T30)", () => {
+describe("@ottie-ai/provider-playwright locator pushdown (PH1-T30)", () => {
   let pushed: PlaywrightDriverProvider;
   let matched: PlaywrightDriverProvider;
   let pushedTarget: string;

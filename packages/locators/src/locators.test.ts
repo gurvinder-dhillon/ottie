@@ -1,6 +1,6 @@
 import { performance } from "node:perf_hooks";
 import { describe, expect, it } from "vitest";
-import type { ActionRequest, ActionResult, DriverProvider, UiNode } from "@taskwright/protocol";
+import type { ActionRequest, ActionResult, DriverProvider, UiNode } from "@ottie-ai/protocol";
 import {
   LocatorTimeoutError,
   SelectorParseError,
@@ -86,7 +86,7 @@ function build2000NodeTree(): { root: UiNode; totalNodes: number } {
   return { root, totalNodes };
 }
 
-describe("@taskwright/locators", () => {
+describe("@ottie-ai/locators", () => {
   describe("parseSelector", () => {
     it("parses chained role, name, text, automationId, and nth locators", () => {
       const parsed = parseSelector("role=dialog[name='Confirm'] >> role=row[nth=1] >> role=button[name~='Post']");

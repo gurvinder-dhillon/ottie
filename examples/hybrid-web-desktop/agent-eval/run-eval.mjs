@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// Phase 0 agent eval (PH0-T18): a fresh Claude Code session writes the hybrid flow through Taskwright's authoring
+// Phase 0 agent eval (PH0-T18): a fresh Claude Code session writes the hybrid flow through Ottie's authoring
 // MCP server from the one-paragraph prompt in prompt.md. Then this script checks the flow it wrote by running it
-// through `taskwright run` twice, and saves the evidence in agent-eval/evidence/.
+// through `ottie run` twice, and saves the evidence in agent-eval/evidence/.
 //
 //   pnpm --filter hybrid-web-desktop build && node examples/hybrid-web-desktop/agent-eval/run-eval.mjs
 //
 // macOS only (the desktop half drives the fixture app), local only (it uses the developer's Claude Code login).
 // Isolation:
 // - the session runs in a new folder outside the repository, so no CLAUDE.md or AGENTS.md reaches it;
-// - only Taskwright's MCP server is loaded (--strict-mcp-config);
+// - only Ottie's MCP server is loaded (--strict-mcp-config);
 // - its tools are the three MCP tools plus reading and writing files; Bash, web access and subagents are denied;
 // - the MCP server's allow-list holds only the local web fixture and the fixture app (Threat Model T2).
 // The secret's value is given to the MCP server and the CLI through the environment; the agent never sees it.
@@ -75,16 +75,16 @@ function run(command, args, options) {
 }
 
 try {
-  // 1. The workspace: a Taskwright project with the drivers configured, and the packages it needs.
+  // 1. The workspace: an Ottie project with the drivers configured, and the packages it needs.
   mkdirSync(join(workspace, "flows"));
   symlinkSync(join(example, "node_modules"), join(workspace, "node_modules"), "dir");
   writeFileSync(
-    join(workspace, "taskwright.config.json"),
+    join(workspace, "ottie.config.json"),
     JSON.stringify(
       {
         name: "agent-eval",
         environment: "eval",
-        plugins: ["@taskwright/secrets-env", "@taskwright/provider-playwright", "@taskwright/provider-agent-desktop"],
+        plugins: ["@ottie-ai/secrets-env", "@ottie-ai/provider-playwright", "@ottie-ai/provider-agent-desktop"],
       },
       null,
       2,
@@ -96,7 +96,7 @@ try {
     mcpConfig,
     JSON.stringify({
       mcpServers: {
-        taskwright: {
+        ottie: {
           command: process.execPath,
           args: [
             join(repo, "packages/mcp/dist/bin.js"),
@@ -134,9 +134,9 @@ try {
       "--permission-mode",
       "acceptEdits",
       "--allowedTools",
-      "mcp__taskwright__snapshot",
-      "mcp__taskwright__try_step",
-      "mcp__taskwright__run",
+      "mcp__ottie__snapshot",
+      "mcp__ottie__try_step",
+      "mcp__ottie__run",
       "Read",
       "Glob",
       "Grep",
@@ -162,7 +162,7 @@ try {
     }
   }
 
-  // 3. Check the flow it wrote: two runs through `taskwright run`, fresh run ids, the drivers loaded from config.
+  // 3. Check the flow it wrote: two runs through `ottie run`, fresh run ids, the drivers loaded from config.
   const flowFile = join(workspace, "flows", "hybrid.mjs");
   const authored = existsSync(flowFile) ? readFileSync(flowFile, "utf8") : "";
   const cli = join(repo, "packages/cli/dist/bin.js");
@@ -222,7 +222,7 @@ try {
     bothRunsCompleted: runs.length === 2 && runs.every((r) => r.status === "completed" && r.exitCode === 0),
     zeroModelCalls: runs.length === 2 && runs.every((r) => r.model_calls === 0),
     oneSubmissionPerRun: runs.length === 2 && runs.every((r) => r.portalSubmissions === 1),
-    usedMcpTools: ["snapshot", "try_step", "run"].every((t) => (toolCalls[`mcp__taskwright__${t}`] ?? 0) > 0),
+    usedMcpTools: ["snapshot", "try_step", "run"].every((t) => (toolCalls[`mcp__ottie__${t}`] ?? 0) > 0),
     fixtureAppClosed,
   };
   const result = {

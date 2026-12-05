@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Taskwright Email activity pack plugin (PH1-T15, ADR-006 §4).
+// Ottie Email activity pack plugin (PH1-T15, ADR-006 §4).
 // Wraps `nodemailer`, `imapflow` + `mailparser`, and Microsoft Graph REST API v1.0.
 
-import { defineActivity, definePlugin, z } from "@taskwright/protocol";
-import type { DefinedPlugin } from "@taskwright/protocol";
+import { defineActivity, definePlugin, z } from "@ottie-ai/protocol";
+import type { DefinedPlugin } from "@ottie-ai/protocol";
 import { markGraphRead, readGraphEmails, sendGraphEmail } from "./graph.js";
 import { markImapRead, readImapEmails, sendSmtpEmail } from "./smtp-imap.js";
 
