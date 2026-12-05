@@ -3,7 +3,7 @@
 //   node --test scripts/e2e-quickstart.test.mjs     (after `pnpm build`)
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
@@ -42,6 +42,23 @@ test("the flow on the Quickstart page is the one ottie init generates", () => {
       .filter((l) => !l.trim().startsWith("description:"))
       .join("\n");
     assert.equal(code(shown), generatedCode);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Users run the generated .ts files directly, on Node.js 22.18 or later. Node 22 cannot parse `using` declarations
+// (and type stripping does not downlevel them), so a newer Node on a developer machine would not notice.
+test("nothing ottie init generates needs syntax newer than Node 22", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tw-quickstart-node22-"));
+  try {
+    execFileSync(process.execPath, [join(ROOT, "packages", "cli", "dist", "bin.js"), "init", "p"], { cwd: dir });
+    const files = readdirSync(join(dir, "p"), { recursive: true }).filter((f) => /\.(ts|mjs)$/.test(f));
+    assert.ok(files.length >= 4, `expected generated sources, found ${files.join(", ")}`);
+    for (const file of files) {
+      const source = readFileSync(join(dir, "p", file), "utf8");
+      assert.doesNotMatch(source, /^\s*(await\s+)?using\s+\w+\s*=/m, `${file} uses a \`using\` declaration`);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
