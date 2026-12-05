@@ -1,0 +1,72 @@
+---
+title: "Automate a desktop app"
+---
+
+# Automate a desktop app
+
+Ottie drives native applications through the operating system's accessibility APIs, with the same locators as the web. **macOS works today**; Windows and Linux are planned.
+
+::: tip You will learn
+
+- what macOS needs to allow;
+- how to launch an app and write steps for it;
+- what Ottie will never do to apps you have open.
+  :::
+
+## Set up
+
+```bash
+npm install @ottie-ai/sdk @ottie-ai/provider-agent-desktop
+ottie doctor
+```
+
+macOS asks for the **Accessibility** permission for the app that runs Ottie (your terminal, editor or agent), in System Settings → Privacy & Security. **Screen Recording** is needed only for screenshots. `ottie doctor` checks both.
+
+Add the driver to `ottie.config.json`:
+
+```json
+{ "plugins": ["@ottie-ai/secrets-env", "@ottie-ai/provider-agent-desktop"] }
+```
+
+## A desktop flow
+
+```ts
+import { workflow, z } from "@ottie-ai/sdk";
+
+export default workflow({
+  id: "erp.enter-order",
+  input: z.object({ customer: z.string(), total: z.number() }),
+  async run(ctx, input) {
+    const app = await ctx.desktop.launch("com.example.ERP"); // an app name or a bundle id
+    return ctx.step(
+      "enter-order",
+      async () => {
+        await app.locator("role=textbox[name='Customer']").fill(input.customer);
+        await app.locator("role=textbox[name='Total']").fill(input.total.toFixed(2));
+        await app.locator("role=button[name='Save']").click();
+        await app.locator("id=order-number").waitFor();
+        return app.locator("id=order-number").textContent();
+      },
+      { retry: "never" },
+    );
+  },
+});
+```
+
+To find roles and names, snapshot the app through the [MCP server](../agents/mcp.md) (`snapshot` with `app`), which your coding agent does for you.
+
+## What Ottie does to your apps
+
+- It **launches its own instance** and never attaches to a window you have open.
+- It **closes what it launched** when the run ends, even after a failure.
+- Reading and clicking use accessibility actions in the background: they **do not move your mouse or take focus**.
+- Double-clicks, right-clicks, hover and clicks at a point need real mouse input. They are refused unless the driver is created with `headed: true`, which takes over the pointer while it acts.
+
+## Hybrid flows
+
+One flow can use both: read an order from a web portal with `ctx.web.open`, then type it into the desktop ERP with `ctx.desktop.launch`. Each step is journaled, so a crash between them does not enter the order twice.
+
+## Next
+
+- [Fix a broken selector](./debugging.md)
+- [Run in production](./production.md)

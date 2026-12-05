@@ -1,4 +1,5 @@
 import { withMermaid } from "vitepress-plugin-mermaid";
+import { writeLlmsFiles } from "./llms.mjs";
 
 // Two audiences, two sidebars: people who use Ottie (Getting started, Concepts, Coding agents, Guides, Reference) and people who
 // build it (Project: strategy, architecture, ADRs, delivery). check-docs.mjs reads every `link:` in these lists.
@@ -35,8 +36,17 @@ const docsSidebar = [
   {
     text: "Guides",
     items: [
-      { text: "From Playwright to Ottie", link: "/guides/from-playwright" },
+      { text: "Automate a website", link: "/guides/web" },
+      { text: "Automate a desktop app", link: "/guides/desktop" },
+      { text: "APIs, documents, Excel, email", link: "/guides/apis-and-data" },
       { text: "AI steps and model providers", link: "/guides/ai-steps" },
+      { text: "Manage secrets", link: "/guides/secrets" },
+      { text: "Test your flows", link: "/guides/testing" },
+      { text: "Debug and repair a run", link: "/guides/debugging" },
+      { text: "Survive UI changes", link: "/guides/healing" },
+      { text: "Run in production", link: "/guides/production" },
+      { text: "Write flows in Python", link: "/guides/python" },
+      { text: "From Playwright to Ottie", link: "/guides/from-playwright" },
       { text: "Library mode and UiPath", link: "/guides/library-mode" },
       { text: "Use from your orchestrator", link: "/guides/orchestrators" },
     ],
@@ -44,7 +54,11 @@ const docsSidebar = [
   {
     text: "Reference",
     items: [
+      { text: "CLI", link: "/reference/cli" },
+      { text: "Configuration", link: "/reference/configuration" },
+      { text: "Environment variables", link: "/reference/environment-variables" },
       { text: "TypeScript SDK API", link: "/reference/sdk" },
+      { text: "Python SDK API", link: "/reference/python" },
       { text: "Trace bundle format", link: "/reference/trace-bundle" },
       { text: "Release supply chain", link: "/reference/supply-chain" },
     ],
@@ -107,6 +121,8 @@ export default withMermaid({
   description:
     "Open-source, code-first automation: your coding agent writes it, a durable runtime runs it across web, desktop and APIs.",
   ignoreDeadLinks: false,
+  // llms.txt, llms-full.txt and the Markdown of each user page, for coding agents (PH1-T46).
+  buildEnd: (site) => writeLlmsFiles(site.srcDir, site.outDir),
   lastUpdated: false,
   themeConfig: {
     siteTitle: "Ottie",
@@ -116,8 +132,8 @@ export default withMermaid({
     nav: [
       { text: "Docs", link: "/getting-started/introduction", activeMatch: "^/(getting-started|concepts)/" },
       { text: "Coding agents", link: "/agents/", activeMatch: "^/agents/" },
-      { text: "Guides", link: "/guides/from-playwright", activeMatch: "^/guides/" },
-      { text: "Reference", link: "/reference/sdk", activeMatch: "^/reference/" },
+      { text: "Guides", link: "/guides/web", activeMatch: "^/guides/" },
+      { text: "Reference", link: "/reference/cli", activeMatch: "^/reference/" },
       { text: "Project", link: "/project/", activeMatch: "^/(project|strategy|product|architecture|sdlc|research)/" },
     ],
     socialLinks: [{ icon: "github", link: "https://github.com/gurvinder-dhillon/ottie" }],

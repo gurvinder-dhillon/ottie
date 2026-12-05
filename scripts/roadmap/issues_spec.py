@@ -993,6 +993,24 @@ add(
     deps=["PH1-T20", "PH0-T15"],
 )
 
+add(
+    "PH1-T46",
+    None,
+    "1",
+    "User docs: guides, references and llms.txt",
+    "CAP-01",
+    ["docs"],
+    "After the Quickstart and concepts, a user needs task guides and complete references, and their coding agent needs the docs as plain text.",
+    [
+        "Guides: web, desktop, APIs, documents/Excel/email, testing, healing, traces and debugging, secrets, running in production, and Python.",
+        "References: the CLI (every command and flag), configuration, environment variables and the Python SDK API.",
+        "`llms.txt` and `llms-full.txt` are published with the docs site.",
+        "Tests: CI fails when a CLI flag, config field, environment variable or public Python name is missing from its reference, when a guide's flow does not typecheck, and when llms.txt misses a user page.",
+    ],
+    "Link the PR, the CI run of the checks, and the docs pages.",
+    deps=["PH1-T20", "PH1-T45"],
+)
+
 # ---------------- Phases 2-4 (epics) ----------------
 add(
     "PH1-T24",

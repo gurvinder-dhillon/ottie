@@ -72,6 +72,10 @@
       "sdlc/requirements/_template-prd.md"
     ],
     "reference": [
+      "reference/cli.md",
+      "reference/configuration.md",
+      "reference/environment-variables.md",
+      "reference/python.md",
       "reference/sdk.md",
       "reference/trace-bundle.md",
       "reference/supply-chain.md"
@@ -80,6 +84,15 @@
       "research/code-first-rpa-blueprint.md"
     ],
     "guides": [
+      "guides/web.md",
+      "guides/desktop.md",
+      "guides/apis-and-data.md",
+      "guides/secrets.md",
+      "guides/testing.md",
+      "guides/debugging.md",
+      "guides/healing.md",
+      "guides/production.md",
+      "guides/python.md",
       "guides/from-playwright.md",
       "guides/library-mode.md",
       "guides/ai-steps.md",

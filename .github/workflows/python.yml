@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - "python/**"
+      - "docs/reference/python.md"
       - "scripts/**/*.py"
       - "examples/**/*.py"
       - "pyproject.toml"
