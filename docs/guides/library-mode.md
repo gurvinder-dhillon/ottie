@@ -111,7 +111,7 @@ This example serves both UiPath routes. Our CI runs it against the web fixture i
 To set it up in UiPath, install the Ottie Python package and Node.js on the robot machine. Then use the Python activities, for example Python Scope, Load Python Script and Invoke Python Method, to call `submit_invoice`. Check the activity names against your UiPath version. Set `PORTAL_API_SECRET` in the robot's environment, never as an argument.
 
 ::: info The robot needs Node.js and the CLI
-The Python SDK starts the kernel from the Ottie CLI: `ottie` on PATH, or `OTTIE_KERNEL` (ADR-001, amended 2026-12-03). Install both on the robot machine and run `ottie doctor` there; see the [Install guide](./install.md).
+The Python SDK starts the kernel from the Ottie CLI: `ottie` on PATH, or `OTTIE_KERNEL` (ADR-001, amended 2026-12-03). Install both on the robot machine and run `ottie doctor` there; see the [Install guide](../getting-started/installation.md).
 :::
 
 ## What is tested

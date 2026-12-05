@@ -4,7 +4,7 @@
 How the kernel is found, in order (ADR-001 amendment of 2026-12-03: the kernel is the CLI installed from npm, not
 bundled in the wheel):
   1. ``OTTIE_KERNEL``: a kernel executable, or a ``.js``/``.mjs`` CLI entry point run with ``node``;
-  2. ``ottie`` on PATH: the Ottie CLI from npm, which needs Node.js 22.13 or later.
+  2. ``ottie`` on PATH: the Ottie CLI from npm, which needs Node.js 22.18 or later.
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ def kernel_command() -> list[str]:
 #: What to do when no kernel is found: the exact commands.
 KERNEL_MISSING = (
     "the Ottie kernel was not found. The Python SDK runs flows on the Ottie CLI, which needs Node.js.\n"
-    "  1. Install Node.js 22.13 or later: https://nodejs.org (or your package manager)\n"
+    "  1. Install Node.js 22.18 or later: https://nodejs.org (or your package manager)\n"
     "  2. Install the CLI and the web driver:  npm install -g ottie @ottie-ai/provider-playwright\n"
     "  3. Check the machine:                   ottie doctor\n"
     "Or set OTTIE_KERNEL to a kernel (for example the CLI's bin.js). See the Install guide."

@@ -29,7 +29,7 @@ def test_without_a_kernel_the_sdk_names_the_exact_install_commands(
         Runtime()
     message = str(raised.value)
     assert message == KERNEL_MISSING
-    assert "Node.js 22.13 or later" in message
+    assert "Node.js 22.18 or later" in message
     assert "npm install -g ottie @ottie-ai/provider-playwright" in message
     assert "ottie doctor" in message and "OTTIE_KERNEL" in message
 

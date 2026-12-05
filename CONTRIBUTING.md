@@ -18,6 +18,29 @@ Nothing is done until it is tested, and nothing is claimed until it is proven (`
 4. **Proof is linked in the PR and issue**: CI run URL plus relevant artifacts (test output, trace bundle, recording, or benchmark numbers).
 5. **Docs updated** if a contract, capability, or decision changed, and `node scripts/check-docs.mjs` passes.
 
+## Repository layout
+
+| Folder      | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/` | TypeScript packages, in one workspace: `protocol` (the public contracts), `core` (the kernel), `sdk-ts` (`@ottie-ai/sdk`, the API for writing flows), `journal` (durable steps), `locators`, `lockfile` (selector fingerprints and healing), `trace` (trace bundles and the viewer), `imaging` (screenshot crops and masks), `cli`, `mcp` (the authoring MCP server), `playwright-test`, `provider-tck`, and `create-ottie` (templates for packs and plugins). |
+| `plugins/`  | First-party plugins on the public contracts: the Playwright and agent-desktop drivers; secrets (environment, encrypted vault, OS keychain); model providers for AI steps (the AI SDK, coding-agent CLIs); the LiteParse documents provider; OpenTelemetry export; and the Excel, email, OpenAPI and documents packs.                                                                                                                                           |
+| `python/`   | Python packages: `ottie`, the Python SDK (flows in Python on the same kernel), and `ottie-plugin`, the standard-library helper for writing plugins in Python.                                                                                                                                                                                                                                                                                                  |
+| `fixtures/` | Test fixtures: a local web portal (with UI mutations for healing tests) and a native macOS app.                                                                                                                                                                                                                                                                                                                                                                |
+| `examples/` | Tested examples: packs and plugins generated from the templates (`greetings-pack`, `notes-driver`), ten reference automations in TypeScript and Python (`reference/`), the Phase 0 and Phase 1 exit suites, the orchestrator adapters and a Python plugin.                                                                                                                                                                                                     |
+| `docs/`     | The documentation portal: vision, architecture, ADRs, roadmap and the testing rules.                                                                                                                                                                                                                                                                                                                                                                           |
+| `scripts/`  | Repository checks (docs, packages, templates), the release supply chain (SBOMs, scan, checksums) and the roadmap generator.                                                                                                                                                                                                                                                                                                                                    |
+| `spikes/`   | Time-boxed experiments behind the gate decisions. Each is removed when production code replaces it.                                                                                                                                                                                                                                                                                                                                                            |
+
+## How Ottie is extended
+
+Everything is a plugin built on the public contracts in `@ottie-ai/protocol` (ADR-006). There are three kinds:
+
+- **Services:** replaceable components such as documents, executors and secrets.
+- **Activities:** business steps with typed input and output.
+- **Drivers:** new kinds of targets.
+
+Plugins run in-process (TypeScript) or as a separate process over stdio (Python or any language). Adding one never needs a change to the core.
+
 ## Local Development Setup
 
 Prerequisites:

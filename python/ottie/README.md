@@ -124,14 +124,14 @@ The SDK looks for the kernel in this order:
 1. **`OTTIE_KERNEL`:** a kernel executable, or the CLI's `bin.js`, which is run with `node`.
 2. **`ottie` on PATH:** the CLI installed from npm.
 
-So the SDK needs Node.js 22.13 or later and the CLI (ADR-001, amended 2026-12-03); the wheel does not bundle them:
+So the SDK needs Node.js 22.18 or later and the CLI (ADR-001, amended 2026-12-03); the wheel does not bundle them:
 
 ```bash
 npm install -g ottie @ottie-ai/provider-playwright
 ottie doctor
 ```
 
-If neither is found, `Runtime()`, `web.open()` and `desktop.launch()` raise `KernelNotFoundError` with these steps. See the [Install guide](../../docs/guides/install.md) for manual, offline and from-source installs.
+If neither is found, `Runtime()`, `web.open()` and `desktop.launch()` raise `KernelNotFoundError` with these steps. See the [Install guide](../../docs/getting-started/installation.md) for manual, offline and from-source installs.
 
 ## Status
 
