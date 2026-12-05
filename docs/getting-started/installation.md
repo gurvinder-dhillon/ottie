@@ -16,16 +16,16 @@ Ottie is pre-alpha. Its packages are not on npm or PyPI yet: they come with the 
 
 | You want to | You need |
 | --- | --- |
-| Run flows written in TypeScript or JavaScript | Node.js 22.13 or later, and the CLI |
+| Run flows written in TypeScript or JavaScript | Node.js 22.18 or later, and the CLI |
 | Automate web pages | the web driver, and Playwright's Chromium |
 | Automate desktop apps (macOS first) | the desktop driver; on macOS, the Accessibility permission |
 | Write flows in Python | Python 3.11 or later, and the Python SDK, **plus** Node.js and the CLI |
 
-Node.js 22.13 is the floor because the journal uses `node:sqlite`.
+Node.js 22.18 is the floor: the journal uses `node:sqlite`, and from 22.18 Node.js runs TypeScript flows (`.ts`) directly, with nothing to build.
 
 ### Supported Node.js versions
 
-- **Supported:** the maintained Node.js release lines from 22 on: 22 (from 22.13) and 24, the LTS lines, and the current line. CI tests on Node.js 22.
+- **Supported:** the maintained Node.js release lines from 22 on: 22 (from 22.18) and 24, the LTS lines, and the current line. CI tests on Node.js 22.
 - **Not supported:** Node.js 20 and older, and any line past its end of life.
 - **Keep it patched:** Ottie uses your Node.js; it does not ship its own. `ottie doctor` warns when a newer release of your line fixes security issues (see [Release Supply Chain](../reference/supply-chain.md)).
 
@@ -33,7 +33,7 @@ Node.js 22.13 is the floor because the journal uses `node:sqlite`.
 
 One step at a time, so you can see and control each one.
 
-1. **Node.js 22.13 or later.** From [nodejs.org](https://nodejs.org), or your package manager (`brew install node`, `winget install OpenJS.NodeJS.LTS`, or `nvm install 22`).
+1. **Node.js 22.18 or later.** From [nodejs.org](https://nodejs.org), or your package manager (`brew install node`, `winget install OpenJS.NodeJS.LTS`, or `nvm install 22`).
 2. **The CLI and the web driver:**
 
    ```bash
@@ -69,7 +69,7 @@ It prints ✓ for what works, `!` for something optional that is missing, and �
 
 | Check | Required? | What it looks at |
 | --- | --- | --- |
-| Node.js | yes | the version is 22.13 or later |
+| Node.js | yes | the version is 22.18 or later |
 | Node.js security releases | no | no newer release of your line fixes security issues (`--offline` skips this, the one network check) |
 | Project | when there is one | `ottie.config.json` in this folder loads with all its plugins (doctor uses a scratch journal and writes nothing) |
 | Web driver, Playwright Chromium | no | the driver resolves, and headless Chromium starts and closes |
@@ -80,8 +80,8 @@ Sample output on a Mac with the drivers installed:
 
 ```text
 ottie doctor
-  ✓ Node.js: v22.13.0 (22.13 or later is needed)
-  ✓ Node.js security releases: no security release newer than v22.13.0 in its line
+  ✓ Node.js: v22.18.0 (22.18 or later is needed)
+  ✓ Node.js security releases: no security release newer than v22.18.0 in its line
   ✓ Ottie CLI: 0.0.0
   - Project: no ottie.config.json here (only needed for `ottie run`)
       fix: ottie init
@@ -102,7 +102,7 @@ Ready. 1 optional item to look at above.
 
 ```text
 the Ottie kernel was not found. The Python SDK runs flows on the Ottie CLI, which needs Node.js.
-  1. Install Node.js 22.13 or later: https://nodejs.org (or your package manager)
+  1. Install Node.js 22.18 or later: https://nodejs.org (or your package manager)
   2. Install the CLI and the web driver:  npm install -g ottie @ottie-ai/provider-playwright
   3. Check the machine:                   ottie doctor
 Or set OTTIE_KERNEL to a kernel (for example the CLI's bin.js). See the Install guide.
@@ -127,7 +127,7 @@ A script will do the manual steps above in one command, and end by running `otti
 
 ## From source
 
-Until the packages are published, build the CLI from the repository. You need Node.js 22.13 or later, pnpm and, for Python, uv.
+Until the packages are published, build the CLI from the repository. You need Node.js 22.18 or later, pnpm and, for Python, uv.
 
 ```bash
 git clone https://github.com/gurvinder-dhillon/ottie.git

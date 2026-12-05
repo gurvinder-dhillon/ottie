@@ -49,6 +49,25 @@ describe("ottie (PH0-T12)", () => {
     expect(existsSync(join(projectDir, "flows/hello.mjs"))).toBe(true);
     expect(existsSync(join(projectDir, "test/hello.test.mjs"))).toBe(true);
     expect(existsSync(join(projectDir, "ottie.config.json"))).toBe(true);
+    // The real example (PH1-T20): a flow on the SDK, the demo portal it automates, its input, test and README.
+    for (const file of [
+      "flows/submit-invoice.ts",
+      "demo/invoice.html",
+      "inputs/invoice.json",
+      "test/submit-invoice.test.ts",
+      "README.md",
+      "tsconfig.json",
+    ]) {
+      expect(existsSync(join(projectDir, file)), file).toBe(true);
+    }
+    const pkg = JSON.parse(readFileSync(join(projectDir, "package.json"), "utf8")) as {
+      dependencies: Record<string, string>;
+    };
+    expect(Object.keys(pkg.dependencies)).toEqual([
+      "@ottie-ai/sdk",
+      "@ottie-ai/provider-playwright",
+      "@ottie-ai/secrets-env",
+    ]);
 
     // The scaffolded project's own example test passes out of the box.
     const testOut = execFileSync(process.execPath, ["--test", "test/hello.test.mjs"], {

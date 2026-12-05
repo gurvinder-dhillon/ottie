@@ -1,48 +1,91 @@
 ---
-title: "Ottie — Documentation Hub"
+layout: home
+title: "Ottie: automation your coding agent writes"
+
+hero:
+  name: "Ottie"
+  text: "Automation your coding agent writes. A runtime you can trust."
+  tagline: "Open-source, code-first automation for web apps, desktop apps and APIs. Your agent writes plain TypeScript or Python; Ottie runs it deterministically, survives crashes without repeating a step, keeps secrets out of everything, and heals broken selectors through reviewed pull requests."
+  actions:
+    - theme: brand
+      text: Get started
+      link: /getting-started/quickstart
+    - theme: alt
+      text: What is Ottie?
+      link: /getting-started/introduction
+    - theme: alt
+      text: GitHub
+      link: https://github.com/gurvinder-dhillon/ottie
+
+features:
+  - title: Written by your coding agent
+    details: "Claude Code, Codex, Cursor and others author and repair flows through Ottie's MCP server: they look at the real page or app, try a step, run the flow and read why it failed."
+  - title: Deterministic, with zero model calls
+    details: "A flow is code you review, and it runs the same way every time. On the happy path it makes no model calls, and every run reports model_calls so you can prove it."
+  - title: Durable by default
+    details: "Each step is journaled. Kill the process mid-run and run it again: completed steps return their recorded results, and nothing is submitted twice."
+  - title: Web, desktop and APIs
+    details: "Web through Playwright, desktop apps through accessibility APIs (macOS today), APIs from OpenAPI specs, plus documents, Excel and email: one flow, one locator syntax."
+  - title: Self-healing, under review
+    details: "When a selector breaks, Ottie finds the element again from the fingerprints it recorded, uses the heal only if the step's post-condition passes, and proposes the fix for review."
+  - title: Secrets stay secret
+    details: "A flow holds references, never values. The driver types the secret at the last moment, and it is masked in every log, error, journal entry and trace."
 ---
 
-<Badge type="info" text="Open-Source Code-First RPA" /> <Badge type="info" text="AI-Agent Native" /> <Badge type="tip" text="Apache 2.0 Core" />
+## The problem
 
-# Ottie Documentation
+Much of a business still runs through screens: ERPs, supplier portals, banking sites, desktop apps with no API. Teams automate them in one of two ways, and both hurt.
 
-**Ottie** is a next-generation, open-source, code-first Robotic Process Automation (RPA) and Agentic Automation platform—built to be **authored by AI coding agents as plain TypeScript & Python code, run deterministically, healed on UI change through reviewed pull requests, and extended through one plugin contract** across Web, Desktop, Legacy Enterprise Apps, and Vision. **Status: pre-alpha**, at the spike-and-decision gate before Phase 0.
+- **RPA suites** (UiPath, Automation Anywhere, Power Automate) lock automations in proprietary designers and file formats. They are hard to review, test and version, their selectors break whenever a screen changes, and licences are priced per bot.
+- **AI computer-use agents** are flexible, but every run costs model calls, takes seconds per click, and may not do the same thing on run one thousand as on run one. That is hard to accept for invoices, payroll or anything audited.
 
-::: info Core Thesis
-Legacy RPA tools (UiPath, Automation Anywhere, Power Automate) lock enterprises into brittle drag-and-drop silos. Pure AI computer-use agents are too slow, expensive, and non-deterministic for high-volume production ops. **Ottie unifies both worlds:** deterministic by default (zero LLM cost on the happy path), agentic on ambiguity, and pluggable from OS drivers all the way up to enterprise orchestrators.
-:::
+## How Ottie solves it
 
-## Choose Your Reading Path
+Use AI where it is good, at **writing** the automation, and plain code where you need guarantees, at **running** it.
 
-This documentation portal is tailored for every stakeholder evaluating, building on, or investing in Ottie.
+1. **Your coding agent writes a flow** as ordinary TypeScript or Python, against the real page or app, through Ottie's MCP server.
+2. **You review it like any code:** a pull request, tests, version control.
+3. **Ottie runs it deterministically:** durable steps, auto-waiting locators, secrets typed by the driver, a trace of every run. No model calls on the happy path.
+4. **When the UI changes,** Ottie heals the selector from recorded fingerprints, uses the heal only if the step's post-condition still holds, and `ottie fix` turns it into a change you approve.
 
-- **[Executive & Market Brief](strategy/product-vision.md)** (Investors & Tech Leaders) — Start with **Product Vision**, continue to **MOAT & Positioning**, then review **GTM & Community** and the **Phased Roadmap**.
-- **[Architecture, Security & Stack](architecture/system-architecture.md)** (Enterprise Architects & Buyers) — Explore the **Two-Plane Architecture**, **Plugin & SDK Design** (SAP, Java, Temporal, Airflow), the **Threat Model**, and **Reference Libraries & License Hygiene**.
-- **[Usage, Capabilities & Plugins](strategy/usage-and-extensibility.md)** (RPA, QA & Automation Developers) — See hybrid **Web + Desktop + Java + Vision** workflows in action, browse the **Capability Catalog**, and learn how to build your own plugins in TypeScript or Python.
-- **[SDLC, ADRs, Roadmap & Testing](sdlc/index.md)** (Core Team & OSS Contributors) — Review **ADR-001 & ADR-002 (Initial Repo Structure)**, then jump into the **SDLC Hub**, **Phased Roadmap**, and PRD/Story templates.
-## Documentation Map & Governance Tiers
+```ts
+import { workflow, z } from "@ottie-ai/sdk";
 
-Docs are intentionally separated by **audience** and **change frequency** so public evergreen docs never rot alongside fast-moving sprint artifacts.
-
-| Tier & Folder | Documents | Primary Audience | Update Cadence |
-| --- | --- | --- | --- |
-| **Tier 1 · Strategy**<br />`docs/strategy/` | [Product Vision](strategy/product-vision.md), [MOAT & Positioning](strategy/moat-and-positioning.md), [Usage & Extensibility](strategy/usage-and-extensibility.md), [GTM & Community](strategy/gtm-and-community.md) | Investors, Execs, Tech Leaders, Buyers, Community | Rare (Quarterly / Major Shifts) |
-| **Tier 1 · Product**<br />`docs/product/` | [Features & Capabilities (CAP-01..28)](product/features-and-capabilities.md) | Product, QA, RPA Devs, Engineers, Investors | Low (Capability Additions) |
-| **Tier 2 · Architecture**<br />`docs/architecture/` | [System Architecture](architecture/system-architecture.md), [Plugin & SDK Design](architecture/plugin-and-sdk-design.md), [Reference Libraries](architecture/reference-libraries.md), [ADR-001](architecture/adr/ADR-001-core-runtime-and-plugins.md), [ADR-002](architecture/adr/ADR-002-initial-repo-structure.md), [ADR-003](architecture/adr/ADR-003-single-plugin-model.md), [ADR-004](architecture/adr/ADR-004-step-execution-contract.md), [ADR-005](architecture/adr/ADR-005-lockfile-format.md), [Threat Model](architecture/threat-model.md) | Architects, Core Engineers, Plugin Authors, Security | Medium (Living Contracts) & Append-Only (ADRs) |
-| **Tier 3 · SDLC**<br />`docs/sdlc/` | [SDLC Hub](sdlc/index.md), [Testing & Proof](sdlc/testing-and-proof.md), [Phased Roadmap (Gate, PH0..PH4)](sdlc/roadmap.md), [Requirements / PRDs](sdlc/requirements/_template-prd.md); tasks and stories live in GitHub Issues | Core Builders, PMs, QA, AI Coding Agents | High (Active Delivery) |
-
-::: info Background research
-The original market and technology research that preceded these docs (landscape of commercial and open-source RPA, AI-native automation, build-vs-fork analysis, and sources) is kept as the [Code-First RPA Blueprint](research/code-first-rpa-blueprint.md). Where it differs from these docs, these docs win.
-:::
-
-## Ottie at a Glance
-
-```mermaid
-flowchart LR
-    A["AI Coding Agents / Developers\n(TS & Python SDK, MCP)"] --> B["Ottie Kernel\n(Plugin Host + Step Journal + Locators + Lockfile Healing)"]
-    B --> C["Driver Plugins\n(Playwright, agent-desktop, Java Access Bridge, Screenshot, your SAP plugin)"]
-    B <--> D["Control Plane (optional)\n(Queues, Human Tasks, Vault, Audit, or Temporal / Airflow)"]
-      
+export default workflow({
+  id: "finance.submit-invoice",
+  input: z.object({ portal: z.string().url(), invoice: z.string(), amount: z.number() }),
+  async run(ctx, input) {
+    const page = await ctx.web.open(input.portal);
+    return ctx.step(
+      "submit",
+      async () => {
+        await page.locator("id=invoice-number").fill(input.invoice);
+        await page.locator("id=amount").fill(input.amount.toFixed(2));
+        await page.locator("id=api-key").fill(ctx.secrets.ref("PORTAL_API_KEY")); // never in code or logs
+        await page.locator("role=button[name='Submit invoice']").click();
+        return page.locator("id=status").textContent();
+      },
+      { retry: "never", postCondition: (status) => status.includes(input.invoice) }, // never submitted twice
+    );
+  },
+});
 ```
 
-*One code-first kernel: deterministic automation, AI only by exception, pluggable drivers, durable steps.*
+```bash
+PORTAL_API_KEY=… ottie run flows/submit-invoice.ts --input '{"portal":"https://…","invoice":"INV-1","amount":250}'
+# status: completed · model_calls: 0
+```
+
+## Start in five minutes
+
+<div class="vp-doc">
+
+- **[Quickstart](/getting-started/quickstart):** create a project, run a real flow on a bundled demo page, see its run and its trace.
+- **[Introduction](/getting-started/introduction):** what Ottie is, how it works, and when to use it.
+- **[Installation](/getting-started/installation):** Node.js, the CLI, the drivers, the Python SDK, and `ottie doctor`.
+
+</div>
+
+::: warning Pre-alpha
+Ottie is not on npm or PyPI yet: the first alpha is being prepared. Desktop automation runs on macOS today; Windows and Linux are next. Interfaces may still change.
+:::
