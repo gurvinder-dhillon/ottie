@@ -1,0 +1,104 @@
+name: install-script
+
+# PH1-T43: the one-line installer runs end to end in clean Linux containers, with Ottie's packages freshly packed
+# (--from; their dependencies come from npm), so it is proven before anything is published. Ubuntu only, with a timeout, concurrency and
+# paths filters (CI budget). The Windows run is by hand, with the maintainer's approval for each run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: "Also run install.ps1 on Windows (2x minutes; needs the maintainer's approval)"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "scripts/install/**"
+      - ".github/workflows/install-script.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-script-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install and build
+        run: pnpm install --frozen-lockfile && pnpm build
+      - name: Unit tests (dash, stub commands)
+        run: node --test scripts/install/install.test.mjs
+      - name: Pack every publishable package
+        run: |
+          mkdir -p "$RUNNER_TEMP/pkgs"
+          for f in packages/*/package.json plugins/*/package.json; do
+            if node -e 'process.exit(require("./" + process.argv[1]).private ? 1 : 0)' "$f"; then
+              (cd "$(dirname "$f")" && pnpm pack --pack-destination "$RUNNER_TEMP/pkgs" >/dev/null)
+            fi
+          done
+          ls "$RUNNER_TEMP/pkgs"
+      - name: Install in a clean container with Node.js, twice, ending with ottie doctor
+        run: |
+          docker run --rm \
+            -v "$RUNNER_TEMP/pkgs:/pkgs:ro" -v "$PWD/scripts/install:/install:ro" \
+            -e OTTIE_INSTALL_NONINTERACTIVE=1 \
+            node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb \
+            sh -c 'cd /tmp && sh /install/install.sh --from /pkgs --prefix /opt/ottie \
+              && sh /install/install.sh --from /pkgs --prefix /opt/ottie \
+              && /opt/ottie/bin/ottie --version \
+              && test "$(ls /opt/ottie)" = "$(printf "bin\nlib")"'
+      - name: A clean container without Node.js gets the apt-get command, and nothing is installed
+        run: |
+          docker run --rm -v "$PWD/scripts/install:/install:ro" -e OTTIE_INSTALL_NONINTERACTIVE=1 \
+            debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e \
+            sh -c 'set -e; code=0
+              out=$(sh /install/install.sh --prefix /opt/ottie 2>&1) || code=$?
+              echo "$out"
+              test "$code" -eq 1
+              echo "$out" | grep -q "apt-get install -y nodejs npm"
+              test ! -e /opt/ottie
+              sh /install/install.sh --dry-run --yes --prefix /opt/ottie | grep -q "\$ sudo apt-get install -y nodejs npm"
+              test ! -e /opt/ottie'
+
+  windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install and build
+        run: pnpm install --frozen-lockfile && pnpm build
+      - name: Pack every publishable package
+        shell: pwsh
+        run: |
+          $pkgs = Join-Path $env:RUNNER_TEMP "pkgs"; New-Item -ItemType Directory -Force $pkgs | Out-Null
+          Get-ChildItem packages, plugins -Directory | ForEach-Object {
+            $manifest = Join-Path $_.FullName "package.json"
+            if ((Test-Path $manifest) -and -not (Get-Content $manifest | ConvertFrom-Json).private) {
+              Push-Location $_.FullName; pnpm pack --pack-destination $pkgs | Out-Null; Pop-Location
+            }
+          }
+      - name: Install with install.ps1, twice, ending with ottie doctor
+        shell: pwsh
+        env:
+          OTTIE_INSTALL_NONINTERACTIVE: "1"
+        run: |
+          $pkgs = Join-Path $env:RUNNER_TEMP "pkgs"; $prefix = Join-Path $env:RUNNER_TEMP "ottie"
+          ./scripts/install/install.ps1 -From $pkgs -Prefix $prefix
+          ./scripts/install/install.ps1 -From $pkgs -Prefix $prefix
+          & (Join-Path $prefix "lib\node_modules\.bin\ottie.cmd") --version

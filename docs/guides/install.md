@@ -112,18 +112,55 @@ Or set OTTIE_KERNEL to a kernel (for example the CLI's bin.js). See the Install 
 
 ## Offline and locked-down machines
 
-Nothing needs the internet at run time. To install on a machine without it:
+Nothing needs the internet at run time. Installing does: Ottie's packages depend on others (Zod, Playwright and more). Two ways to install without it:
 
-1. On a connected machine, pack the packages: `npm pack ottie @ottie-ai/provider-playwright` (and the desktop driver if needed), and `pip download ottie`.
-2. Copy the `.tgz` and wheel files, a Node.js installer, and Playwright's browser folder (`PLAYWRIGHT_BROWSERS_PATH`) to the machine.
-3. Install from the files: `npm install -g ./ottie-<version>.tgz ./ottie-ai-provider-playwright-<version>.tgz …` and `pip install --no-index --find-links . ottie`.
-4. Run `ottie doctor`.
+- **An internal npm mirror** (Artifactory, Nexus, Verdaccio), the usual way in companies: point npm at it (`npm config set registry <mirror>`), then use the script or the manual steps. For the Python SDK, point pip at your PyPI mirror the same way.
+- **A prepared folder,** on a connected machine with the same operating system and architecture:
+  1. Install into a folder: `sh install.sh --prefix /tmp/ottie --with-chromium` (Playwright keeps its browser in `~/.cache/ms-playwright`, or `PLAYWRIGHT_BROWSERS_PATH`).
+  2. Copy `/tmp/ottie` and the browser folder to the same paths on the other machine, with a Node.js installer.
+  3. For Python: `pip download ottie -d wheels` on the connected machine, then `pip install --no-index --find-links wheels ottie` on the other.
+  4. Run `ottie doctor`.
+
+`--from DIR` installs Ottie's own packages from files in DIR, for example a release's packages, while their dependencies still come from your npm registry or mirror.
 
 ## One-line install script
 
-::: info Coming with the alpha (PH1-T43)
-A script will do the manual steps above in one command, and end by running `ottie doctor`. It will be short, readable, and safe to read before you run it. It installs Node.js only if it is missing, and only with your consent. The manual steps above stay supported.
+One command does the manual steps above and ends with `ottie doctor`. Read [`scripts/install/install.sh`](https://github.com/gurvinder-dhillon/ottie/blob/main/scripts/install/install.sh) before you run it: it is short on purpose.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/gurvinder-dhillon/ottie/main/scripts/install/install.sh | sh
+```
+
+On Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/gurvinder-dhillon/ottie/main/scripts/install/install.ps1 | iex
+```
+
+::: warning Works once the alpha is published
+The script installs from npm, so it works once the alpha is released (PH1-T21), and the address above once the repository is public. Until then, use `--from` with packages you packed yourself, or [install from source](#from-source).
 :::
+
+What it does:
+
+1. **Node.js:** checks for 22.13 or later. If it is missing or too old, it shows the command for your package manager (`brew`, `apt-get`, `dnf`, or `winget` on Windows) and runs it only if you agree, or pass `--yes`. Piped with no terminal, it never assumes you agree.
+2. **The CLI and the web driver:** installs them at a pinned version into one folder, `<prefix>/lib/ottie`, linked as `<prefix>/bin/ottie`. It never uses `sudo`: the prefix is npm's global folder if you can write to it, otherwise `~/.local` (on Windows, `%LOCALAPPDATA%\Ottie`). If that `bin` folder is not on your `PATH`, it prints the line that adds it, and changes nothing itself.
+3. **Optional:** Playwright's Chromium (`--with-chromium`, the version the web driver uses), and the Python SDK (`--with-python`) into your active virtual environment only. It never installs the SDK system-wide.
+4. **Check:** runs `ottie doctor`.
+
+| Option (`sh -s -- …`; PowerShell: `-Version`, `-WithChromium` …) | What it does |
+| --- | --- |
+| `--version V` | install another version than the pinned one |
+| `--with-chromium` | also install Playwright's Chromium |
+| `--with-python` | also install the Python SDK into the active virtual environment |
+| `--from DIR` | install Ottie's packages from the files in DIR; their dependencies still come from your registry or mirror |
+| `--prefix DIR` | install under DIR |
+| `--yes` | agree to installing Node.js with your package manager |
+| `--dry-run` | print every command, run none, write nothing |
+
+- **Safe to run twice:** it reinstalls the same version into the same folder.
+- **Uninstall:** `rm -rf <prefix>/lib/ottie <prefix>/bin/ottie` (Windows: remove `%LOCALAPPDATA%\Ottie`).
+- **Example:** `curl -fsSL …/install.sh | sh -s -- --with-chromium --dry-run` shows what it would do, without doing it.
 
 ## From source
 
