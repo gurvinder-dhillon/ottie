@@ -62,6 +62,8 @@ jobs:
         run: pnpm check:docs
       - name: Old-name check (PH1-T26, ADR-008)
         run: node scripts/check-old-name.mjs
+      - name: Release and clean-up script tests (PH1-T21, #198)
+        run: node --test scripts/release.test.mjs scripts/clean-local.test.mjs
       - name: Quickstart page matches what ottie init generates (PH1-T20)
         run: node --test scripts/e2e-quickstart.test.mjs
       - name: Agent skills follow the spec, and every MCP config they give starts the server (PH1-T20)

@@ -6,10 +6,10 @@
 //                                                                               (after `pnpm build`)
 //   node scripts/supply-chain.mjs --install-tools <dir>                         (Syft and Grype, checksum-verified)
 //
-// 1. Packs every publishable npm package (packages/*, plugins/*) and builds the Python package (wheel and sdist),
+// 1. Packs every publishable npm package (packages/*, plugins/*) and builds the Python packages (wheels and sdists),
 //    exactly as they would be published.
 // 2. Resolves each one's dependency tree as a user's install would: an npm lockfile over the tarballs (our own
-//    packages pinned to the tarballs, never fetched from the registry), and a virtual environment with the wheel.
+//    packages pinned to the tarballs, never fetched from the registry), and a virtual environment with the wheels.
 // 3. Writes a CycloneDX SBOM of each tree (Syft), and scans it (Grype), failing on a high or critical finding that
 //    security/vex.openvex.json does not mark as not affecting us.
 // 4. Writes SHA256SUMS of everything it produced, and summary.json.
@@ -47,6 +47,9 @@ export const TOOLS = {
     },
   },
 };
+
+/** The Python projects that are published (python/<name>). */
+export const PYTHON_PACKAGES = ["ottie", "ottie-plugin"];
 
 /** The scan fails on findings of these severities (unless VEX says they do not affect us). */
 export const FAIL_ON = "high";
@@ -178,11 +181,13 @@ async function main() {
     return { name: p.name, version: p.version, path: resolve(join(out, "npm"), basename(file)) };
   });
   console.log(`packed ${tarballs.length} npm packages`);
-  run("uv", ["build", "--package", "ottie", "--out-dir", join(out, "python")]);
+  // Both Python projects are published: the SDK and the stdio plugin helper (PH1-T21).
+  for (const pkg of PYTHON_PACKAGES) run("uv", ["build", "--package", pkg, "--out-dir", join(out, "python")]);
   const pythonFiles = readdirSync(join(out, "python")).filter((f) => f.endsWith(".whl") || f.endsWith(".tar.gz"));
-  const wheel = pythonFiles.find((f) => f.endsWith(".whl"));
-  if (!wheel) throw new Error("uv build made no wheel");
-  console.log(`built the Python package: ${pythonFiles.join(", ")}`);
+  const wheels = pythonFiles.filter((f) => f.endsWith(".whl"));
+  if (wheels.length !== PYTHON_PACKAGES.length)
+    throw new Error(`uv build made ${wheels.length} wheels, expected ${PYTHON_PACKAGES.length}`);
+  console.log(`built the Python packages: ${pythonFiles.join(", ")}`);
 
   // 2. Dependency trees, as users get them.
   const npmTree = join(out, "npm-tree");
@@ -195,7 +200,14 @@ async function main() {
     throw new Error(`our packages resolved from the registry, not the tarballs: ${leaks.join(", ")}`);
   const pyTree = join(out, "py-tree");
   run("uv", ["venv", "--quiet", pyTree]);
-  run("uv", ["pip", "install", "--quiet", "--python", join(pyTree, "bin", "python"), join(out, "python", wheel)]);
+  run("uv", [
+    "pip",
+    "install",
+    "--quiet",
+    "--python",
+    join(pyTree, "bin", "python"),
+    ...wheels.map((w) => join(out, "python", w)),
+  ]);
 
   // 3. SBOMs and the scan.
   const vex = vexStatements(vexFile);

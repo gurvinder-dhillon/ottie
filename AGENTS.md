@@ -84,6 +84,8 @@ uv sync --all-packages && uv run pytest             # Python tests (--all-packag
 uv run python python/ottie/scripts/generate_protocol.py  # regenerate the Python SDK's protocol models (--check in tests)
 uv run ruff check python scripts                    # Python lint
 node scripts/supply-chain.mjs --out .supply-chain --tools <dir>  # SBOMs, scan, checksums (PH1-T23; --install-tools <dir> first)
+node --test scripts/install/install.test.mjs         # the one-line installer (PH1-T43); OTTIE_INSTALL_E2E_DIR=<tgz dir> for a real install
+node scripts/release.mjs version <v> | publish-npm <dir> --dry-run  # release steps (PH1-T21; docs/sdlc/releasing.md)
 node scripts/clean-local.mjs [--yes]               # list (or remove) test leftovers on this machine (#198)
 python3 scripts/roadmap/gen_roadmap.py              # regenerate the roadmap from the issue spec
 node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates

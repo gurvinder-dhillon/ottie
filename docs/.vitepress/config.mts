@@ -106,6 +106,7 @@ const projectSidebar = [
     items: [
       { text: "SDLC Hub & Governance", link: "/sdlc/" },
       { text: "Testing & Proof", link: "/sdlc/testing-and-proof" },
+      { text: "Releasing", link: "/sdlc/releasing" },
       { text: "Phased Roadmap & Tasks", link: "/sdlc/roadmap" },
       { text: "PRD Template", link: "/sdlc/requirements/_template-prd" },
     ],

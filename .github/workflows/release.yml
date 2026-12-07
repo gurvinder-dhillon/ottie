@@ -1,0 +1,180 @@
+name: release
+
+# PH1-T21: publishes Ottie to npm and PyPI. Run by hand only (Actions > release > Run workflow), so it costs nothing
+# on pull requests. Without "publish" it is a full dry run: it builds, tests, packs, scans and runs `npm publish
+# --dry-run`, and publishes nothing. See docs/sdlc/releasing.md for the one-time setup and the release checklist.
+#
+# What is published is exactly what scripts/supply-chain.mjs packed, scanned and checksummed (PH1-T23).
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, for example 0.1.0-alpha.1 (Python gets the same as 0.1.0a1)"
+        required: true
+        type: string
+      publish:
+        description: "Publish to npm and PyPI and create the GitHub release (otherwise a dry run)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Set the version on every publishable package
+        run: node scripts/release.mjs version "$VERSION"
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm build
+      - name: Test
+        run: pnpm test
+      - name: Python tests
+        run: uv sync --all-packages && uv run pytest
+      - name: Install Syft and Grype (pinned, SHA-256 verified)
+        run: node scripts/supply-chain.mjs --install-tools "$RUNNER_TEMP/sc-tools"
+      - name: Pack, SBOMs, scan, checksums
+        run: node scripts/supply-chain.mjs --out "$RUNNER_TEMP/release" --tools "$RUNNER_TEMP/sc-tools"
+      - name: npm publish --dry-run
+        run: node scripts/release.mjs publish-npm "$RUNNER_TEMP/release/npm" --dry-run
+      - name: Build-provenance attestations
+        if: inputs.publish
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            ${{ runner.temp }}/release/npm/*.tgz
+            ${{ runner.temp }}/release/python/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            ${{ runner.temp }}/release/npm
+            ${{ runner.temp }}/release/python
+            ${{ runner.temp }}/release/sbom
+            ${{ runner.temp }}/release/scan
+            ${{ runner.temp }}/release/SHA256SUMS
+            ${{ runner.temp }}/release/summary.json
+          retention-days: 90
+
+  publish-npm:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm provenance and trusted publishing (needs a public repository)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: npm with trusted publishing (11.5.1 or later)
+        run: npm install -g npm@11.21.3
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - name: Publish to npm
+        # A token is only needed for the very first publish of each package; afterwards npm trusted publishing (OIDC)
+        # is used and the secret can be deleted. See docs/sdlc/releasing.md.
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node scripts/release.mjs publish-npm release/npm --provenance
+
+  publish-pypi:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: pypi
+    permissions:
+      id-token: write # PyPI Trusted Publishing and attestations
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: release/python
+
+  github-release:
+    needs: [publish-npm, publish-pypi]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: release
+      - name: Create the GitHub release with the SBOMs, scan reports and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "v$VERSION" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" $prerelease \
+            --title "Ottie $VERSION" \
+            --notes "npm: \`npm i -g ottie@$VERSION\` · PyPI: \`pip install ottie\` (see the install guide). Verify with \`sha256sum -c SHA256SUMS\` and \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`." \
+            release/SHA256SUMS release/summary.json release/sbom/* release/scan/*
+
+  install-test-linux:
+    # E3 (PH1-T22): the published packages install cleanly on Linux. macOS runs locally; Windows in one batched run.
+    needs: [publish-npm, publish-pypi]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v5
+      - name: Install and build the exit suite
+        run: pnpm install --frozen-lockfile && pnpm --filter phase1-exit... build
+      - name: Wait until the registries serve this version
+        run: |
+          py=$(node -e 'import("./scripts/release.mjs").then(m => console.log(m.pep440(process.env.VERSION)))')
+          for i in $(seq 1 30); do
+            npm view "@ottie-ai/sdk@$VERSION" version >/dev/null 2>&1 && \
+              curl -fsS "https://pypi.org/pypi/ottie/$py/json" >/dev/null && break
+            sleep 10
+          done
+          echo "OTTIE_ALPHA_PYPI=ottie==$py" >> "$GITHUB_ENV"
+      - name: Clean installs from npm and PyPI (E3, Linux)
+        env:
+          OTTIE_ALPHA_NPM: "@ottie-ai/sdk@${{ inputs.version }}"
+          OTTIE_ALPHA_PY_IMPORT: ottie
+        run: pnpm --filter phase1-exit test:exit -- install.exit.test.ts
