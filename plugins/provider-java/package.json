@@ -1,8 +1,7 @@
 {
   "name": "@ottie-ai/provider-java",
   "version": "0.0.0",
-  "private": true,
-  "description": "Java Swing/AWT driver for Ottie: an agent loaded into apps Ottie launches (PH2-T10; the driver plugin lands in PH2-T11)",
+  "description": "Java Swing/AWT driver for Ottie: drives apps through an agent loaded into the apps Ottie launches, on every OS",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -14,7 +13,44 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run src/normalise.test.ts src/provider.test.ts",
     "build:agent": "node scripts/build-agent.mjs",
-    "test:java": "node scripts/test-agent.mjs"
+    "test:java": "node scripts/test-agent.mjs",
+    "test:tck-java": "vitest run src/tck.java.test.ts"
+  },
+  "keywords": [
+    "ottie",
+    "ottie-plugin",
+    "ottie-driver",
+    "java",
+    "swing",
+    "awt",
+    "desktop",
+    "rpa",
+    "automation"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "!dist/test-fixtures",
+    "README.md"
+  ],
+  "dependencies": {
+    "@ottie-ai/imaging": "workspace:*",
+    "@ottie-ai/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@ottie-ai/locators": "workspace:*",
+    "@ottie-ai/provider-tck": "workspace:*"
   }
 }

@@ -5,9 +5,9 @@
 // following the manual install run it themselves.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { resolvePluginPackage } from "../plugins.js";
 
@@ -38,6 +38,19 @@ export interface DoctorProbes {
   pythonSdk(): string | undefined;
   /** Node.js releases (nodejs.org/dist/index.json), `undefined` when offline or not asked (`--offline`). */
   nodeReleases(): Promise<readonly NodeRelease[] | undefined>;
+  /**
+   * Java runtimes found from `JAVA_HOME` and `java` on the `PATH`, read from their `release` files. Java is never
+   * run: doctor must not start a JVM on the machine (PH2-T11).
+   */
+  javaRuntimes(): readonly JavaRuntime[];
+}
+
+/** A Java runtime doctor found without running it. */
+export interface JavaRuntime {
+  readonly source: "JAVA_HOME" | "PATH";
+  readonly path: string;
+  /** `JAVA_VERSION` from the runtime's `release` file; `undefined` when there is none (such as a launcher stub). */
+  readonly version?: string;
 }
 
 /** One entry of nodejs.org/dist/index.json: `security` is true for releases that fix vulnerabilities. */
@@ -78,6 +91,7 @@ export function nodeSatisfies(version: string, min: readonly [number, number] = 
 
 const WEB = "@ottie-ai/provider-playwright";
 const DESKTOP = "@ottie-ai/provider-agent-desktop";
+const JAVA = "@ottie-ai/provider-java";
 
 /** Runs every check. A `fail` means something required is missing (doctor exits non-zero). */
 export async function runDoctor(p: DoctorProbes): Promise<DoctorCheck[]> {
@@ -192,6 +206,33 @@ export async function runDoctor(p: DoctorProbes): Promise<DoctorCheck[]> {
     });
   }
 
+  const java = p.resolvePackage(JAVA);
+  checks.push({
+    id: "java-driver",
+    title: "Java driver",
+    status: java ? "ok" : "skip",
+    detail: java ? `${JAVA} found` : `${JAVA} not installed (only needed for Java Swing and AWT apps)`,
+    ...(java ? {} : { fix: `npm install -g ${JAVA}` }),
+  });
+  if (java) {
+    const runtimes = p.javaRuntimes();
+    const known = runtimes.filter((r) => r.version !== undefined);
+    checks.push({
+      id: "java-runtime",
+      title: "Java runtimes",
+      status: known.length > 0 ? "ok" : "skip",
+      detail:
+        runtimes.length > 0
+          ? runtimes
+              .map((r) => `${r.source}: ${r.version ? `Java ${r.version}` : "version unknown"} (${r.path})`)
+              .join("; ")
+          : "none found from JAVA_HOME or the PATH (fine when the app brings its own runtime)",
+      ...(known.length > 0
+        ? {}
+        : { fix: "Set javaHome in the launch options, or JAVA_HOME, to the Java 8 or later runtime the app uses" }),
+    });
+  }
+
   const python = p.pythonSdk();
   checks.push({
     id: "python-sdk",
@@ -292,6 +333,7 @@ export function machineProbes(
         return undefined;
       }
     },
+    javaRuntimes: () => findJavaRuntimes(process.env, process.platform),
     pythonSdk() {
       for (const python of process.platform === "win32" ? ["python", "py"] : ["python3", "python"]) {
         try {
@@ -307,4 +349,42 @@ export function machineProbes(
       return undefined;
     },
   };
+}
+
+/** Reads `JAVA_VERSION` from a runtime's `release` file, without running Java. */
+function releaseVersion(home: string): string | undefined {
+  try {
+    return /^JAVA_VERSION="?([^"\n]+)"?/m.exec(readFileSync(join(home, "release"), "utf8"))?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
+/** @internal Java runtimes from `JAVA_HOME` and the `PATH`, read from disk only. Exported for tests. */
+export function findJavaRuntimes(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): JavaRuntime[] {
+  const found: JavaRuntime[] = [];
+  const seen = new Set<string>();
+  const add = (source: JavaRuntime["source"], home: string, path: string) => {
+    const version = releaseVersion(home);
+    const key = version ? home : path;
+    if (seen.has(key)) return;
+    seen.add(key);
+    found.push({ source, path: version ? home : path, ...(version ? { version } : {}) });
+  };
+  const javaHome = env["JAVA_HOME"];
+  if (javaHome) add("JAVA_HOME", javaHome, javaHome);
+  const exe = platform === "win32" ? "java.exe" : "java";
+  for (const dir of (env["PATH"] ?? "").split(delimiter).filter(Boolean)) {
+    const candidate = join(dir, exe);
+    if (!existsSync(candidate)) continue;
+    let real = candidate;
+    try {
+      real = realpathSync(candidate);
+    } catch {
+      // keep the path as found
+    }
+    add("PATH", dirname(dirname(real)), candidate);
+    break; // the first java on the PATH is the one a launch would use
+  }
+  return found;
 }

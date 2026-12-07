@@ -69,7 +69,8 @@ public final class SwingFixture {
     // ---- form
     JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
     form.setBorder(BorderFactory.createTitledBorder("Invoice"));
-    final JTextField invoice = new JTextField(12);
+    final JTextField[] invoiceHolder = {new JTextField(12)};
+    final JTextField invoice = invoiceHolder[0];
     final JTextField amount = new JTextField(12);
     if (movedFields) {
       field(form, "Amount", "amount", amount);
@@ -101,7 +102,7 @@ public final class SwingFixture {
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
             status.setText(
-                "Submitted " + invoice.getText() + " for " + amount.getText() + " " + currency.getSelectedItem()
+                "Submitted " + invoiceHolder[0].getText() + " for " + amount.getText() + " " + currency.getSelectedItem()
                     + (urgent.isSelected() ? " (urgent)" : ""));
           }
         });
@@ -132,8 +133,33 @@ public final class SwingFixture {
           }
         });
 
+    // Replaces the invoice field with a new component in the same place: refs to the old one become stale.
+    final JPanel formRef = form;
+    final String invoiceName = renamedComponents ? "invoiceNo" : "invoiceNumber";
+    JButton reload = new JButton("Reload form");
+    reload.setName("reload");
+    reload.addActionListener(
+        new ActionListener() {
+          public void actionPerformed(ActionEvent e) {
+            JTextField old = invoiceHolder[0];
+            int index = formRef.getComponentZOrder(old);
+            JTextField fresh = new JTextField(12);
+            fresh.setName(invoiceName);
+            for (Component c : formRef.getComponents()) {
+              if (c instanceof JLabel && ((JLabel) c).getLabelFor() == old) ((JLabel) c).setLabelFor(fresh);
+            }
+            formRef.remove(old);
+            formRef.add(fresh, index);
+            invoiceHolder[0] = fresh;
+            formRef.revalidate();
+            formRef.repaint();
+            status.setText("Reloaded");
+          }
+        });
+
     JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
     buttons.add(submit);
+    buttons.add(reload);
     buttons.add(confirm);
     buttons.add(status);
     buttons.add(selection);

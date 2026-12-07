@@ -1,7 +1,8 @@
 name: java-provider
 
 # PH2-T10 (#212): builds the Ottie Java agent and the Swing fixture, and runs the agent's end-to-end tests under
-# Xvfb on Temurin 8, 11, 17, 21 and 25, plus JAVA_TOOL_OPTIONS injection into jpackage launchers. Linux only on
+# Xvfb on Temurin 8, 11, 17, 21 and 25, plus JAVA_TOOL_OPTIONS injection into jpackage launchers. PH2-T11 (#213):
+# the driver (@ottie-ai/provider-java) passes the provider TCK against the real agent on each of those JDKs too. Linux only on
 # pull requests, with a timeout, concurrency and paths filters (CI budget); all JDKs run in one job, so minutes are
 # rounded up once. The Windows job is by hand, with the maintainer's approval for the run.
 
@@ -16,6 +17,10 @@ on:
     paths:
       - "plugins/provider-java/**"
       - "fixtures/java-swing/**"
+      - "packages/protocol/src/**"
+      - "packages/provider-tck/src/**"
+      - "packages/locators/src/**"
+      - "packages/imaging/src/**"
       - ".github/workflows/java-provider.yml"
 
 permissions:
@@ -28,12 +33,16 @@ concurrency:
 jobs:
   linux:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: pnpm
+      - name: Install and build the driver and what it depends on
+        run: pnpm install --frozen-lockfile && pnpm --filter "@ottie-ai/provider-java..." build
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -60,6 +69,22 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+      - name: Driver TCK against the real agent on each JDK (PH2-T11)
+        if: always()
+        working-directory: plugins/provider-java
+        run: |
+          status=0
+          for v in 8 11 17 21 25; do
+            var="JAVA_HOME_${v}_X64"; home="${!var}"
+            echo "::group::Temurin $v ($home)"
+            OTTIE_JAVA_HOME="$home" xvfb-run -a pnpm test:tck-java || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+      - name: Driver TCK through a jpackage launcher (JAVA_TOOL_OPTIONS)
+        if: always()
+        working-directory: plugins/provider-java
+        run: OTTIE_JAVA_HOME="$JAVA_HOME" OTTIE_JAVA_LAUNCHER="$PWD/../../fixtures/java-swing/dist/images/SwingFixture/bin/SwingFixture" xvfb-run -a pnpm test:tck-java
       - name: JAVA_TOOL_OPTIONS into a jpackage launcher (default runtime)
         if: always()
         working-directory: plugins/provider-java

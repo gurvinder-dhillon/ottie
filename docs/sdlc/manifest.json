@@ -87,6 +87,7 @@
     "guides": [
       "guides/web.md",
       "guides/desktop.md",
+      "guides/java.md",
       "guides/apis-and-data.md",
       "guides/secrets.md",
       "guides/testing.md",
