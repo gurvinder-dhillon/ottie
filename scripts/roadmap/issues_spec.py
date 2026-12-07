@@ -975,6 +975,24 @@ add(
 )
 
 
+add(
+    "PH1-T45",
+    None,
+    "1",
+    "Coding agents: MCP setup for each agent, and installable agent skills",
+    "CAP-01 · ADR-006",
+    ["docs", "mcp"],
+    "Ottie is written by coding agents, so connecting one must be copy-paste and the agent must know how to write a correct flow. Many projects now ship Agent Skills (agentskills.io) installable with `npx skills add`; Ottie should too, and they must work in agents without MCP (pi) through the CLI.",
+    [
+        "Docs: a Coding agents section with an overview and walkthrough, the MCP server's options, allow-list and tools, and the exact config for Claude Code, Codex, Cursor, VS Code, GitHub Copilot CLI, opencode, Gemini CLI and Antigravity.",
+        "Agent skills in `skills/` (agentskills.io format): set up Ottie, write a flow (TypeScript and Python), fix a failed run; installable with `npx skills add gurvinder-dhillon/ottie`.",
+        "The MCP `run` tool is held to the session allow-list, like `retry_run` (Threat Model T2), so the docs' default-deny promise is true.",
+        "Tests: every skill passes the spec; its TypeScript flows typecheck against the SDK; every MCP config on the page starts the server, lists its tools and enforces its allow-list; the skill and the docs page carry the same configs.",
+    ],
+    "Link the PR, the CI run of the skills check, and the docs pages.",
+    deps=["PH1-T20", "PH0-T15"],
+)
+
 # ---------------- Phases 2-4 (epics) ----------------
 add(
     "PH1-T24",

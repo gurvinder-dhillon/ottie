@@ -1,0 +1,258 @@
+---
+title: "MCP server"
+---
+
+# MCP server
+
+Ottie's MCP server lets your coding agent look at real pages and apps, try steps, run flows and repair failed runs, through five tools. It is a stdio server, started by the agent:
+
+```bash
+npx -y @ottie-ai/mcp@latest --allow-origin https://portal.example.com
+```
+
+::: tip You will learn
+
+- how to connect the server to your agent: Claude Code, Codex, Cursor, VS Code, Copilot CLI, opencode, Gemini CLI or Antigravity;
+- how the allow-list keeps the agent on the sites and apps you chose;
+- what each tool does, and what it never does.
+  :::
+
+## Options
+
+| Option                    | What it does                                                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--allow-origin <origin>` | a web origin the agent may open, such as `https://portal.example.com` or `http://127.0.0.1:3000`. Repeat it for more. Only `http` and `https`; the path is ignored. |
+| `--allow-app <app>`       | a desktop app the agent may launch, by name or bundle id (`TextEdit`, `com.example.ERP`). Repeat it for more.                                                       |
+| `--cwd <folder>`          | the Ottie project: its `ottie.config.json` (plugins, secrets) and its journal `.ottie/journal.db`. Default: the folder the agent starts the server in.              |
+| `--db <path>`             | a different journal file.                                                                                                                                           |
+
+::: warning The allow-list is default-deny
+With no `--allow-origin` or `--allow-app`, the server can open nothing. Every tool that opens a page or launches an app checks the allow-list first, including flows started with `run` and `retry_run`. The agent cannot widen the list: only you can, by editing its config. Desktop apps are always launched fresh, never attached to, and closed afterwards.
+:::
+
+## Connect your agent
+
+Put the config in the project when the agent supports it. The allow-list is then reviewed and versioned with your flows. Replace the example origin with yours.
+
+### Claude Code
+
+```bash
+claude mcp add ottie --scope project -- npx -y @ottie-ai/mcp@latest --allow-origin https://portal.example.com
+```
+
+This writes `.mcp.json` in the project:
+
+```json
+{
+  "mcpServers": {
+    "ottie": {
+      "command": "npx",
+      "args": ["-y", "@ottie-ai/mcp@latest", "--allow-origin", "https://portal.example.com"]
+    }
+  }
+}
+```
+
+### Codex
+
+```bash
+codex mcp add ottie -- npx -y @ottie-ai/mcp@latest --cwd /path/to/project --allow-origin https://portal.example.com
+```
+
+Or in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.ottie]
+command = "npx"
+args = ["-y", "@ottie-ai/mcp@latest", "--cwd", "/path/to/project", "--allow-origin", "https://portal.example.com"]
+```
+
+### Cursor
+
+`.cursor/mcp.json` in the project:
+
+```json
+{
+  "mcpServers": {
+    "ottie": {
+      "command": "npx",
+      "args": ["-y", "@ottie-ai/mcp@latest", "--allow-origin", "https://portal.example.com"]
+    }
+  }
+}
+```
+
+### VS Code (GitHub Copilot agent mode)
+
+`.vscode/mcp.json` in the project:
+
+```json
+{
+  "servers": {
+    "ottie": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@ottie-ai/mcp@latest",
+        "--cwd",
+        "${workspaceFolder}",
+        "--allow-origin",
+        "https://portal.example.com"
+      ]
+    }
+  }
+}
+```
+
+### GitHub Copilot CLI
+
+`~/.copilot/mcp-config.json`:
+
+```json
+{
+  "mcpServers": {
+    "ottie": {
+      "type": "local",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@ottie-ai/mcp@latest",
+        "--cwd",
+        "/path/to/project",
+        "--allow-origin",
+        "https://portal.example.com"
+      ],
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+### opencode
+
+`opencode.json` in the project:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "ottie": {
+      "type": "local",
+      "command": ["npx", "-y", "@ottie-ai/mcp@latest", "--allow-origin", "https://portal.example.com"],
+      "enabled": true
+    }
+  }
+}
+```
+
+### Gemini CLI
+
+`.gemini/settings.json` in the project:
+
+```json
+{
+  "mcpServers": {
+    "ottie": {
+      "command": "npx",
+      "args": ["-y", "@ottie-ai/mcp@latest", "--allow-origin", "https://portal.example.com"]
+    }
+  }
+}
+```
+
+### Google Antigravity
+
+`.agents/mcp_config.json` in the project:
+
+```json
+{
+  "mcpServers": {
+    "ottie": {
+      "command": "npx",
+      "args": ["-y", "@ottie-ai/mcp@latest", "--allow-origin", "https://portal.example.com"]
+    }
+  }
+}
+```
+
+### pi, and agents without MCP
+
+pi has no MCP by design. Install [Ottie's skills](./skills.md) (`npx skills add gurvinder-dhillon/ottie`), and the agent works through the CLI instead: `ottie run … --json`, `ottie fix <run-id> --json`, `ottie fix <run-id> --flow <file> --retry`. The CLI has no allow-list, so it runs only the flows the agent wrote. Review them before running them against real systems.
+
+Restart or reload the agent, then check that it lists Ottie's five tools. In Claude Code, run `/mcp`.
+
+::: info Before the first alpha is on npm
+`npx -y @ottie-ai/mcp@latest` needs the published package. Until then, [build from source](../getting-started/installation.md#from-source) and use `"command": "node"` with `"args": ["/path/to/ottie/packages/mcp/dist/bin.js", "--allow-origin", "…"]`.
+:::
+
+## Tools
+
+### `snapshot`
+
+A compact accessibility snapshot of a page or app, with short refs (`e1`, `e2`, …) the agent can point at. It is framed as untrusted data, so text on a page is never read as instructions.
+
+| Argument               |                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------- |
+| `url`                  | an allowed URL to open (or to navigate to, with `targetId`)                      |
+| `app`, `appName`       | an allowed desktop app to launch, and its display name when `app` is a bundle id |
+| `targetId`             | a page or app opened earlier in this session                                     |
+| `skeleton`             | `true` for a shallow outline with the size of each branch, for large screens     |
+| `rootRef`              | a ref to drill into (`e3`)                                                       |
+| `maxDepth`, `maxNodes` | limits on the tree                                                               |
+
+### `try_step`
+
+Tries one action on a page or app, **without journaling it**: the agent's way to check a selector before writing it into a flow. It really acts, so a click on "Submit" submits.
+
+| Argument            |                                                                                                                 |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `targetId`          | from `snapshot`                                                                                                 |
+| `action`            | `click`, `fill`, `type`, `press`, `select`, `check`, `hover`, `focus` or `read`                                 |
+| `selector` or `ref` | an [Ottie selector](../concepts/targets-and-locators.md), or a ref from the latest snapshot                     |
+| `value`             | what to fill, type or select. A secret is passed as `{ "$secret": "NAME" }`, and only the driver sees its value |
+| `key`               | for `press`                                                                                                     |
+| `checked`           | for `check`                                                                                                     |
+| `property`          | for `read`: `text`, `value`, `name` or `checked`                                                                |
+| `timeoutMs`         | how long to wait for the element                                                                                |
+
+### `run`
+
+Runs a flow through the durable runtime, under the allow-list, and returns the outcome, the summary (with `model_calls`) and the events. Secrets are masked in everything it returns.
+
+| Argument     |                                                   |
+| ------------ | ------------------------------------------------- |
+| `flowFile`   | the flow's file, relative to the project          |
+| `input`      | the flow's input, as JSON                         |
+| `runId`      | a run id; pass an existing one to resume that run |
+| `exportName` | a named export, when the file has several flows   |
+
+### `diagnose_run`
+
+Explains a failed run: the failed step and action, the flow's `file:line:column`, the failing screen from the trace, ranked candidate selectors, heals that were skipped, and hints. It is the same diagnosis as `ottie fix <run-id> --json`.
+
+| Argument |                                      |
+| -------- | ------------------------------------ |
+| `run_id` | the failed run                       |
+| `flow`   | the flow's file, to use its lockfile |
+
+### `retry_run`
+
+Re-runs a failed run after the agent patched the flow: the same run id and its original input, under the allow-list. Completed steps replay from the journal instead of running again.
+
+| Argument     |                         |
+| ------------ | ----------------------- |
+| `run_id`     | the failed run          |
+| `flow`       | the patched flow's file |
+| `exportName` | a named export          |
+
+### What the server never does
+
+- **Write the lockfile.** Accepting a heal is a reviewed change you make with `ottie fix <run-id> --flow <file> --apply-heals`, not something an agent does on its own.
+- **Reveal a secret.** Flows and `try_step` pass references; values are masked in every result.
+- **Open anything off the allow-list,** or attach to an app it did not launch.
+
+## Next steps
+
+- [Agent skills](./skills.md): teach your agent how to write and fix Ottie flows.
+- [Write a flow with your agent](./index.md#write-a-flow-with-your-agent): a walkthrough.

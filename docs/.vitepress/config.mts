@@ -1,6 +1,6 @@
 import { withMermaid } from "vitepress-plugin-mermaid";
 
-// Two audiences, two sidebars: people who use Ottie (Getting started, Concepts, Guides, Reference) and people who
+// Two audiences, two sidebars: people who use Ottie (Getting started, Concepts, Coding agents, Guides, Reference) and people who
 // build it (Project: strategy, architecture, ADRs, delivery). check-docs.mjs reads every `link:` in these lists.
 
 const docsSidebar = [
@@ -22,6 +22,14 @@ const docsSidebar = [
       { text: "Healing and lockfiles", link: "/concepts/healing" },
       { text: "Runs and traces", link: "/concepts/runs-and-traces" },
       { text: "Plugins and configuration", link: "/concepts/plugins-and-configuration" },
+    ],
+  },
+  {
+    text: "Coding agents",
+    items: [
+      { text: "Ottie and coding agents", link: "/agents/" },
+      { text: "MCP server", link: "/agents/mcp" },
+      { text: "Agent skills", link: "/agents/skills" },
     ],
   },
   {
@@ -108,6 +116,7 @@ export default withMermaid({
     },
     nav: [
       { text: "Docs", link: "/getting-started/introduction", activeMatch: "^/(getting-started|concepts)/" },
+      { text: "Coding agents", link: "/agents/", activeMatch: "^/agents/" },
       { text: "Guides", link: "/guides/from-playwright", activeMatch: "^/guides/" },
       { text: "Reference", link: "/reference/sdk", activeMatch: "^/reference/" },
       { text: "Project", link: "/project/", activeMatch: "^/(project|strategy|product|architecture|sdlc|research)/" },

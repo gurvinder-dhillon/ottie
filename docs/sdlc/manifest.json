@@ -30,6 +30,11 @@
       "concepts/runs-and-traces.md",
       "concepts/plugins-and-configuration.md"
     ],
+    "agents": [
+      "agents/index.md",
+      "agents/mcp.md",
+      "agents/skills.md"
+    ],
     "project": [
       "project/index.md"
     ],

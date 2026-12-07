@@ -43,6 +43,7 @@ fixtures/   The web fixture (with UI mutations for healing tests) and the macOS 
 examples/   Tested examples. greetings-pack and notes-driver are generated from the create-ottie templates: edit
             the template, never the example (`pnpm check:templates`). The others (exit suites, orchestrators,
             python-plugin) are written by hand.
+skills/     Agent skills (agentskills.io) for Ottie users' coding agents: `npx skills add gurvinder-dhillon/ottie`
 docs/       VitePress documentation site (Markdown; sidebar in docs/.vitepress/config.mts)
 scripts/    Repository tooling: check-docs, check-packages, e2e-create, and roadmap/ (issues and roadmap generator)
 spikes/     Time-boxed, reproducible experiments for gate spikes; not product code (see below)
