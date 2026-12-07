@@ -1,0 +1,2 @@
+Premain-Class: dev.ottie.javaagent.Agent
+Agent-Class: dev.ottie.javaagent.Agent
