@@ -40,8 +40,26 @@ Each run writes `results/<label>.json`, uploads the results and screenshots of t
 
 ## Results
 
-_Pending the first CI run._
+From the CI run on [#211](https://github.com/gurvinder-dhillon/ottie/pull/211) ([run 47924337733](https://github.com/gurvinder-dhillon/ottie/actions/runs/47924337733)), ubuntu under Xvfb. Every check passed. The JSON for each run is in `results/`.
+
+| Run                                    | Java      | Checks                       | Snapshot (56 nodes) | Fill  | Click | Click opening a modal | Screenshot |
+| -------------------------------------- | --------- | ---------------------------- | ------------------- | ----- | ----- | --------------------- | ---------- |
+| `linux-temurin-8`                      | 1.8.0_514 | 20/20                        | 47 ms               | 7 ms  | 73 ms | 79 ms                 | 93 ms      |
+| `linux-temurin-11`                     | 11.0.33.1 | 20/20                        | 85 ms               | 64 ms | 73 ms | 87 ms                 | 293 ms     |
+| `linux-temurin-17`                     | 17.0.21.1 | 20/20                        | 99 ms               | 12 ms | 74 ms | 91 ms                 | 159 ms     |
+| `linux-temurin-21`                     | 21.0.13.1 | 20/20                        | 97 ms               | 9 ms  | 73 ms | 83 ms                 | 170 ms     |
+| `linux-temurin-25`                     | 25.0.5.1  | 20/20                        | 153 ms              | 7 ms  | 73 ms | 94 ms                 | 181 ms     |
+| `linux-jpackage` (`JAVA_TOOL_OPTIONS`) | 21.0.13.1 | 17/17                        | 92 ms               | 7 ms  | 74 ms | 82 ms                 | 69 ms      |
+| `linux-jpackage-no-instrument`         |           | 1/1 (expected start failure) |                     |       |       |                       |            |
+
+The click times include the about 70 ms that `JButton.doClick` holds the button pressed. Findings:
+
+- **The accessibility API is enough for standard Swing.** Fill (`AccessibleEditableText`), click (`AccessibleAction`), table and tree selection (`AccessibleSelection`) and expanding a node worked unchanged on every JDK. A custom renderer's text became the cell's name. No Swing-specific code was needed.
+- **Modal dialogs don't block.** A click that opens a modal dialog returned in under 100 ms. The dialog was listed, driven and closed, and the app carried on.
+- **Safety held on every JDK.** A password field's text was never returned. The secret was absent from the app's output, the agent logged only fixed messages, and nothing was written to the working folder or home. The agent refused a non-loopback address and stayed idle without a token. Ottie refused a wrong token, and the app kept running in all three cases.
+- **A runtime without `java.instrument` won't start with an agent.** A jpackage image built with only `java.desktop` exits at JVM startup with "Module java.instrument may be missing from runtime image". The default jpackage runtime includes the module. Ottie must detect this and tell the user how to fix it (rebuild the runtime with `--add-modules java.instrument`).
+- **Windows** is left to PH2-T05. The single budgeted Windows run is better spent on the real provider and its TCK (32-bit Java 8, 64-bit Java 21, a jpackage `.exe`) than on this spike. The by-hand job in the workflow is the starting point.
 
 ## Decision
 
-_Pending the results._
+**Go.** PH2-T05 builds `legacy.java` as a Java agent inside the app, recorded in ADR-006 section 12 and threat model T9. A Java Access Bridge sidecar becomes optional, for apps Ottie cannot launch. This spike is deleted in the PR that lands the provider, and its harness checks become the provider's tests.

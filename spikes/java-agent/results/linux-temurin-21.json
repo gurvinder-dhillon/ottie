@@ -1,0 +1,202 @@
+{
+  "spike": "G-S07",
+  "label": "linux-temurin-21",
+  "platform": "linux",
+  "startedAt": "2026-12-07T21:35:32.540Z",
+  "java": {
+    "version": "21.0.13.1",
+    "vendor": "Eclipse Adoptium",
+    "vm": "OpenJDK 64-Bit Server VM",
+    "arch": "amd64",
+    "os": "Linux"
+  },
+  "checks": [
+    {
+      "name": "agent connects over loopback and presents the one-time token",
+      "ok": true,
+      "detail": {
+        "agent": "0.0.0-g-s07",
+        "java": "21.0.13.1",
+        "vendor": "Eclipse Adoptium",
+        "arch": "amd64"
+      }
+    },
+    {
+      "name": "the app's main window is listed",
+      "ok": true,
+      "detail": "Ottie Swing Fixture"
+    },
+    {
+      "name": "the snapshot has role, accessible name, getName() and class for a text field",
+      "ok": true,
+      "detail": {
+        "role": "text",
+        "name": "Invoice number",
+        "componentName": "invoiceNumber",
+        "className": "javax.swing.JTextField",
+        "bounds": {
+          "x": 453,
+          "y": 65,
+          "width": 394,
+          "height": 19
+        }
+      }
+    },
+    {
+      "name": "fill sets text through the accessibility API, with no OS input",
+      "ok": true,
+      "detail": {
+        "via": "AccessibleEditableText",
+        "value": "INV-7"
+      }
+    },
+    {
+      "name": "a password field's text is never returned",
+      "ok": true,
+      "detail": {
+        "role": "password text",
+        "masked": true,
+        "value": null
+      }
+    },
+    {
+      "name": "click presses the button and the result can be read",
+      "ok": true,
+      "detail": {
+        "via": "AccessibleAction:click",
+        "status": "Submitted INV-7 for 12.50"
+      }
+    },
+    {
+      "name": "a custom-rendered table cell has the renderer's text as its name",
+      "ok": true,
+      "detail": "● OVERDUE"
+    },
+    {
+      "name": "select picks a table row",
+      "ok": true,
+      "detail": {
+        "via": "AccessibleSelection",
+        "selection": "Selected INV-2"
+      }
+    },
+    {
+      "name": "expand opens a collapsed tree node",
+      "ok": true,
+      "detail": {
+        "receivableStates": [
+          "enabled",
+          "focusable",
+          "visible",
+          "showing",
+          "expandable",
+          "collapsed"
+        ],
+        "expandVia": "AccessibleAction",
+        "globexFound": true,
+        "selectVia": "AccessibleSelection",
+        "selection": "Selected node Globex"
+      }
+    },
+    {
+      "name": "select picks a tree node",
+      "ok": true,
+      "detail": "Selected node Globex"
+    },
+    {
+      "name": "a click that opens a modal dialog returns, and the dialog is listed",
+      "ok": true,
+      "detail": {
+        "title": "Confirm submission",
+        "modal": true
+      }
+    },
+    {
+      "name": "the dialog's button closes it and the app continues",
+      "ok": true,
+      "detail": {
+        "dialogClosed": true,
+        "status": "Confirmed"
+      }
+    },
+    {
+      "name": "screenshot paints the app's own window to a PNG",
+      "ok": true,
+      "detail": {
+        "size": {
+          "width": 820,
+          "height": 560
+        },
+        "window": {
+          "width": 820,
+          "height": 560
+        },
+        "bytes": 10967
+      }
+    },
+    {
+      "name": "a stale ref fails with a clear error",
+      "ok": true,
+      "detail": "no visible window with id 999"
+    },
+    {
+      "name": "the app's output never contains the secret",
+      "ok": true
+    },
+    {
+      "name": "the agent logs only fixed messages (no field values)",
+      "ok": true,
+      "detail": [
+        "[ottie-java-agent] connected"
+      ]
+    },
+    {
+      "name": "the agent writes nothing to the app's working folder or home (beyond what the app writes without it)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "non-loopback address: the agent does not connect, says why, and the app keeps running",
+      "ok": true,
+      "detail": {
+        "alive": true,
+        "connected": false,
+        "log": [
+          "[ottie-java-agent] not started: IllegalArgumentException: refusing non-loopback address 10.0.0.1"
+        ]
+      }
+    },
+    {
+      "name": "missing token: the agent does not connect, says why, and the app keeps running",
+      "ok": true,
+      "detail": {
+        "alive": true,
+        "connected": false,
+        "log": [
+          "[ottie-java-agent] OTTIE_JAVA_AGENT_TOKEN is not set; the agent stays idle"
+        ]
+      }
+    },
+    {
+      "name": "wrong token: Ottie refuses the connection and the app keeps running",
+      "ok": true,
+      "detail": {
+        "rejected": true,
+        "alive": true
+      }
+    }
+  ],
+  "timingsMs": {
+    "snapshot": 97,
+    "fill": 9,
+    "click": 73,
+    "clickOpeningModal": 83,
+    "screenshot": 170
+  },
+  "notes": [
+    "Files the app writes without the agent: []"
+  ],
+  "nodeCount": 56,
+  "finishedAt": "2026-12-07T21:35:51.625Z",
+  "passed": true
+}

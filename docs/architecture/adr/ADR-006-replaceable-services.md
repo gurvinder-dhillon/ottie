@@ -155,3 +155,21 @@ The kernel gained an open service registry (named, versioned services; contract 
 The driver capability matrix (one feature per row, with the reference project, our status and the owning ticket) tracks what remains to build.
 :::
 
+## 12. Amendment: Java Swing/AWT Through a Java Agent Inside the App (maintainer decision, 2026-12-07)
+
+::: tip The Java driver is an agent Ottie loads into apps it launches; a Java Access Bridge sidecar is optional
+**Decision.** `legacy.java` (PH2-T05) drives Swing and AWT apps with a small first-party Java agent loaded into the app's own JVM, instead of the Windows-only Java Access Bridge sidecar planned in section 11. Ottie launches the app with `-javaagent`, or sets `JAVA_TOOL_OPTIONS` for apps started by a native launcher. The agent connects out to Ottie on the loopback interface with a one-time token, and reads and acts through Swing's accessibility API on the event thread.
+
+**Why we build it.** No maintained upstream drives Swing on every operating system, and agent-desktop has no Java Access Bridge support (its only Java issue, #838, is a Linux bug). Marathon (`jalian-systems/marathonv5`, Apache-2.0) proved the same approach but has been inactive since 2022, so it and AssertJ Swing are references, not dependencies.
+
+**Evidence (G-S07, #210).** On ubuntu CI under Xvfb, all 20 checks passed on Temurin 8, 11, 17, 21 and 25: the tree with role, accessible name, `getName()`, class and bounds; fill, click, table and tree selection, expanding a tree node, a modal dialog, and a screenshot painted by the app. No OS input was used. A password field's text was never returned, and nothing was written to disk. `JAVA_TOOL_OPTIONS` injection into a jpackage launcher passed 17 of 17 checks. The per-run results were committed with the spike's findings in [#215](https://github.com/gurvinder-dhillon/ottie/pull/215); the spike folder itself is deleted when PH2-T10 lands.
+
+**Consequences.**
+
+- **Every OS, tested cheaply.** One agent covers Windows, macOS and Linux, and its tests run on ubuntu CI. Windows is confirmed in a single budgeted run during PH2-T05.
+- **Only apps Ottie launches.** This is what AGENTS.md section 7 already requires. A Java Access Bridge sidecar, for apps Ottie cannot launch, becomes optional and later.
+- **Java 8 or later.** The agent is compiled with `--release 8`, and Java 6 and 7 apps need a separate build if a user asks.
+- **A runtime without `java.instrument` refuses to start with any agent.** A jlinked app runtime that leaves out the module fails at JVM startup, so Ottie must detect this and say how to fix it.
+- **Our code runs inside the automated app.** Threat model T9 covers this.
+:::
+
