@@ -162,7 +162,7 @@ The driver capability matrix (one feature per row, with the reference project, o
 
 **Why we build it.** No maintained upstream drives Swing on every operating system, and agent-desktop has no Java Access Bridge support (its only Java issue, #838, is a Linux bug). Marathon (`jalian-systems/marathonv5`, Apache-2.0) proved the same approach but has been inactive since 2022, so it and AssertJ Swing are references, not dependencies.
 
-**Evidence (G-S07, #210).** On ubuntu CI under Xvfb, all 20 checks passed on Temurin 8, 11, 17, 21 and 25: the tree with role, accessible name, `getName()`, class and bounds; fill, click, table and tree selection, expanding a tree node, a modal dialog, and a screenshot painted by the app. No OS input was used. A password field's text was never returned, and nothing was written to disk. `JAVA_TOOL_OPTIONS` injection into a jpackage launcher passed 17 of 17 checks. Results are in `spikes/java-agent/results/`.
+**Evidence (G-S07, #210).** On ubuntu CI under Xvfb, all 20 checks passed on Temurin 8, 11, 17, 21 and 25: the tree with role, accessible name, `getName()`, class and bounds; fill, click, table and tree selection, expanding a tree node, a modal dialog, and a screenshot painted by the app. No OS input was used. A password field's text was never returned, and nothing was written to disk. `JAVA_TOOL_OPTIONS` injection into a jpackage launcher passed 17 of 17 checks. The per-run results were committed with the spike's findings in [#215](https://github.com/gurvinder-dhillon/ottie/pull/215); the spike folder itself is deleted when PH2-T10 lands.
 
 **Consequences.**
 

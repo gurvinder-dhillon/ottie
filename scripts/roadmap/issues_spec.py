@@ -1423,7 +1423,7 @@ add(
     ["desktop"],
     "Turn the G-S07 spike into product code: the agent jar (Java 8 bytecode, no dependencies) in `plugins/provider-java/agent/`, and a Swing fixture in `fixtures/java-swing/` with mutation modes for healing tests, like the web fixture. Built and tested on ubuntu CI only; nothing Java runs on the maintainer's Mac.",
     [
-        "The agent from `spikes/java-agent` moves to `plugins/provider-java/agent/`, built with `javac --release 8` in CI. The built jar ships inside the npm package, with its checksum recorded; the release workflow builds it with a pinned JDK.",
+        "The agent from `spikes/java-agent` moves to `plugins/provider-java/agent/`, built with `javac --release 8 -Werror` in CI only (not part of `pnpm build`), with its SHA-256 recorded beside the jar.",
         "The protocol gains what the provider needs: a node's `role`, `name`, `value`, `states`, `bounds`, `actions`, `componentName` and `className`; `windows`, `snapshot`, `read`, `click`, `fill`, `select`, `expand`, `screenshot`, `wait`; errors with stable codes. A protocol version is exchanged in the hello.",
         "`fixtures/java-swing/`: the spike's controls plus a combo box, a check box, tabs and a menu, and mutation modes (renamed labels, moved fields, a changed component name) selected by an argument.",
         "Every check from the G-S07 harness becomes an automated test, run on Temurin 8, 11, 17, 21 and 25 in one ubuntu job, including the refusals, password masking and no files written.",
@@ -1441,6 +1441,7 @@ add(
     ["desktop", "plugins"],
     "`@ottie-ai/provider-java`: a driver plugin that launches a Java app with the agent and maps its tree onto Ottie's snapshot, so locators, `ctx.desktop`, traces and the Python SDK work unchanged.",
     [
+        "The package becomes publishable: the agent jar ships inside it with its checksum, and the release workflow builds the jar with a pinned JDK.",
         "`ctx.desktop.launch()` starts a Java app from a jar, a class path or a native launcher (through `JAVA_TOOL_OPTIONS`). Ottie listens on loopback with a one-time token, waits for the agent's hello, and closes the app in `finally`.",
         "The agent's tree maps onto the protocol snapshot, so existing locators (`role=button[name='Submit']`, `id=` from `getName()`) resolve. Actions use the agent, never OS input.",
         "The driver passes the provider TCK unchanged on Linux CI across Java 8 to 25.",
