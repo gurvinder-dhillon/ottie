@@ -1384,15 +1384,35 @@ epic(
     "Record human web and desktop actions into idiomatic TypeScript or Python plus lockfile.",
     "Recorded fixture sessions produce code that passes its own tests.",
 )
+add(
+    "G-S07",
+    None,
+    "2",
+    "Spike: a Java agent inside the app as the Swing/AWT driver",
+    "ADR-006 · CAP-14",
+    ["desktop"],
+    "Decide whether PH2-T05 drives Java Swing/AWT apps with a small Java agent loaded into the app's own JVM (`-javaagent`, or `JAVA_TOOL_OPTIONS` for native launchers) instead of a Windows-only Java Access Bridge sidecar. The agent reads the Swing tree and acts on Swing's event thread, so it needs no real input, works on every OS and is testable on ubuntu CI. It only reaches apps Ottie launches, which AGENTS.md section 7 already requires. Runs on Linux CI only: nothing Java runs on the maintainer's Mac.",
+    [
+        "`spikes/java-agent/`: a zero-dependency agent jar compiled with `--release 8`, and a minimal Swing app (text fields, a button, a table, a tree, a modal dialog, a custom-rendered cell).",
+        "On ubuntu CI under Xvfb, with the app launched with the agent on Temurin 8, 11, 17, 21 and 25 in one job: the agent returns the component tree (role, name, `getName()`, class, bounds, state) over a local socket authenticated with a one-time token; fills the fields and clicks the button through Swing (no OS input); reads the result; selects a table row and a tree node; handles the modal dialog; paints the app's own window to a PNG.",
+        "The same works with the agent injected through `JAVA_TOOL_OPTIONS` into an app started from a jpackage native launcher.",
+        "The agent never opens a non-loopback socket, refuses a wrong token, writes nothing to disk and logs no field values.",
+        "Results committed as JSON in `spikes/java-agent/results/`; the decision, the reason for building our own (no maintained upstream drives Swing on every OS; agent-desktop has no Java Access Bridge support) and the threat model addition are recorded in ADR-006 and `docs/architecture/threat-model.md`.",
+        "Windows: at most one hosted run, triggered by the maintainer, confirms a 32-bit Java 8 and a 64-bit Java 21 on Windows, or the reason it is not needed is recorded.",
+    ],
+    "Link the Linux CI run with the per-JDK results and the merged PR with the ADR and threat model updates.",
+    kind="spike",
+)
 epic(
     "PH2-T05",
     None,
     "2",
-    "Java Swing/AWT provider (Java Access Bridge sidecar)",
+    "Java Swing/AWT provider (Java agent inside the app)",
     "CAP-14",
     ["desktop"],
-    "Automate legacy Java apps with a 32/64-bit Access Bridge sidecar.",
-    "Java Swing fixture passes the TCK in a budgeted Windows run.",
+    "Automate Java Swing/AWT apps on every OS through a Java agent Ottie loads into apps it launches (decided by G-S07), with locators, healing, the lockfile and traces unchanged. Java 8 or later. A Java Access Bridge sidecar for apps Ottie cannot launch is optional and later.",
+    "A Swing fixture passes the provider TCK on Linux CI across Java 8 to 25; a flow against Apache JMeter is healed across two JMeter releases; one budgeted Windows run confirms Windows.",
+    comment="Rescoped after G-S07: a Java agent inside the app replaces the Windows-only Access Bridge sidecar as the primary design.",
 )
 epic(
     "PH2-T06",
@@ -1715,6 +1735,24 @@ _pyjab = (
     "adapt",
     "WindowsAccessBridge DLL bindings and traversal; earlier versions are GPLv2, adapt only from v1.6.0",
 )
+_marathon = (
+    "jalian-systems/marathonv5",
+    "Apache-2.0",
+    "adapt",
+    "Java agent driver for Swing and JavaFX with a JSON wire protocol; component resolution and event-thread actions (inactive since 2022)",
+)
+_assertj_swing = (
+    "assertj/assertj-swing",
+    "Apache-2.0",
+    "adapt",
+    "Swing component finders, matchers and event-thread-safe actions",
+)
+_jab_explorer = (
+    "google/access-bridge-explorer",
+    "Apache-2.0",
+    "study",
+    "Java Access Bridge tree and actions on Windows, for the optional sidecar (archived)",
+)
 _adk = ("google/adk-python", "Apache-2.0", "study", "BaseAgent composition of deterministic flows and LLM agents")
 _steel = ("steel-dev/steel-browser", "Apache-2.0", "depend", "browser sandbox pool with persistent sessions")
 _pw_py = (
@@ -1766,7 +1804,8 @@ REFS = {
             "event capture for recording human actions",
         )
     ],
-    "PH2-T05": [_pyjab],
+    "PH2-T05": [_marathon, _assertj_swing, _pyjab],
+    "G-S07": [_marathon, _assertj_swing, _jab_explorer],
     "PH2-T07": [_platyn_xpath],
     "PH3-T01": [_pi_durable],
     "PH4-T01": [_temporal],
