@@ -53,7 +53,7 @@ function install(args, { path, env = {} } = {}) {
 }
 
 test("--help and an unknown option", () => {
-  const s = stubs({ nodeVersion: "22.13.0" });
+  const s = stubs({ nodeVersion: "22.18.0" });
   try {
     assert.equal(install(["--help"], { path: s.dir }).code, 0);
     const bad = install(["--frobnicate"], { path: s.dir });
@@ -69,7 +69,7 @@ test("without Node.js and without a package manager: says what to install, insta
   try {
     const r = install([], { path: s.dir });
     assert.equal(r.code, 1);
-    assert.match(r.out, /needs Node\.js 22\.13 or later/);
+    assert.match(r.out, /needs Node\.js 22\.18 or later/);
     assert.match(r.out, /https:\/\/nodejs\.org/);
     assert.equal(r.created, false);
   } finally {
@@ -127,11 +127,11 @@ test("--yes --dry-run with Node.js missing: prints the Homebrew command and the 
 });
 
 test("--version, --with-chromium and --with-python in a dry run, with Node.js present", () => {
-  const s = stubs({ nodeVersion: "22.13.0" });
+  const s = stubs({ nodeVersion: "22.18.0" });
   try {
     const r = install(["--dry-run", "--version", "0.2.0-beta.3", "--with-chromium", "--with-python"], { path: s.dir });
     assert.equal(r.code, 0, r.out);
-    assert.match(r.out, /Node\.js 22\.13\.0 found/);
+    assert.match(r.out, /Node\.js 22\.18\.0 found/);
     assert.match(r.out, /ottie@0\.2\.0-beta\.3/);
     assert.match(r.out, /\$ .*\/lib\/ottie\/node_modules\/\.bin\/playwright install chromium/);
     // No active virtual environment: the SDK is never installed system-wide; the exact command is shown (PEP 440).
@@ -144,7 +144,7 @@ test("--version, --with-chromium and --with-python in a dry run, with Node.js pr
 });
 
 test("--from: installs every Ottie package in the folder; refuses an empty folder", () => {
-  const s = stubs({ nodeVersion: "22.13.0" });
+  const s = stubs({ nodeVersion: "22.18.0" });
   const empty = mkdtempSync(join(tmpdir(), "tw-install-empty-"));
   try {
     const r = install(["--from", empty], { path: s.dir });

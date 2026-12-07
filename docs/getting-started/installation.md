@@ -143,7 +143,7 @@ The script installs from npm, so it works once the alpha is released (PH1-T21), 
 
 What it does:
 
-1. **Node.js:** checks for 22.13 or later. If it is missing or too old, it shows the command for your package manager (`brew`, `apt-get`, `dnf`, or `winget` on Windows) and runs it only if you agree, or pass `--yes`. Piped with no terminal, it never assumes you agree.
+1. **Node.js:** checks for 22.18 or later. If it is missing or too old, it shows the command for your package manager (`brew`, `apt-get`, `dnf`, or `winget` on Windows) and runs it only if you agree, or pass `--yes`. Piped with no terminal, it never assumes you agree.
 2. **The CLI and the web driver:** installs them at a pinned version into one folder, `<prefix>/lib/ottie`, linked as `<prefix>/bin/ottie`. It never uses `sudo`: the prefix is npm's global folder if you can write to it, otherwise `~/.local` (on Windows, `%LOCALAPPDATA%\Ottie`). If that `bin` folder is not on your `PATH`, it prints the line that adds it, and changes nothing itself.
 3. **Optional:** Playwright's Chromium (`--with-chromium`, the version the web driver uses), and the Python SDK (`--with-python`) into your active virtual environment only. It never installs the SDK system-wide.
 4. **Check:** runs `ottie doctor`.

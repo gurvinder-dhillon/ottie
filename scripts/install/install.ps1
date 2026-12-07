@@ -4,7 +4,7 @@
 #   irm https://raw.githubusercontent.com/gurvinder-dhillon/ottie/main/scripts/install/install.ps1 | iex
 #   & ([scriptblock]::Create((irm .../install.ps1))) -WithChromium -DryRun
 #
-# The same steps as install.sh: check Node.js (22.13 or later; winget only with your consent), install the CLI and
+# The same steps as install.sh: check Node.js (22.18 or later; winget only with your consent), install the CLI and
 # the web driver into one folder without administrator rights (%LOCALAPPDATA%\Ottie by default), optionally
 # Chromium and the Python SDK (into the active virtual environment only), then run `ottie doctor`. Safe to run twice.
 # It changes nothing persistent: it prints the line that adds the folder to your PATH. To uninstall: remove the folder.
@@ -20,7 +20,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$NodeMin = [version]"22.13.0"
+$NodeMin = [version]"22.18.0"
 
 function Say([string]$Message) { Write-Host "ottie-install: $Message" }
 function Run([string]$File, [string[]]$Arguments) {

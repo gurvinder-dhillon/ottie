@@ -6,7 +6,7 @@
 #   curl -fsSL .../install.sh | sh -s -- --with-chromium --dry-run
 #
 # What it does, in order:
-#   1. checks Node.js (22.13 or later). If it is missing or too old, it shows the command for your package manager,
+#   1. checks Node.js (22.18 or later). If it is missing or too old, it shows the command for your package manager,
 #      and runs it only if you agree (or pass --yes);
 #   2. installs the Ottie CLI and the web driver with npm, at a pinned version, without sudo, into one folder
 #      (<prefix>/lib/ottie, linked as <prefix>/bin/ottie): npm's global prefix if you can write to it, else ~/.local;
@@ -20,7 +20,7 @@ set -eu
 
 OTTIE_VERSION="${OTTIE_VERSION:-0.1.0-alpha.1}" # pinned; updated for each release
 NODE_MIN_MAJOR=22
-NODE_MIN_MINOR=13
+NODE_MIN_MINOR=18
 
 dry_run=0
 assume_yes=0
