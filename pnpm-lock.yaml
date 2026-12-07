@@ -739,6 +739,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/provider-tck
 
+  plugins/provider-java: {}
+
   plugins/provider-playwright:
     dependencies:
       '@ottie-ai/imaging':

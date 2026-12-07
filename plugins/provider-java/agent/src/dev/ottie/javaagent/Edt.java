@@ -30,7 +30,7 @@ final class Edt {
       throw e;
     } catch (TimeoutException e) {
       task.cancel(false);
-      throw new TimeoutException("the Swing event thread did not answer within " + timeoutMs + " ms");
+      throw new AgentError(AgentError.TIMEOUT, "the Swing event thread did not answer within " + timeoutMs + " ms");
     }
   }
 

@@ -1,0 +1,137 @@
+name: java-provider
+
+# PH2-T10 (#212): builds the Ottie Java agent and the Swing fixture, and runs the agent's end-to-end tests under
+# Xvfb on Temurin 8, 11, 17, 21 and 25, plus JAVA_TOOL_OPTIONS injection into jpackage launchers. Linux only on
+# pull requests, with a timeout, concurrency and paths filters (CI budget); all JDKs run in one job, so minutes are
+# rounded up once. The Windows job is by hand, with the maintainer's approval for the run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: "Also run on Windows: 32-bit Java 8 and 64-bit Java 21 (2x minutes; needs the maintainer's approval)"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "plugins/provider-java/**"
+      - "fixtures/java-swing/**"
+      - ".github/workflows/java-provider.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: java-provider-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          # The last one listed is the default (JAVA_HOME): it builds the agent, the fixture and the jpackage images.
+          java-version: |
+            8
+            11
+            17
+            25
+            21
+      - name: Xvfb
+        run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+      - name: Build the agent (javac --release 8, -Werror) and the fixture with jpackage images
+        run: node plugins/provider-java/scripts/build-agent.mjs && node fixtures/java-swing/build.mjs --jpackage
+      - name: Agent end-to-end tests on each JDK
+        working-directory: plugins/provider-java
+        run: |
+          status=0
+          for v in 8 11 17 21 25; do
+            var="JAVA_HOME_${v}_X64"; home="${!var}"
+            echo "::group::Temurin $v ($home)"
+            xvfb-run -a node scripts/test-agent.mjs --java "$home/bin/java" --label "linux-temurin-$v" \
+              --out "results/linux-temurin-$v.json" --evidence evidence || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+      - name: JAVA_TOOL_OPTIONS into a jpackage launcher (default runtime)
+        if: always()
+        working-directory: plugins/provider-java
+        run: xvfb-run -a node scripts/test-agent.mjs --launcher ../../fixtures/java-swing/dist/images/SwingFixture/bin/SwingFixture --label linux-jpackage --out results/linux-jpackage.json
+      - name: A jpackage runtime without java.instrument refuses the agent at startup
+        if: always()
+        working-directory: plugins/provider-java
+        run: |
+          xvfb-run -a node scripts/test-agent.mjs --launcher ../../fixtures/java-swing/dist/images/SwingFixtureDesktopOnly/bin/SwingFixtureDesktopOnly \
+            --label linux-jpackage-no-instrument --expect-start-failure java.instrument --out results/linux-jpackage-no-instrument.json
+      - name: Summary
+        if: always()
+        working-directory: plugins/provider-java
+        run: |
+          {
+            echo "| Run | Java | Checks | Snapshot ms | Nodes |"
+            echo "|---|---|---|---|---|"
+            for f in results/*.json; do
+              node -e 'const r=require("./"+process.argv[1]);const ok=r.checks.filter(c=>c.ok).length;
+                console.log(`| ${r.label} | ${r.java?.version ?? "-"} | ${ok}/${r.checks.length} | ${r.timingsMs.snapshot ?? "-"} | ${r.nodeCount ?? "-"} |`)' "$f"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: java-provider-linux
+          path: |
+            plugins/provider-java/dist/
+            plugins/provider-java/results/
+            plugins/provider-java/evidence/
+          retention-days: 14
+
+  windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v5
+        id: java8x86
+        with:
+          distribution: temurin
+          java-version: "8"
+          architecture: x86
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build the agent and the fixture with jpackage images
+        run: node plugins/provider-java/scripts/build-agent.mjs && node fixtures/java-swing/build.mjs --jpackage
+      - name: 32-bit Temurin 8
+        working-directory: plugins/provider-java
+        run: node scripts/test-agent.mjs --java "${{ steps.java8x86.outputs.path }}/bin/java.exe" --label windows-temurin-8-x86 --out results/windows-temurin-8-x86.json --evidence evidence
+      - name: 64-bit Temurin 21
+        if: always()
+        working-directory: plugins/provider-java
+        run: node scripts/test-agent.mjs --java "$JAVA_HOME/bin/java.exe" --label windows-temurin-21-x64 --out results/windows-temurin-21-x64.json --evidence evidence
+      - name: JAVA_TOOL_OPTIONS into a jpackage .exe launcher
+        if: always()
+        working-directory: plugins/provider-java
+        run: node scripts/test-agent.mjs --launcher ../../fixtures/java-swing/dist/images/SwingFixture/SwingFixture.exe --label windows-jpackage --out results/windows-jpackage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: java-provider-windows
+          path: |
+            plugins/provider-java/results/
+            plugins/provider-java/evidence/
+          retention-days: 14
