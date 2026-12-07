@@ -10,7 +10,7 @@ import { definePlugin } from "@ottie-ai/protocol";
 import type { DefinedPlugin, DriverProvider, PluginFactory, SecretStoreProvider } from "@ottie-ai/protocol";
 import { createEnvSecretsPlugin } from "@ottie-ai/secrets-env";
 import { DEFAULT_JOURNAL_PATH, modelCallBudgetSetting, resolveEnvironmentProfile } from "./config.js";
-import { DriverNotInstalledError } from "./library.js";
+import { importDriverPackage } from "./library.js";
 import { loadConfiguredPlugins } from "./plugin-loader.js";
 import { createRuntime } from "./runtime.js";
 import type { Runtime } from "./runtime.js";
@@ -69,30 +69,17 @@ export interface LocalRuntime extends Runtime, AsyncDisposable {
   dispose(): Promise<void>;
 }
 
-const DEFAULT_DRIVER_PACKAGES = {
-  web: { module: "@ottie-ai/provider-playwright", options: { headless: true } },
-  desktop: { module: "@ottie-ai/provider-agent-desktop", options: {} },
-} as const;
+const DEFAULT_DRIVER_OPTIONS: Readonly<Record<string, Record<string, unknown>>> = { playwright: { headless: true } };
 
-async function loadOptionalDriverPlugin(kind: "web" | "desktop", kernel: OttieKernel): Promise<void> {
-  const { module: pkgName, options } = DEFAULT_DRIVER_PACKAGES[kind];
-  let mod: Record<string, unknown>;
-  try {
-    const specifier: string = pkgName;
-    mod = (await import(specifier)) as Record<string, unknown>;
-  } catch (error) {
-    if ((error as { code?: string }).code === "ERR_MODULE_NOT_FOUND") {
-      throw new DriverNotInstalledError(kind);
-    }
-    throw error;
-  }
+async function loadOptionalDriverPlugin(kind: "web" | "desktop", driverId: string, kernel: OttieKernel): Promise<void> {
+  const mod = await importDriverPackage(kind, driverId);
   const createPlugin = mod["createPlugin"] as PluginFactory | undefined;
   if (typeof createPlugin !== "function") {
-    throw new Error(`Driver package "${pkgName}" does not export createPlugin(context)`);
+    throw new Error(`Driver package for "${driverId}" does not export createPlugin(context)`);
   }
   const plugin = await createPlugin({
     secretResolver: kernel.createDriverSecretResolver(),
-    options,
+    options: DEFAULT_DRIVER_OPTIONS[driverId] ?? {},
   });
   await kernel.registerPlugin(plugin);
 }
@@ -146,15 +133,21 @@ export async function createLocalRuntime(options: LocalRuntimeOptions = {}): Pro
       await kernel.registerPlugin(journalExecutorPlugin({ path: journalPath }));
     }
 
-    const loading = new Map<"web" | "desktop", Promise<void>>();
+    const defaults = {
+      web: options.webDriver ?? "playwright",
+      desktop: options.desktopDriver ?? "provider-agent-desktop",
+    };
+    const loading = new Map<string, Promise<void>>();
     const ensureDriver = (kind: "web" | "desktop", driverId: string): Promise<void> => {
       if (kernel.getDriver(driverId)) return Promise.resolve();
-      const existing = loading.get(kind);
+      const existing = loading.get(driverId);
       if (existing) return existing;
 
       const task = (async () => {
         if (kernel.getDriver(driverId)) return;
-        const spec = options.drivers?.[kind];
+        // `drivers.web` / `drivers.desktop` configure the kind's default driver; another id (a launch's
+        // `driverId`) loads its first-party package.
+        const spec = driverId === defaults[kind] ? options.drivers?.[kind] : undefined;
         if (spec === false) return;
         if (typeof spec === "function") {
           const driver = await spec({ secretResolver: kernel.createDriverSecretResolver() });
@@ -165,12 +158,12 @@ export async function createLocalRuntime(options: LocalRuntimeOptions = {}): Pro
           await kernel.registerPlugin(definePlugin({ id: `local-${kind}`, provides: { driver: spec } }));
           return;
         }
-        await loadOptionalDriverPlugin(kind, kernel);
+        await loadOptionalDriverPlugin(kind, driverId, kernel);
       })();
 
-      loading.set(kind, task);
+      loading.set(driverId, task);
       return task.finally(() => {
-        if (!kernel.getDriver(driverId)) loading.delete(kind);
+        if (!kernel.getDriver(driverId)) loading.delete(driverId);
       });
     };
 

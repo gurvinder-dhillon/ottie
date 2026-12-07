@@ -73,6 +73,24 @@ describe("ottie kernel --stdio (PH1-T01)", () => {
     expect(replies[3]?.["error"]).toMatchObject({ data: { code: "TARGET_NOT_FOUND" } });
   });
 
+  it("launches with the desktop driver a launch names (PH2-T11)", async () => {
+    const replies = await exchange(await project(), [
+      rpc(1, "target/launchDesktop", {
+        app: "/apps/a.jar",
+        driverId: "provider-java",
+        driverOptions: { javaHome: "/j" },
+      }),
+      rpc(2, "target/launchDesktop", { app: "/apps/a.jar", driverOptions: "not an object" }),
+    ]);
+    expect(String((replies[0]?.["error"] as { message: string }).message)).toContain('"provider-java" driver');
+    expect(replies[1]?.["error"]).toMatchObject({ data: { code: "INVALID" } });
+    const empty = mkdtempSync(join(tmpdir(), "tw-kernel-library-"));
+    dirs.push(empty);
+    const [lib] = await exchange(empty, [rpc(1, "target/launchDesktop", { app: "x", driverId: "nope" })], true);
+    expect(lib?.["error"]).toMatchObject({ data: { code: "DRIVER_UNAVAILABLE" } });
+    expect(String((lib?.["error"] as { message: string }).message)).toContain('no desktop driver "nope"');
+  });
+
   it("library mode needs no project, loads drivers only on first use, and writes nothing in the working folder", async () => {
     const empty = mkdtempSync(join(tmpdir(), "tw-kernel-library-"));
     dirs.push(empty);
