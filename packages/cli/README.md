@@ -1,6 +1,6 @@
 # `ottie`
 
-Command line interface for local Ottie development (`init`, `run`, `runs`, `trace`, `fix`, `test`, `doctor`, `dev`), and the kernel the Python SDK runs on (`kernel --stdio`). See the [Install guide](../../docs/guides/install.md).
+Command line interface for local Ottie development (`init`, `run`, `runs`, `trace`, `fix`, `test`, `doctor`, `dev`), and the kernel the Python SDK runs on (`kernel --stdio`). See the [Install guide](../../docs/getting-started/installation.md).
 
 ## Commands
 
@@ -15,7 +15,7 @@ cd my-flows && npm test
 
 ### `ottie doctor [--json]`
 
-Checks the machine and the project, and prints the exact fix for anything missing: Node.js 22.13 or later (required), the project's `ottie.config.json` and its plugins (loaded against a scratch journal; nothing is written), the web driver and whether headless Chromium starts, the desktop driver and, on macOS, the Accessibility and Screen Recording permissions, and the Python SDK. It exits with 1 only when a required check fails.
+Checks the machine and the project, and prints the exact fix for anything missing: Node.js 22.18 or later (required), the project's `ottie.config.json` and its plugins (loaded against a scratch journal; nothing is written), the web driver and whether headless Chromium starts, the desktop driver and, on macOS, the Accessibility and Screen Recording permissions, and the Python SDK. It exits with 1 only when a required check fails.
 
 ```bash
 ottie doctor

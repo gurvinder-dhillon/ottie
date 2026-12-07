@@ -87,14 +87,16 @@ if (!existsSync(configPath)) {
   fail(".vitepress/config.mts", "VitePress config file is missing");
 } else {
   const configSrc = readFileSync(configPath, "utf8");
-  const sidebarMatch = /sidebar:\s*\[([\s\S]*?)\],\s*\n\s*outline:/.exec(configSrc);
-  const sidebarBlock = sidebarMatch ? sidebarMatch[1] : configSrc;
-  navPaths = [...sidebarBlock.matchAll(/link:\s*"([^"]+)"/g)].map((m) => linkToMdPath(m[1]));
+  // Every sidebar list (one array, or `const …Sidebar = [...]` lists keyed by path): all `link:` entries except the
+  // top bar (`nav:`), whose links repeat sidebar pages, and the social links.
+  const sidebarSrc = configSrc.replace(/\n\s*nav:\s*\[[\s\S]*?\n\s*\],/, "\n").replace(/socialLinks:\s*\[[^\]]*\]/, "");
+  navPaths = [...sidebarSrc.matchAll(/link:\s*"([^"]+)"/g)].map((m) => linkToMdPath(m[1]));
 
   for (const p of navPaths) {
     if (!mdFiles.includes(p)) fail(".vitepress/config.mts", `sidebar entry "${p}" does not exist`);
   }
   for (const p of mdFiles) {
+    if (p === "index.md") continue; // the home page is reached from the site title, not a sidebar
     if (!navPaths.includes(p)) fail(p, "page is not listed in the VitePress sidebar");
   }
   const dupNav = navPaths.filter((p, i) => navPaths.indexOf(p) !== i);

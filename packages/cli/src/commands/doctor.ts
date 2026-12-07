@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // `ottie doctor` (PH1-T43): checks this machine and project, and prints the exact fix for anything missing.
-// Node.js 22.13 or later is required (the kernel uses node:sqlite); everything else depends on what you automate, so
+// Node.js 22.18 or later is required (the kernel uses node:sqlite, and 22.18 runs TypeScript flows directly); everything else depends on what you automate, so
 // it is reported as a warning with its fix rather than a failure. The install script ends by running it, and people
 // following the manual install run it themselves.
 
@@ -69,7 +69,7 @@ export function pendingNodeSecurity(current: string, releases: readonly NodeRele
   return ahead.reduce((best, r) => (newer(r.version, best.version) ? r : best)).version;
 }
 
-export const MIN_NODE = [22, 13] as const;
+export const MIN_NODE = [22, 18] as const;
 
 export function nodeSatisfies(version: string, min: readonly [number, number] = MIN_NODE): boolean {
   const [major = 0, minor = 0] = version.replace(/^v/, "").split(".").map(Number);

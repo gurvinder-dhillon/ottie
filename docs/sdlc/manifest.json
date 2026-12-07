@@ -16,6 +16,23 @@
     "titleConvention": "<roadmap id>: <title>, e.g. PH0-T05: Step journal (SQLite)"
   },
   "tiers": {
+    "getting-started": [
+      "getting-started/introduction.md",
+      "getting-started/installation.md",
+      "getting-started/quickstart.md"
+    ],
+    "concepts": [
+      "concepts/index.md",
+      "concepts/flows-and-steps.md",
+      "concepts/targets-and-locators.md",
+      "concepts/secrets.md",
+      "concepts/healing.md",
+      "concepts/runs-and-traces.md",
+      "concepts/plugins-and-configuration.md"
+    ],
+    "project": [
+      "project/index.md"
+    ],
     "hub": [
       "index.md"
     ],
@@ -58,7 +75,6 @@
       "research/code-first-rpa-blueprint.md"
     ],
     "guides": [
-      "guides/install.md",
       "guides/from-playwright.md",
       "guides/library-mode.md",
       "guides/ai-steps.md",
@@ -257,7 +273,7 @@
     {
       "id": "ADR-004",
       "title": "Step Execution Contract",
-      "status": "Accepted (amended by G-D02, §9)",
+      "status": "Accepted (amended by G-D02, \u00a79)",
       "path": "architecture/adr/ADR-004-step-execution-contract.md"
     },
     {
