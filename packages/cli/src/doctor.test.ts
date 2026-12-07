@@ -16,7 +16,7 @@ afterEach(() => {
 
 function healthy(overrides: Partial<DoctorProbes> = {}): DoctorProbes {
   return {
-    nodeVersion: "v22.13.0",
+    nodeVersion: "v22.18.0",
     platform: "darwin",
     cliVersion: "0.0.0",
     hasProjectConfig: () => true,
@@ -25,7 +25,7 @@ function healthy(overrides: Partial<DoctorProbes> = {}): DoctorProbes {
     chromium: () => Promise.resolve("/browsers/chromium"),
     desktopPermissions: () => Promise.resolve({ accessibility: "granted", screenRecording: "granted" }),
     pythonSdk: () => "0.0.0",
-    nodeReleases: () => Promise.resolve([{ version: "v22.13.0", security: false }]),
+    nodeReleases: () => Promise.resolve([{ version: "v22.18.0", security: false }]),
     ...overrides,
   };
 }
@@ -37,8 +37,9 @@ async function capture(argv: string[], cwd: string) {
 }
 
 describe("ottie doctor (PH1-T43)", () => {
-  it("compares Node.js versions against 22.13", () => {
-    expect(nodeSatisfies("v22.13.0")).toBe(true);
+  it("compares Node.js versions against 22.18 (TypeScript flows run directly from 22.18)", () => {
+    expect(nodeSatisfies("v22.18.0")).toBe(true);
+    expect(nodeSatisfies("v22.13.0")).toBe(false);
     expect(nodeSatisfies("v22.12.9")).toBe(false);
     expect(nodeSatisfies("v23.0.0")).toBe(true);
     expect(nodeSatisfies("v20.18.1")).toBe(false);
@@ -69,7 +70,7 @@ describe("ottie doctor (PH1-T43)", () => {
       }),
     );
     const byId = new Map(checks.map((c) => [c.id, c]));
-    expect(byId.get("node")).toMatchObject({ status: "fail", fix: expect.stringContaining("22.13") });
+    expect(byId.get("node")).toMatchObject({ status: "fail", fix: expect.stringContaining("22.18") });
     expect(byId.get("project")).toMatchObject({ status: "fail", detail: expect.stringContaining("@acme/driver") });
     const text = formatDoctor(checks).join("\n");
     expect(text).toContain("✗ Node.js: v20.18.1");
@@ -101,19 +102,19 @@ describe("ottie doctor (PH1-T43)", () => {
   it("warns when a newer release of the same Node.js line fixes security issues (PH1-T23)", async () => {
     const releases = [
       { version: "v24.2.0", security: true }, // another line: not this user's concern here
-      { version: "v22.15.1", security: false },
-      { version: "v22.14.0", security: true },
-      { version: "v22.13.0", security: false },
+      { version: "v22.20.1", security: false },
+      { version: "v22.19.0", security: true },
+      { version: "v22.18.0", security: false },
     ];
-    expect(pendingNodeSecurity("v22.13.0", releases)).toBe("v22.15.1"); // the newest of the line, past the fix
-    expect(pendingNodeSecurity("v22.14.0", releases)).toBeUndefined(); // already has the fix
+    expect(pendingNodeSecurity("v22.18.0", releases)).toBe("v22.20.1"); // the newest of the line, past the fix
+    expect(pendingNodeSecurity("v22.19.0", releases)).toBeUndefined(); // already has the fix
     expect(pendingNodeSecurity("v23.1.0", releases)).toBeUndefined();
 
     const checks = await runDoctor(healthy({ nodeReleases: () => Promise.resolve(releases) }));
     expect(checks.find((c) => c.id === "node-security")).toMatchObject({
       status: "warn",
-      detail: expect.stringContaining("v22.15.1"),
-      fix: expect.stringContaining("v22.15.1"),
+      detail: expect.stringContaining("v22.20.1"),
+      fix: expect.stringContaining("v22.20.1"),
     });
     expect(checks.some((c) => c.status === "fail")).toBe(false); // a warning, never a failure
 

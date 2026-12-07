@@ -19,6 +19,8 @@ on:
       - "packages/sdk-ts/**"
       - "packages/playwright-test/**"
       - "packages/cli/**"
+      - "docs/getting-started/quickstart.md"
+      - "scripts/e2e-quickstart.mjs"
       - "packages/mcp/**"
       - "packages/journal/**"
       - "packages/locators/**"
@@ -106,6 +108,9 @@ jobs:
 
       - name: Run CLI web flow test from scaffolded config in a real browser (PH0-T24)
         run: pnpm --filter ottie run test:browser
+
+      - name: Quickstart, exactly as the docs show it (PH1-T20)
+        run: node scripts/e2e-quickstart.mjs
 
       - name: Run orchestrator examples against web fixture in Chromium (PH1-T36)
         run: pnpm --filter orchestrators-example run test:browser

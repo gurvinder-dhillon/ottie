@@ -14,6 +14,7 @@ on:
       - "examples/**"
       - "scripts/**"
       - "docs/reference/**"
+      - "docs/getting-started/quickstart.md"
       - "package.json"
       - "pnpm-workspace.yaml"
       - "pnpm-lock.yaml"
@@ -58,6 +59,8 @@ jobs:
         run: node scripts/check-old-name.mjs
       - name: Release and clean-up script tests (PH1-T21, #198)
         run: node --test scripts/release.test.mjs scripts/clean-local.test.mjs
+      - name: Quickstart page matches what ottie init generates (PH1-T20)
+        run: node --test scripts/e2e-quickstart.test.mjs
       - name: Templates check (examples match templates)
         run: pnpm check:templates
       - name: API reference check (docs/reference/sdk.md matches the SDK)

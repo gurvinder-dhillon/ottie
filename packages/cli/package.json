@@ -15,7 +15,7 @@
     "automation"
   ],
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=22.18.0"
   },
   "type": "module",
   "bin": {

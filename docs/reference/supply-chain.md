@@ -52,7 +52,7 @@ Feed the SBOMs to your own scanner (Grype, Trivy, Dependency-Track, or your vend
 
 ## Node.js is yours to update
 
-Ottie needs Node.js 22.13 or later, and supports the maintained release lines from 22 on (see the [Install guide](../guides/install.md#supported-nodejs-versions)). `ottie doctor` compares your version with Node's public release list and warns when a newer release of your line fixes security issues:
+Ottie needs Node.js 22.18 or later, and supports the maintained release lines from 22 on (see the [Install guide](../getting-started/installation.md#supported-nodejs-versions)). `ottie doctor` compares your version with Node's public release list and warns when a newer release of your line fixes security issues:
 
 ```text
   ! Node.js security releases: a newer v26.x release fixes security issues: v26.14.0

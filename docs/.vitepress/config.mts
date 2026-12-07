@@ -1,123 +1,131 @@
 import { withMermaid } from "vitepress-plugin-mermaid";
 
+// Two audiences, two sidebars: people who use Ottie (Getting started, Concepts, Guides, Reference) and people who
+// build it (Project: strategy, architecture, ADRs, delivery). check-docs.mjs reads every `link:` in these lists.
+
+const docsSidebar = [
+  {
+    text: "Getting started",
+    items: [
+      { text: "Introduction", link: "/getting-started/introduction" },
+      { text: "Installation", link: "/getting-started/installation" },
+      { text: "Quickstart", link: "/getting-started/quickstart" },
+    ],
+  },
+  {
+    text: "Core concepts",
+    items: [
+      { text: "Overview", link: "/concepts/" },
+      { text: "Flows and steps", link: "/concepts/flows-and-steps" },
+      { text: "Pages, apps and locators", link: "/concepts/targets-and-locators" },
+      { text: "Secrets", link: "/concepts/secrets" },
+      { text: "Healing and lockfiles", link: "/concepts/healing" },
+      { text: "Runs and traces", link: "/concepts/runs-and-traces" },
+      { text: "Plugins and configuration", link: "/concepts/plugins-and-configuration" },
+    ],
+  },
+  {
+    text: "Guides",
+    items: [
+      { text: "From Playwright to Ottie", link: "/guides/from-playwright" },
+      { text: "AI steps and model providers", link: "/guides/ai-steps" },
+      { text: "Library mode and UiPath", link: "/guides/library-mode" },
+      { text: "Use from your orchestrator", link: "/guides/orchestrators" },
+    ],
+  },
+  {
+    text: "Reference",
+    items: [
+      { text: "TypeScript SDK API", link: "/reference/sdk" },
+      { text: "Trace bundle format", link: "/reference/trace-bundle" },
+      { text: "Release supply chain", link: "/reference/supply-chain" },
+    ],
+  },
+];
+
+const projectSidebar = [
+  {
+    text: "Project",
+    items: [{ text: "Overview", link: "/project/" }],
+  },
+  {
+    text: "Strategy & Market",
+    items: [
+      { text: "Product Vision", link: "/strategy/product-vision" },
+      { text: "MOAT & Positioning", link: "/strategy/moat-and-positioning" },
+      { text: "Usage & Extensibility", link: "/strategy/usage-and-extensibility" },
+      { text: "GTM & Community", link: "/strategy/gtm-and-community" },
+    ],
+  },
+  {
+    text: "Product",
+    items: [{ text: "Features & Capabilities", link: "/product/features-and-capabilities" }],
+  },
+  {
+    text: "Architecture",
+    items: [
+      { text: "System Architecture", link: "/architecture/system-architecture" },
+      { text: "Plugin & SDK Design", link: "/architecture/plugin-and-sdk-design" },
+      { text: "Reference Libraries", link: "/architecture/reference-libraries" },
+      { text: "Desktop Capability Matrix", link: "/architecture/desktop-capability-matrix" },
+      { text: "Threat Model", link: "/architecture/threat-model" },
+      { text: "ADR-001: Core Runtime", link: "/architecture/adr/ADR-001-core-runtime-and-plugins" },
+      { text: "ADR-002: Repo Structure", link: "/architecture/adr/ADR-002-initial-repo-structure" },
+      { text: "ADR-003: Plugin Model", link: "/architecture/adr/ADR-003-single-plugin-model" },
+      { text: "ADR-004: Step Contract", link: "/architecture/adr/ADR-004-step-execution-contract" },
+      { text: "ADR-005: Lockfile Format", link: "/architecture/adr/ADR-005-lockfile-format" },
+      { text: "ADR-006: Replaceable Services", link: "/architecture/adr/ADR-006-replaceable-services" },
+      { text: "ADR-007: Scale-Out & Operations", link: "/architecture/adr/ADR-007-scale-out-and-operations" },
+      { text: "ADR-008: Rename to Ottie", link: "/architecture/adr/ADR-008-rename-to-ottie" },
+    ],
+  },
+  {
+    text: "SDLC & Delivery",
+    items: [
+      { text: "SDLC Hub & Governance", link: "/sdlc/" },
+      { text: "Testing & Proof", link: "/sdlc/testing-and-proof" },
+      { text: "Releasing", link: "/sdlc/releasing" },
+      { text: "Phased Roadmap & Tasks", link: "/sdlc/roadmap" },
+      { text: "PRD Template", link: "/sdlc/requirements/_template-prd" },
+    ],
+  },
+  {
+    text: "Research",
+    items: [{ text: "Code-First RPA Blueprint", link: "/research/code-first-rpa-blueprint" }],
+  },
+];
+
 export default withMermaid({
-  title: "Ottie Docs",
+  title: "Ottie",
   description:
-    "Open-source, code-first, AI-native RPA — architecture, ADRs, roadmap and delivery docs.",
+    "Open-source, code-first automation: your coding agent writes it, a durable runtime runs it across web, desktop and APIs.",
   ignoreDeadLinks: false,
   lastUpdated: false,
   themeConfig: {
-    siteTitle: "Ottie Docs",
+    siteTitle: "Ottie",
     search: {
       provider: "local",
     },
     nav: [
-      { text: "Strategy", link: "/strategy/product-vision" },
-      { text: "Architecture", link: "/architecture/system-architecture" },
-      { text: "ADRs", link: "/architecture/adr/ADR-001-core-runtime-and-plugins" },
-      { text: "Roadmap", link: "/sdlc/roadmap" },
+      { text: "Docs", link: "/getting-started/introduction", activeMatch: "^/(getting-started|concepts)/" },
+      { text: "Guides", link: "/guides/from-playwright", activeMatch: "^/guides/" },
+      { text: "Reference", link: "/reference/sdk", activeMatch: "^/reference/" },
+      { text: "Project", link: "/project/", activeMatch: "^/(project|strategy|product|architecture|sdlc|research)/" },
     ],
-    socialLinks: [
-      { icon: "github", link: "https://github.com/gurvinder-dhillon/ottie" },
-    ],
-    sidebar: [
-      {
-        text: "Overview",
-        items: [{ text: "Documentation Hub", link: "/" }],
-      },
-      {
-        text: "Strategy & Market",
-        items: [
-          { text: "Product Vision", link: "/strategy/product-vision" },
-          { text: "MOAT & Positioning", link: "/strategy/moat-and-positioning" },
-          { text: "Usage & Extensibility", link: "/strategy/usage-and-extensibility" },
-          { text: "GTM & Community", link: "/strategy/gtm-and-community" },
-        ],
-      },
-      {
-        text: "Product",
-        items: [
-          { text: "Features & Capabilities", link: "/product/features-and-capabilities" },
-        ],
-      },
-      {
-        text: "Architecture",
-        items: [
-          { text: "System Architecture", link: "/architecture/system-architecture" },
-          { text: "Plugin & SDK Design", link: "/architecture/plugin-and-sdk-design" },
-          { text: "Reference Libraries", link: "/architecture/reference-libraries" },
-          { text: "Desktop Capability Matrix", link: "/architecture/desktop-capability-matrix" },
-          { text: "Threat Model", link: "/architecture/threat-model" },
-          {
-            text: "ADR-001: Core Runtime",
-            link: "/architecture/adr/ADR-001-core-runtime-and-plugins",
-          },
-          {
-            text: "ADR-002: Repo Structure",
-            link: "/architecture/adr/ADR-002-initial-repo-structure",
-          },
-          {
-            text: "ADR-003: Plugin Model",
-            link: "/architecture/adr/ADR-003-single-plugin-model",
-          },
-          {
-            text: "ADR-004: Step Contract",
-            link: "/architecture/adr/ADR-004-step-execution-contract",
-          },
-          {
-            text: "ADR-005: Lockfile Format",
-            link: "/architecture/adr/ADR-005-lockfile-format",
-          },
-          {
-            text: "ADR-006: Replaceable Services",
-            link: "/architecture/adr/ADR-006-replaceable-services",
-          },
-          {
-            text: "ADR-007: Scale-Out & Operations",
-            link: "/architecture/adr/ADR-007-scale-out-and-operations",
-          },
-          { text: "ADR-008: Rename to Ottie", link: "/architecture/adr/ADR-008-rename-to-ottie" },
-        ],
-      },
-      {
-        text: "Guides",
-        items: [
-          { text: "Install Ottie", link: "/guides/install" },
-          { text: "From Playwright to Ottie", link: "/guides/from-playwright" },
-          { text: "Library mode and UiPath", link: "/guides/library-mode" },
-          { text: "AI steps and model providers", link: "/guides/ai-steps" },
-          { text: "Use from your orchestrator", link: "/guides/orchestrators" },
-        ],
-      },
-      {
-        text: "Reference",
-        items: [
-          { text: "TypeScript SDK API", link: "/reference/sdk" },
-          { text: "Trace Bundle Format", link: "/reference/trace-bundle" },
-          { text: "Release Supply Chain", link: "/reference/supply-chain" },
-        ],
-      },
-      {
-        text: "SDLC & Delivery",
-        items: [
-          { text: "SDLC Hub & Governance", link: "/sdlc/" },
-          { text: "Testing & Proof", link: "/sdlc/testing-and-proof" },
-          { text: "Phased Roadmap & Tasks", link: "/sdlc/roadmap" },
-          { text: "Releasing", link: "/sdlc/releasing" },
-          { text: "PRD Template", link: "/sdlc/requirements/_template-prd" },
-        ],
-      },
-      {
-        text: "Research",
-        items: [
-          {
-            text: "Code-First RPA Blueprint",
-            link: "/research/code-first-rpa-blueprint",
-          },
-        ],
-      },
-    ],
+    socialLinks: [{ icon: "github", link: "https://github.com/gurvinder-dhillon/ottie" }],
+    sidebar: {
+      "/project/": projectSidebar,
+      "/strategy/": projectSidebar,
+      "/product/": projectSidebar,
+      "/architecture/": projectSidebar,
+      "/sdlc/": projectSidebar,
+      "/research/": projectSidebar,
+      "/": docsSidebar,
+    },
     outline: [2, 3],
+    footer: {
+      message: "Released under the Apache-2.0 licence. Pre-alpha: interfaces may still change.",
+    },
   },
   mermaid: {},
 });
