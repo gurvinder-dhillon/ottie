@@ -1414,6 +1414,61 @@ epic(
     "A Swing fixture passes the provider TCK on Linux CI across Java 8 to 25; a flow against Apache JMeter is healed across two JMeter releases; one budgeted Windows run confirms Windows.",
     comment="Rescoped after G-S07: a Java agent inside the app replaces the Windows-only Access Bridge sidecar as the primary design.",
 )
+add(
+    "PH2-T10",
+    None,
+    "2",
+    "Java agent and Swing fixture as product code",
+    "ADR-006 · CAP-14",
+    ["desktop"],
+    "Turn the G-S07 spike into product code: the agent jar (Java 8 bytecode, no dependencies) in `plugins/provider-java/agent/`, and a Swing fixture in `fixtures/java-swing/` with mutation modes for healing tests, like the web fixture. Built and tested on ubuntu CI only; nothing Java runs on the maintainer's Mac.",
+    [
+        "The agent from `spikes/java-agent` moves to `plugins/provider-java/agent/`, built with `javac --release 8` in CI. The built jar ships inside the npm package, with its checksum recorded; the release workflow builds it with a pinned JDK.",
+        "The protocol gains what the provider needs: a node's `role`, `name`, `value`, `states`, `bounds`, `actions`, `componentName` and `className`; `windows`, `snapshot`, `read`, `click`, `fill`, `select`, `expand`, `screenshot`, `wait`; errors with stable codes. A protocol version is exchanged in the hello.",
+        "`fixtures/java-swing/`: the spike's controls plus a combo box, a check box, tabs and a menu, and mutation modes (renamed labels, moved fields, a changed component name) selected by an argument.",
+        "Every check from the G-S07 harness becomes an automated test, run on Temurin 8, 11, 17, 21 and 25 in one ubuntu job, including the refusals, password masking and no files written.",
+        "`spikes/java-agent/` is deleted in this PR, and its workflow is replaced by the plugin's.",
+    ],
+    "Link the CI run across the five JDKs.",
+    deps=["G-S07"],
+)
+add(
+    "PH2-T11",
+    None,
+    "2",
+    "Java driver plugin: launch, snapshot and actions behind the driver contract",
+    "ADR-006 · CAP-14",
+    ["desktop", "plugins"],
+    "`@ottie-ai/provider-java`: a driver plugin that launches a Java app with the agent and maps its tree onto Ottie's snapshot, so locators, `ctx.desktop`, traces and the Python SDK work unchanged.",
+    [
+        "`ctx.desktop.launch()` starts a Java app from a jar, a class path or a native launcher (through `JAVA_TOOL_OPTIONS`). Ottie listens on loopback with a one-time token, waits for the agent's hello, and closes the app in `finally`.",
+        "The agent's tree maps onto the protocol snapshot, so existing locators (`role=button[name='Submit']`, `id=` from `getName()`) resolve. Actions use the agent, never OS input.",
+        "The driver passes the provider TCK unchanged on Linux CI across Java 8 to 25.",
+        "A runtime without `java.instrument` is detected, and the error says how to fix it. `ottie doctor` reports the Java runtimes it finds.",
+        "Secrets typed with `ctx.secrets.ref` reach the agent only at the moment of typing and never appear in traces, logs or results (threat model T1 and T9).",
+        "One budgeted Windows run, triggered by the maintainer, passes the TCK with a 32-bit Java 8, a 64-bit Java 21 and a jpackage `.exe` launcher.",
+        "Docs: a Java desktop guide, the driver's README, and the capability matrix row marked done.",
+    ],
+    "Link the Linux TCK run, the Windows run and the guide.",
+    deps=["PH2-T10"],
+)
+add(
+    "PH2-T12",
+    None,
+    "2",
+    "Java flagship: a real Swing app, healed across releases",
+    "CAP-12 · CAP-14",
+    ["desktop", "healing", "examples"],
+    "Prove the Java driver on a real app: an example flow against Apache JMeter (Apache-2.0, Swing), recorded on one release and healed on the next.",
+    [
+        "`examples/java-jmeter`: a durable flow that builds and saves a small test plan in JMeter, launched by Ottie and closed in `finally`.",
+        "The lockfile is recorded on one JMeter release; the same flow runs on the next release, and any broken locators are healed by rungs 1 and 2 with post-conditions passing.",
+        "A scoreboard over 20 runs on Linux CI: success rate, model calls on clean runs (zero), heal success, time per run.",
+        "Kill-and-resume mid-flow causes no duplicate side effects, checked through the saved file.",
+    ],
+    "Link the CI run with the scoreboard and the healed lockfile diff.",
+    deps=["PH2-T11"],
+)
 epic(
     "PH2-T06",
     54,
@@ -1805,6 +1860,8 @@ REFS = {
         )
     ],
     "PH2-T05": [_marathon, _assertj_swing, _pyjab],
+    "PH2-T10": [_marathon, _assertj_swing],
+    "PH2-T11": [_marathon],
     "G-S07": [_marathon, _assertj_swing, _jab_explorer],
     "PH2-T07": [_platyn_xpath],
     "PH3-T01": [_pi_durable],

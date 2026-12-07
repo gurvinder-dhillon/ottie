@@ -1,0 +1,29 @@
+{
+  "spike": "G-S07",
+  "label": "linux-jpackage-no-instrument",
+  "platform": "linux",
+  "startedAt": "2026-12-07T21:36:17.522Z",
+  "java": null,
+  "checks": [
+    {
+      "name": "the launcher fails to start with the agent and reports java.instrument",
+      "ok": true,
+      "detail": {
+        "exited": true,
+        "exitCode": 1,
+        "firstLines": [
+          "Picked up JAVA_TOOL_OPTIONS: -javaagent:/home/runner/work/ottie/ottie/spikes/java-agent/build/ottie-java-agent.jar=connect=127.0.0.1:44599",
+          "Error occurred during initialization of VM",
+          "Could not find agent library instrument on the library path, with error: libinstrument.so: cannot open shared object file: No such file or directory",
+          "Module java.instrument may be missing from runtime image."
+        ]
+      }
+    }
+  ],
+  "timingsMs": {},
+  "notes": [
+    "A runtime without java.instrument rejects -javaagent at startup; Ottie must detect this and say how to fix it (launch without the agent is not an option for automation)."
+  ],
+  "finishedAt": "2026-12-07T21:36:17.735Z",
+  "passed": true
+}
