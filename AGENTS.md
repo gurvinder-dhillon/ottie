@@ -71,6 +71,8 @@ pnpm check:templates                                # examples/ still match the 
 pnpm check:packages --pack                          # publish metadata and npm pack contents (after build)
 pnpm test:e2e-create                                # a generated pack and driver install from tarballs and pass
 node scripts/e2e-quickstart.mjs                     # the Quickstart, exactly as docs/getting-started/quickstart.md shows it (needs Chromium)
+uv run python python/ottie/scripts/generate_api_reference.py   # regenerate docs/reference/python.md (--check in tests)
+node --test scripts/user-docs.test.mjs               # guide examples, CLI/config/env references, llms.txt (after build)
 pnpm docs:api && pnpm check:api                      # regenerate / check the SDK API reference (after build)
 node packages/cli/dist/bin.js doctor                 # check this machine: Node, drivers, Chromium, macOS permissions, Python SDK
 pnpm --filter @ottie-ai/sdk test:browser          # SDK end to end in Chromium (needs the Playwright browser)

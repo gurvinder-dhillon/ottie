@@ -75,8 +75,9 @@ The [Quickstart](docs/getting-started/quickstart.md) walks through it in five mi
 - [Installation](docs/getting-started/installation.md) and [Quickstart](docs/getting-started/quickstart.md)
 - [Core concepts](docs/concepts/index.md): flows and steps, locators, secrets, healing, runs and traces, plugins
 - [Coding agents](docs/agents/index.md): connect the [MCP server](docs/agents/mcp.md) to Claude Code, Codex, Cursor, VS Code, Copilot, opencode, Gemini or Antigravity, and install the [agent skills](docs/agents/skills.md)
-- Guides: [from Playwright](docs/guides/from-playwright.md), [AI steps](docs/guides/ai-steps.md), [library mode and UiPath](docs/guides/library-mode.md), [orchestrators](docs/guides/orchestrators.md)
-- [TypeScript SDK reference](docs/reference/sdk.md) · [Python SDK](python/ottie/README.md) · [CLI](packages/cli/README.md)
+- Guides: [web](docs/guides/web.md), [desktop](docs/guides/desktop.md), [APIs, documents, Excel and email](docs/guides/apis-and-data.md), [AI steps](docs/guides/ai-steps.md), [secrets](docs/guides/secrets.md), [testing](docs/guides/testing.md), [debugging](docs/guides/debugging.md), [healing](docs/guides/healing.md), [production](docs/guides/production.md), [Python](docs/guides/python.md), [from Playwright](docs/guides/from-playwright.md), [library mode and UiPath](docs/guides/library-mode.md), [orchestrators](docs/guides/orchestrators.md)
+- Reference: [CLI](docs/reference/cli.md), [configuration](docs/reference/configuration.md), [environment variables](docs/reference/environment-variables.md), [TypeScript SDK](docs/reference/sdk.md), [Python SDK](docs/reference/python.md)
+- For coding agents: the built docs site serves `llms.txt` and `llms-full.txt`
 
 The docs are a site: `pnpm docs:dev` serves it locally.
 
