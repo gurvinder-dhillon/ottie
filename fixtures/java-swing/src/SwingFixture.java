@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// G-S07 spike: a small Swing app with the controls legacy business apps are built from. Java 8 source.
+// The Swing fixture (PH2-T10): a small app with the controls legacy business apps are built from. Java 8 source.
 // It prints nothing, so a test can check that nothing the agent touched (such as the secret) reaches its output.
+//
+// Mutation modes, for healing tests, are chosen with one argument:
+//   --mutation=renamed-labels      visible labels and button texts change
+//   --mutation=renamed-components  component names (getName()) change
+//   --mutation=moved-fields        the amount field comes before the invoice number
 
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -11,12 +16,18 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JTree;
@@ -33,7 +44,12 @@ import javax.swing.tree.DefaultMutableTreeNode;
 public final class SwingFixture {
   private SwingFixture() {}
 
+  static String mutation = "none";
+
   public static void main(String[] args) {
+    for (String a : args) {
+      if (a.startsWith("--mutation=")) mutation = a.substring("--mutation=".length());
+    }
     SwingUtilities.invokeLater(
         new Runnable() {
           public void run() {
@@ -43,6 +59,9 @@ public final class SwingFixture {
   }
 
   private static void build() {
+    final boolean renamedLabels = "renamed-labels".equals(mutation);
+    final boolean renamedComponents = "renamed-components".equals(mutation);
+    final boolean movedFields = "moved-fields".equals(mutation);
     final JFrame frame = new JFrame("Ottie Swing Fixture");
     frame.setName("main");
     frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -50,21 +69,40 @@ public final class SwingFixture {
     // ---- form
     JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
     form.setBorder(BorderFactory.createTitledBorder("Invoice"));
-    final JTextField invoice = field(form, "Invoice number", "invoiceNumber", new JTextField(12));
-    final JTextField amount = field(form, "Amount", "amount", new JTextField(12));
+    final JTextField invoice = new JTextField(12);
+    final JTextField amount = new JTextField(12);
+    if (movedFields) {
+      field(form, "Amount", "amount", amount);
+      field(form, renamedLabels ? "Invoice no." : "Invoice number", renamedComponents ? "invoiceNo" : "invoiceNumber", invoice);
+    } else {
+      field(form, renamedLabels ? "Invoice no." : "Invoice number", renamedComponents ? "invoiceNo" : "invoiceNumber", invoice);
+      field(form, "Amount", "amount", amount);
+    }
     field(form, "API secret", "apiSecret", new JPasswordField(12));
+    final JComboBox<String> currency = new JComboBox<String>(new String[] {"EUR", "USD", "GBP"});
+    currency.setName("currency");
+    JLabel currencyLabel = new JLabel("Currency");
+    currencyLabel.setLabelFor(currency);
+    form.add(currencyLabel);
+    form.add(currency);
+    final JCheckBox urgent = new JCheckBox("Urgent");
+    urgent.setName("urgent");
+    form.add(new JLabel(""));
+    form.add(urgent);
 
     final JLabel status = new JLabel("Ready");
     status.setName("status");
     final JLabel selection = new JLabel("Nothing selected");
     selection.setName("selection");
 
-    JButton submit = new JButton("Submit Invoice");
-    submit.setName("submit");
+    JButton submit = new JButton(renamedLabels ? "Send Invoice" : "Submit Invoice");
+    submit.setName(renamedComponents ? "send" : "submit");
     submit.addActionListener(
         new ActionListener() {
           public void actionPerformed(ActionEvent e) {
-            status.setText("Submitted " + invoice.getText() + " for " + amount.getText());
+            status.setText(
+                "Submitted " + invoice.getText() + " for " + amount.getText() + " " + currency.getSelectedItem()
+                    + (urgent.isSelected() ? " (urgent)" : ""));
           }
         });
 
@@ -152,13 +190,40 @@ public final class SwingFixture {
     data.add(new JScrollPane(table));
     data.add(new JScrollPane(tree));
 
+    JTabbedPane tabs = new JTabbedPane();
+    tabs.setName("details");
+    JLabel summary = new JLabel("3 invoices, 1 overdue");
+    summary.setName("summaryText");
+    JLabel history = new JLabel("Last export: never");
+    history.setName("historyText");
+    tabs.addTab("Summary", summary);
+    tabs.addTab("History", history);
+
+    JMenuBar bar = new JMenuBar();
+    JMenu file = new JMenu("File");
+    file.setName("fileMenu");
+    JMenuItem export = new JMenuItem("Export…");
+    export.setName("export");
+    export.addActionListener(
+        new ActionListener() {
+          public void actionPerformed(ActionEvent e) {
+            status.setText("Exported");
+          }
+        });
+    file.add(export);
+    bar.add(file);
+    frame.setJMenuBar(bar);
+
     JPanel content = new JPanel(new BorderLayout(6, 6));
     content.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
     content.add(form, BorderLayout.NORTH);
-    content.add(buttons, BorderLayout.CENTER);
+    JPanel middle = new JPanel(new BorderLayout(6, 6));
+    middle.add(buttons, BorderLayout.NORTH);
+    middle.add(tabs, BorderLayout.CENTER);
+    content.add(middle, BorderLayout.CENTER);
     content.add(data, BorderLayout.SOUTH);
     frame.setContentPane(content);
-    frame.setSize(820, 560);
+    frame.setSize(900, 680);
     frame.setLocation(40, 40);
     frame.setVisible(true);
   }

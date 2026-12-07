@@ -39,7 +39,7 @@ packages/   TypeScript packages: protocol (public contracts), core (kernel, host
             create-ottie (`npm create` templates for packs and plugins; placeholder `__name__`)
 plugins/    First-party plugins on the public contracts: drivers, secrets, model providers, OpenTelemetry export, activity packs
 python/     Python packages: ottie (the Python SDK) and ottie-plugin (stdio plugin helper, standard library only)
-fixtures/   The web fixture (with UI mutations for healing tests) and the macOS fixture app
+fixtures/   The web fixture (with UI mutations for healing tests), the macOS fixture app and the Swing fixture (java-swing)
 examples/   Tested examples. greetings-pack and notes-driver are generated from the create-ottie templates: edit
             the template, never the example (`pnpm check:templates`). The others (exit suites, orchestrators,
             python-plugin) are written by hand.
@@ -87,6 +87,8 @@ node scripts/supply-chain.mjs --out .supply-chain --tools <dir>  # SBOMs, scan, 
 node --test scripts/install/install.test.mjs         # the one-line installer (PH1-T43); OTTIE_INSTALL_E2E_DIR=<tgz dir> for a real install
 node scripts/release.mjs version <v> | publish-npm <dir> --dry-run  # release steps (PH1-T21; docs/sdlc/releasing.md)
 node scripts/clean-local.mjs [--yes]               # list (or remove) test leftovers on this machine (#198)
+node plugins/provider-java/scripts/build-agent.mjs && node fixtures/java-swing/build.mjs  # Java agent and Swing fixture (CI only: needs a JDK; PH2-T10)
+xvfb-run -a node plugins/provider-java/scripts/test-agent.mjs --java <java>  # the agent's end-to-end tests (CI, .github/workflows/java-provider.yml)
 python3 scripts/roadmap/gen_roadmap.py              # regenerate the roadmap from the issue spec
 node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates
 npx prettier@3.10.1 --check .                       # formatting

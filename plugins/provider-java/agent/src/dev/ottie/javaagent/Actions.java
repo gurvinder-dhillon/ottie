@@ -15,6 +15,7 @@ import javax.accessibility.AccessibleEditableText;
 import javax.accessibility.AccessibleSelection;
 import javax.accessibility.AccessibleState;
 import javax.imageio.ImageIO;
+import javax.swing.JComboBox;
 import javax.swing.text.JTextComponent;
 
 final class Actions {
@@ -31,7 +32,7 @@ final class Actions {
             AccessibleContext ctx = context(ref);
             AccessibleAction action = ctx.getAccessibleAction();
             if (action == null || action.getAccessibleActionCount() == 0) {
-              throw new IllegalStateException("element " + ref + " has no accessible action");
+              throw new AgentError(AgentError.NO_ACTION, "element " + ref + " has no accessible action");
             }
             how[0] = action.getAccessibleActionDescription(0);
             action.doAccessibleAction(0);
@@ -57,7 +58,7 @@ final class Actions {
               ((JTextComponent) a).setText(text);
               how[0] = "JTextComponent";
             } else {
-              throw new IllegalStateException("element " + ref + " is not editable");
+              throw new AgentError(AgentError.NOT_EDITABLE, "element " + ref + " is not editable");
             }
           }
         },
@@ -74,15 +75,56 @@ final class Actions {
             Accessible parent = ctx.getAccessibleParent();
             AccessibleContext pctx = parent == null ? null : parent.getAccessibleContext();
             AccessibleSelection sel = pctx == null ? null : pctx.getAccessibleSelection();
-            if (sel == null) throw new IllegalStateException("the parent of " + ref + " does not support selection");
+            if (sel == null) throw new AgentError(AgentError.NOT_SELECTABLE, "the parent of " + ref + " does not support selection");
             int index = ctx.getAccessibleIndexInParent();
-            if (index < 0) throw new IllegalStateException("element " + ref + " has no index in its parent");
+            if (index < 0) throw new AgentError(AgentError.NOT_SELECTABLE, "element " + ref + " has no index in its parent");
             sel.clearAccessibleSelection();
             sel.addAccessibleSelection(index);
           }
         },
         TIMEOUT_MS);
     return Json.obj("ok", Boolean.TRUE, "via", "AccessibleSelection");
+  }
+
+  /**
+   * Chooses an option of a combo box or list by its text. Swing's combo box exposes its items only through
+   * its model, so this is the one Swing-specific action.
+   */
+  static Map<String, Object> choose(final String ref, final String option) throws Exception {
+    final String[] how = new String[1];
+    Edt.fire(
+        new Runnable() {
+          public void run() {
+            Accessible a = Tree.resolve(ref);
+            if (a instanceof JComboBox) {
+              JComboBox<?> combo = (JComboBox<?>) a;
+              for (int i = 0; i < combo.getItemCount(); i++) {
+                if (option.equals(String.valueOf(combo.getItemAt(i)))) {
+                  combo.setSelectedIndex(i);
+                  how[0] = "JComboBox";
+                  return;
+                }
+              }
+              throw new AgentError(AgentError.NO_OPTION, "no option named " + option);
+            }
+            AccessibleContext ctx = context(ref);
+            AccessibleSelection sel = ctx.getAccessibleSelection();
+            if (sel == null) throw new AgentError(AgentError.NOT_SELECTABLE, "element " + ref + " has no options");
+            for (int i = 0; i < ctx.getAccessibleChildrenCount(); i++) {
+              Accessible child = ctx.getAccessibleChild(i);
+              AccessibleContext cc = child == null ? null : child.getAccessibleContext();
+              if (cc != null && option.equals(cc.getAccessibleName())) {
+                sel.clearAccessibleSelection();
+                sel.addAccessibleSelection(i);
+                how[0] = "AccessibleSelection";
+                return;
+              }
+            }
+            throw new AgentError(AgentError.NO_OPTION, "no option named " + option);
+          }
+        },
+        TIMEOUT_MS);
+    return Json.obj("ok", Boolean.TRUE, "via", how[0]);
   }
 
   /** Expands a collapsed tree node (no-op if already expanded). */
@@ -93,12 +135,12 @@ final class Actions {
           public void run() {
             AccessibleContext ctx = context(ref);
             if (!ctx.getAccessibleStateSet().contains(AccessibleState.EXPANDABLE)) {
-              throw new IllegalStateException("element " + ref + " is not expandable");
+              throw new AgentError(AgentError.NO_ACTION, "element " + ref + " is not expandable");
             }
             if (ctx.getAccessibleStateSet().contains(AccessibleState.EXPANDED)) return;
             AccessibleAction action = ctx.getAccessibleAction();
             if (action == null || action.getAccessibleActionCount() == 0) {
-              throw new IllegalStateException("element " + ref + " has no expand action");
+              throw new AgentError(AgentError.NO_ACTION, "element " + ref + " has no expand action");
             }
             action.doAccessibleAction(0);
             acted[0] = true;
@@ -136,7 +178,7 @@ final class Actions {
 
   private static AccessibleContext context(String ref) {
     AccessibleContext ctx = Tree.resolve(ref).getAccessibleContext();
-    if (ctx == null) throw new IllegalStateException("element " + ref + " has no accessible context");
+    if (ctx == null) throw new AgentError(AgentError.STALE_REF, "element " + ref + " has no accessible context");
     return ctx;
   }
 }

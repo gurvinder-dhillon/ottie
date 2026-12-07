@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
-// G-S07 spike harness: launches the Swing fixture with the Ottie Java agent, drives it over the agent's
-// socket, and records every acceptance check of issue #210 in a JSON result. Runs in CI only (ubuntu under
-// Xvfb, and the one optional Windows run). No dependencies: Node built-ins only.
+// The Java agent's end-to-end tests (PH2-T10, from the G-S07 spike): launch the Swing fixture with the agent,
+// drive it over the agent's socket, and record every check in a JSON result. Runs in CI only (ubuntu under
+// Xvfb; Windows by hand): nothing Java runs on a developer's Mac. Node built-ins only.
 //
-//   node run.mjs --java <path to java> --label temurin-17 [--out results/x.json] [--evidence dir]
-//   node run.mjs --launcher <jpackage launcher> --label jpackage [--expect-start-failure java.instrument]
+//   node scripts/test-agent.mjs --java <path to java> --label temurin-17 [--out results/x.json] [--evidence dir]
+//   node scripts/test-agent.mjs --launcher <jpackage launcher> --label jpackage [--expect-start-failure java.instrument]
 
 import { spawn } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
+import { clearTimeout, setTimeout } from "node:timers";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
-const build = resolve(args.build ?? join(here, "build"));
-const agentJar = join(build, "ottie-java-agent.jar");
-const appJar = join(build, "swing-fixture.jar");
+const agentJar = resolve(args.agent ?? join(here, "..", "dist", "ottie-java-agent.jar"));
+const appJar = resolve(args.app ?? join(here, "..", "..", "..", "fixtures", "java-swing", "dist", "swing-fixture.jar"));
 const label = args.label ?? "local";
 const out = args.out ? resolve(args.out) : null;
 const evidence = args.evidence ? resolve(args.evidence) : null;
 
 const results = {
-  spike: "G-S07",
+  suite: "provider-java agent (PH2-T10)",
   label,
   platform: process.platform,
   startedAt: new Date().toISOString(),
@@ -48,6 +48,7 @@ try {
   } else {
     await mainScenario();
     if (!args.launcher) {
+      await mutationScenarios();
       await refusalScenario("non-loopback address", "connect=10.0.0.1:9", true, /refusing non-loopback address/);
       await refusalScenario("missing token", null, false, /OTTIE_JAVA_AGENT_TOKEN is not set/);
       await wrongTokenScenario();
@@ -86,7 +87,8 @@ async function mainScenario() {
   try {
     const hello = await session.hello;
     results.java = hello.java;
-    check("agent connects over loopback and presents the one-time token", true, {
+    check("agent connects over loopback, presents the one-time token and speaks protocol 1", hello.protocol === 1, {
+      protocol: hello.protocol,
       agent: hello.agent,
       java: hello.java.version,
       vendor: hello.java.vendor,
@@ -130,14 +132,41 @@ async function mainScenario() {
       pick(readSecret, ["role", "masked", "value"]),
     );
 
+    const chosen = await session.rpc("choose", {
+      ref: find(tree, (n) => n.componentName === "currency").ref,
+      option: "USD",
+    });
+    const urgentRef = find(tree, (n) => n.componentName === "urgent").ref;
+    await session.rpc("click", { ref: urgentRef });
+    const urgent = await session.rpc("read", { ref: urgentRef });
+    check(
+      "choose picks a combo box option, and click checks a check box",
+      chosen.via === "JComboBox" && urgent.states.includes("checked"),
+      {
+        via: chosen.via,
+        urgentStates: urgent.states,
+      },
+    );
+    const noOption = await session
+      .rpc("choose", { ref: find(tree, (n) => n.componentName === "currency").ref, option: "JPY" })
+      .then(
+        () => null,
+        (e) => e.code,
+      );
+    check("choosing a missing option fails with NO_OPTION", noOption === "NO_OPTION", noOption);
+
     t = Date.now();
     const clicked = await session.rpc("click", { ref: find(tree, (n) => n.componentName === "submit").ref });
     results.timingsMs.click = Date.now() - t;
     const status = await session.rpc("read", { ref: find(tree, (n) => n.componentName === "status").ref });
-    check("click presses the button and the result can be read", status.name === "Submitted INV-7 for 12.50", {
-      via: clicked.via,
-      status: status.name,
-    });
+    check(
+      "click presses the button and the result can be read",
+      status.name === "Submitted INV-7 for 12.50 USD (urgent)",
+      {
+        via: clicked.via,
+        status: status.name,
+      },
+    );
 
     // Table: cells are accessible children; the Status column has a custom renderer.
     const table = find(tree, (n) => n.componentName === "invoices");
@@ -178,11 +207,34 @@ async function mainScenario() {
     check("expand opens a collapsed tree node", collapsed && expanded, treeDetail);
     check("select picks a tree node", treeDetail.selection === "Selected node Globex", treeDetail.selection);
 
+    // Tabs: page tabs are children of the tabbed pane, selected through it.
+    tree = await session.rpc("snapshot", { window: main.id });
+    const historyTab = find(
+      find(tree, (n) => n.componentName === "details"),
+      (n) => n.role === "page tab" && n.name === "History",
+    );
+    let tabDetail = "no History tab";
+    let tabOk = false;
+    if (historyTab) {
+      const r = await session.rpc("select", { ref: historyTab.ref });
+      tree = await session.rpc("snapshot", { window: main.id });
+      const historyText = find(tree, (n) => n.componentName === "historyText");
+      tabOk = Boolean(historyText?.states?.includes("showing"));
+      tabDetail = { via: r.via, historyShowing: tabOk };
+    }
+    check("select switches tabs", tabOk, tabDetail);
+
+    // Menu: the item is reachable in the tree without opening the menu.
+    const exportItem = find(tree, (n) => n.componentName === "export");
+    if (exportItem) await session.rpc("click", { ref: exportItem.ref });
+    const exported = await readByName(session.rpc, main.id, "status");
+    check("click runs a menu item", exported === "Exported", { found: Boolean(exportItem), status: exported });
+
     // Modal dialog: the click must return while the dialog is open (no frozen event thread).
     t = Date.now();
     await session.rpc("click", { ref: find(tree, (n) => n.componentName === "confirm").ref });
     results.timingsMs.clickOpeningModal = Date.now() - t;
-    const dialog = await waitForWindow(session.rpc, (w) => w.title === "Confirm submission", 10000);
+    const dialog = await session.rpc("wait", { title: "Confirm submission", timeoutMs: 10000 }).catch(() => null);
     check(
       "a click that opens a modal dialog returns, and the dialog is listed",
       Boolean(dialog?.modal),
@@ -191,7 +243,10 @@ async function mainScenario() {
     if (dialog) {
       const dtree = await session.rpc("snapshot", { window: dialog.id });
       await session.rpc("click", { ref: find(dtree, (n) => n.componentName === "ok").ref });
-      const gone = await waitFor(async () => !(await session.rpc("windows")).some((w) => w.id === dialog.id), 10000);
+      const gone = await session.rpc("wait", { gone: dialog.id, timeoutMs: 10000 }).then(
+        (r) => r.gone === true,
+        () => false,
+      );
       const statusAfter = await readByName(session.rpc, main.id, "status");
       check("the dialog's button closes it and the app continues", gone && statusAfter === "Confirmed", {
         dialogClosed: gone,
@@ -218,9 +273,26 @@ async function mainScenario() {
 
     const bad = await session.rpc("read", { ref: "999/0" }).then(
       () => null,
-      (e) => e.message,
+      (e) => ({ code: e.code, message: e.message }),
     );
-    check("a stale ref fails with a clear error", Boolean(bad && /no visible window/.test(bad)), bad);
+    check("a ref to a closed window fails with NO_WINDOW", bad?.code === "NO_WINDOW", bad);
+    const malformed = await session.rpc("read", { ref: "a/b" }).then(
+      () => null,
+      (e) => e.code,
+    );
+    const unknown = await session.rpc("nope").then(
+      () => null,
+      (e) => e.code,
+    );
+    const timeout = await session.rpc("wait", { title: "No such window", timeoutMs: 300 }).then(
+      () => null,
+      (e) => e.code,
+    );
+    check(
+      "bad requests fail with stable codes",
+      malformed === "BAD_REQUEST" && unknown === "BAD_REQUEST" && timeout === "TIMEOUT",
+      { malformed, unknown, timeout },
+    );
   } finally {
     await session.stop();
   }
@@ -237,6 +309,37 @@ async function mainScenario() {
     extra.length === 0,
     extra,
   );
+}
+
+/** Each mutation mode starts, and its change is visible in the tree (the healing tests build on these). */
+async function mutationScenarios() {
+  const expect = {
+    "renamed-labels": (tree) =>
+      find(tree, (n) => n.componentName === "invoiceNumber")?.name === "Invoice no." &&
+      Boolean(find(tree, (n) => n.name === "Send Invoice")),
+    "renamed-components": (tree) =>
+      Boolean(find(tree, (n) => n.componentName === "invoiceNo")) &&
+      !find(tree, (n) => n.componentName === "invoiceNumber"),
+    "moved-fields": (tree) => {
+      const order = [];
+      (function walk(n) {
+        if (n.componentName === "amount" || n.componentName === "invoiceNumber") order.push(n.componentName);
+        for (const c of n.children ?? []) walk(c);
+      })(tree);
+      return order.join(",") === "amount,invoiceNumber";
+    },
+  };
+  for (const [mode, ok] of Object.entries(expect)) {
+    const session = await launch({ withAgent: true, appArgs: [`--mutation=${mode}`] });
+    try {
+      await session.hello;
+      const main = await waitForWindow(session.rpc, (w) => w.title === "Ottie Swing Fixture", 30000);
+      const tree = await session.rpc("snapshot", { window: main.id });
+      check(`mutation mode ${mode} changes the tree as described`, ok(tree));
+    } finally {
+      await session.stop();
+    }
+  }
 }
 
 /** The agent refuses to start or stays idle, and the app keeps running regardless. */
@@ -289,14 +392,14 @@ async function expectStartFailure(launcher, expected) {
     firstLines: output.split("\n").slice(0, 4),
   });
   results.notes.push(
-    `A runtime without ${expected} rejects -javaagent at startup; Ottie must detect this and say how to fix it (launch without the agent is not an option for automation).`,
+    `A runtime without ${expected} rejects -javaagent at startup; the driver must detect this (PH2-T11).`,
   );
   await session.stop();
 }
 
 // ------------------------------------------------------------------ launching and RPC
 
-async function launch({ withAgent, agentArgs, withToken = true, tokenOverride, expectHello = true }) {
+async function launch({ withAgent, agentArgs, withToken = true, tokenOverride, expectHello = true, appArgs = [] }) {
   const work = mkdtempSync(join(tmpdir(), "ottie-g-s07-"));
   const home = join(work, "home");
   const cwd = join(work, "cwd");
@@ -345,7 +448,7 @@ async function launch({ withAgent, agentArgs, withToken = true, tokenOverride, e
         const p = pending.get(msg.id);
         if (p) {
           pending.delete(msg.id);
-          if (msg.error) p.reject(Object.assign(new Error(msg.error.message), { type: msg.error.type }));
+          if (msg.error) p.reject(Object.assign(new Error(msg.error.message), { code: msg.error.code }));
           else p.resolve(msg.result);
         }
       }
@@ -374,7 +477,7 @@ async function launch({ withAgent, agentArgs, withToken = true, tokenOverride, e
     if (withAgent) env.JAVA_TOOL_OPTIONS = agentArg;
   } else {
     cmd = args.java ?? "java";
-    cmdArgs = [...(withAgent ? [agentArg] : []), "-jar", appJar];
+    cmdArgs = [...(withAgent ? [agentArg] : []), "-jar", appJar, ...appArgs];
   }
   const child = spawn(cmd, cmdArgs, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
   let output = "";

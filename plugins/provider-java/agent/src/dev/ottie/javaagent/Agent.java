@@ -28,7 +28,9 @@ import java.awt.Window;
 public final class Agent {
   private Agent() {}
 
-  static final String VERSION = "0.0.0-g-s07";
+  static final String VERSION = "0.0.0";
+  /** The agent protocol version, sent in the hello. The driver refuses an agent it does not support. */
+  static final int PROTOCOL = 1;
   private static final String LOG = "[ottie-java-agent] ";
 
   public static void premain(String args, Instrumentation inst) {
@@ -129,6 +131,7 @@ public final class Agent {
         "type", "hello",
         "token", token,
         "agent", VERSION,
+        "protocol", Integer.valueOf(PROTOCOL),
         "pid", pid,
         "java",
             Json.obj(
@@ -152,7 +155,13 @@ public final class Agent {
     } catch (Throwable e) {
       // The message goes to Ottie only, never to the app's logs.
       String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-      return Json.obj("id", id, "error", Json.obj("type", e.getClass().getSimpleName(), "message", message));
+      String code =
+          e instanceof AgentError
+              ? ((AgentError) e).code
+              : e instanceof IllegalArgumentException || e instanceof ClassCastException
+                  ? AgentError.BAD_REQUEST
+                  : AgentError.INTERNAL;
+      return Json.obj("id", id, "error", Json.obj("code", code, "message", message));
     }
   }
 
@@ -194,8 +203,46 @@ public final class Agent {
     if ("fill".equals(method)) return Actions.fill(strParam(params, "ref"), strParam(params, "text"));
     if ("select".equals(method)) return Actions.select(strParam(params, "ref"));
     if ("expand".equals(method)) return Actions.expand(strParam(params, "ref"));
+    if ("choose".equals(method)) return Actions.choose(strParam(params, "ref"), strParam(params, "option"));
+    if ("wait".equals(method)) return waitFor(params);
     if ("screenshot".equals(method)) return Actions.screenshot(intParam(params, "window"));
     throw new IllegalArgumentException("unknown method " + method);
+  }
+
+  /**
+   * Waits until a visible window has the given title ({"title": ...}) or a window has closed ({"gone": id}).
+   * Polls on this thread, so the event thread stays free.
+   */
+  private static Object waitFor(Map<String, Object> params) throws Exception {
+    final Object title = params.get("title");
+    final Object gone = params.get("gone");
+    if (!(title instanceof String) && !(gone instanceof Number)) {
+      throw new AgentError(AgentError.BAD_REQUEST, "wait needs a title or a gone window id");
+    }
+    Object t = params.get("timeoutMs");
+    long timeout = t instanceof Number ? ((Number) t).longValue() : Actions.TIMEOUT_MS;
+    long end = System.currentTimeMillis() + timeout;
+    while (true) {
+      Object found =
+          Edt.call(
+              new Callable<Object>() {
+                public Object call() {
+                  for (Window w : Tree.visibleWindows()) {
+                    if (gone instanceof Number && Tree.idOf(w) == ((Number) gone).intValue()) return null;
+                    if (title instanceof String && title.equals(Tree.describeWindow(w).get("title"))) {
+                      return Tree.describeWindow(w);
+                    }
+                  }
+                  return gone instanceof Number ? Json.obj("gone", Boolean.TRUE) : null;
+                }
+              },
+              Actions.TIMEOUT_MS);
+      if (found != null) return found;
+      if (System.currentTimeMillis() >= end) {
+        throw new AgentError(AgentError.TIMEOUT, "wait timed out after " + timeout + " ms");
+      }
+      Thread.sleep(100);
+    }
   }
 
   private static String strParam(Map<String, Object> params, String key) {

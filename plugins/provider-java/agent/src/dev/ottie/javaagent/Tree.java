@@ -59,7 +59,7 @@ final class Tree {
     for (Window w : visibleWindows()) {
       if (idOf(w) == id) return w;
     }
-    throw new IllegalArgumentException("no visible window with id " + id);
+    throw new AgentError(AgentError.NO_WINDOW, "no visible window with id " + id);
   }
 
   static Map<String, Object> describeWindow(Window w) {
@@ -173,6 +173,7 @@ final class Tree {
 
   /** Resolves a ref to its accessible. Call on the EDT. */
   static Accessible resolve(String ref) {
+    if (!ref.matches("[0-9]+(/[0-9]+)*")) throw new AgentError(AgentError.BAD_REQUEST, "malformed ref " + ref);
     String[] parts = ref.split("/");
     Window w = window(Integer.parseInt(parts[0]));
     Accessible cur = w;
@@ -180,10 +181,10 @@ final class Tree {
       AccessibleContext ctx = cur.getAccessibleContext();
       int index = Integer.parseInt(parts[i]);
       if (ctx == null || index >= ctx.getAccessibleChildrenCount()) {
-        throw new IllegalArgumentException("stale ref " + ref + ": the tree changed at depth " + i);
+        throw new AgentError(AgentError.STALE_REF, "stale ref " + ref + ": the tree changed at depth " + i);
       }
       cur = ctx.getAccessibleChild(index);
-      if (cur == null) throw new IllegalArgumentException("stale ref " + ref + ": no child at depth " + i);
+      if (cur == null) throw new AgentError(AgentError.STALE_REF, "stale ref " + ref + ": no child at depth " + i);
     }
     return cur;
   }
