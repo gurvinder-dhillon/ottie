@@ -125,12 +125,12 @@ describe("run lease", () => {
 
   it("is renewed by a heartbeat while the owner runs, and released when the run ends", async () => {
     const path = join(workdir(), "journal.db");
-    const a = open(path, { leaseMs: 150, owner: { host: "machine-a", pid: process.pid } });
-    const b = open(path, { leaseMs: 150, owner: { host: "machine-b", pid: 4244 } });
+    const a = open(path, { leaseMs: 600, owner: { host: "machine-a", pid: process.pid } });
+    const b = open(path, { leaseMs: 600, owner: { host: "machine-b", pid: 4244 } });
     const running = a.run("r", async (ctx) =>
-      ctx.step("slow", () => new Promise<number>((done) => setTimeout(() => done(1), 500)), { readOnly: true }),
+      ctx.step("slow", () => new Promise<number>((done) => setTimeout(() => done(1), 1500)), { readOnly: true }),
     );
-    await new Promise((done) => setTimeout(done, 350)); // more than twice the lease
+    await new Promise((done) => setTimeout(done, 1100)); // well over the lease: only the heartbeat keeps it alive. The lease outlasts the stalls of a busy CI worker
     expect(() => b.beginRun("r")).toThrow(RunLeasedError);
     expect(await running).toMatchObject({ status: "completed" });
     expect(b.beginRun("r")).toMatchObject({ status: "completed" }); // released: anyone can read it
