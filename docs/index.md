@@ -1,11 +1,11 @@
 ---
 layout: home
-title: "Ottie: automation your coding agent writes"
+title: "Ottie: open-source RPA your coding agent builds and maintains"
 
 hero:
   name: "Ottie"
-  text: "Automation your coding agent writes. A runtime you can trust."
-  tagline: "Open-source, code-first automation for web apps, desktop apps and APIs. Your agent writes plain TypeScript or Python; Ottie runs it deterministically, survives crashes without repeating a step, keeps secrets out of everything, and heals broken selectors through reviewed pull requests."
+  text: "Open-source RPA your coding agent builds and maintains."
+  tagline: "A code-first alternative to UiPath, Automation Anywhere and Power Automate. Your coding agent writes the bots as TypeScript or Python and fixes them when screens change; Ottie runs them deterministically, with zero model calls, no repeated steps and no per-bot licence."
   actions:
     - theme: brand
       text: Get started

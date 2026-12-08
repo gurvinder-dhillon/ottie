@@ -1,7 +1,7 @@
 {
   "name": "ottie",
   "version": "0.0.0",
-  "description": "Command line interface for Ottie local development (init, run, runs, dev)",
+  "description": "Ottie CLI: open-source, code-first RPA your coding agent builds and maintains (an alternative to UiPath). Init projects, run bots, inspect runs, fix failures.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -12,7 +12,12 @@
     "ottie",
     "cli",
     "rpa",
-    "automation"
+    "automation",
+    "robotic-process-automation",
+    "uipath-alternative",
+    "ai-agent",
+    "claude-code",
+    "mcp"
   ],
   "engines": {
     "node": ">=22.18.0"

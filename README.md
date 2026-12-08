@@ -1,57 +1,97 @@
-# Ottie
+# Ottie: open-source RPA your coding agent builds and maintains
 
 [![ci](https://github.com/gurvinder-dhillon/ottie/actions/workflows/ci.yml/badge.svg)](https://github.com/gurvinder-dhillon/ottie/actions/workflows/ci.yml)
 [![licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 
-**Automation your coding agent writes. A runtime you can trust.**
+**Ottie is an open-source, code-first alternative to UiPath, Automation Anywhere and Power Automate.** Your coding agent (Claude Code, Codex, Cursor, Copilot) writes your RPA automations as plain TypeScript or Python and keeps them working when screens change. Ottie runs them like software: deterministic, durable, auditable, with no per-bot licence.
 
-Ottie is open-source, code-first automation for the work that still happens on screens: supplier portals, ERPs, desktop apps without an API. Your coding agent (Claude Code, Codex, Cursor…) writes a flow as plain TypeScript or Python. Ottie runs it deterministically, with zero model calls, survives a crash without repeating a step, keeps secrets out of everything it records, and heals broken selectors through changes you review.
+- **No designer, no drag and drop.** Tell your agent what to automate. It looks at the real app, writes the bot, tests it and fixes it.
+- **Everything RPA touches:** web apps, desktop apps, APIs, documents, Excel and email, in one flow and one selector language.
+- **Runs without AI.** Zero model calls on the happy path, so a bot behaves the same on run one thousand as on run one, and costs nothing per run.
+- **Never does a step twice.** Every step is journaled: a crashed run resumes where it stopped, and a payment or submission is never repeated.
+- **Heals itself, with you in charge.** When a screen changes, Ottie finds the element again and proposes the fix as a change you review.
+- **Secrets never leak.** Bots hold references; the value is typed at the last moment and masked in every log, trace and journal.
+- **Apache-2.0.** Your bots are code in your repository: review them in pull requests, test them in CI, run them anywhere.
+
+## Start in three sentences to your agent
+
+```bash
+npx skills add gurvinder-dhillon/ottie      # gives your agent Ottie's skills
+```
+
+> **You:** Set up Ottie in this folder. Only allow https://erp.example.com.
+>
+> **You:** Automate entering a supplier invoice in our ERP: invoice number and amount in, the confirmation out. The login is the secret `ERP_PASSWORD`. Make it safe to re-run, and test it.
+>
+> **You (a month later):** Last night's invoice run failed, run id `inv-0412`. Fix it.
+
+The [skills](docs/agents/skills.md) teach the agent to install Ottie, connect Ottie's [MCP server](docs/agents/mcp.md) with an allow-list of only the apps you named, write a durable flow, and repair a failed run without repeating anything. They work with Claude Code, Codex, Cursor, VS Code, Copilot, opencode, Gemini, Antigravity and any agent that reads [Agent Skills](https://agentskills.io).
+
+What you review is ordinary code:
 
 ```ts
 import { workflow, z } from "@ottie-ai/sdk";
 
 export default workflow({
-  id: "finance.submit-invoice",
-  input: z.object({ portal: z.string().url(), invoice: z.string(), amount: z.number() }),
+  id: "finance.enter-invoice",
+  input: z.object({ invoice: z.string(), amount: z.number() }),
   async run(ctx, input) {
-    const page = await ctx.web.open(input.portal);
+    const erp = await ctx.web.open("https://erp.example.com/invoices/new");
     return ctx.step(
-      "submit",
+      "enter-invoice",
       async () => {
-        await page.locator("id=invoice-number").fill(input.invoice);
-        await page.locator("id=amount").fill(input.amount.toFixed(2));
-        await page.locator("id=api-key").fill(ctx.secrets.ref("PORTAL_API_KEY")); // never in code or logs
-        await page.locator("role=button[name='Submit invoice']").click();
-        return page.locator("id=status").textContent();
+        await erp.locator("id=invoice-number").fill(input.invoice);
+        await erp.locator("id=amount").fill(input.amount.toFixed(2));
+        await erp.locator("id=password").fill(ctx.secrets.ref("ERP_PASSWORD")); // a reference, never the value
+        await erp.locator("role=button[name='Post invoice']").click();
+        return erp.locator("id=status").textContent();
       },
-      { retry: "never", postCondition: (status) => status.includes(input.invoice) }, // never submitted twice
+      { retry: "never", postCondition: (status) => status.includes(input.invoice) }, // never posted twice
     );
   },
 });
 ```
 
 ```bash
-ottie run flows/submit-invoice.ts --input '{"portal":"https://…","invoice":"INV-1","amount":250}'
+ottie run flows/enter-invoice.ts --input '{"invoice":"INV-1","amount":250}'
 # status: completed · model_calls: 0
 ```
 
-## Why Ottie
+Every release is rehearsed this way before it ships: a fresh agent with only the skills sets up a project, writes a bot through the MCP server and fixes it after the page changes ([`scripts/agent-rehearsal.mjs`](scripts/agent-rehearsal.mjs)).
 
-- **RPA suites** lock automations in proprietary designers, break when screens change, and charge per bot.
-- **AI computer-use agents** pay for model calls on every click and may not do the same thing twice.
-- **Ottie** uses AI to _write_ the automation, as code you review, and runs it like code: deterministic, durable, auditable.
+## Ottie and traditional RPA
 
-|                                  |                                                                                                                |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Written by your coding agent** | through Ottie's MCP server: it looks at the real page or app, tries a step, runs the flow, reads why it failed |
-| **Deterministic**                | zero model calls on the happy path, and every run reports `model_calls`                                        |
-| **Durable**                      | every step is journaled; a resumed run never repeats a completed step                                          |
-| **Web, desktop and APIs**        | Playwright for the web, accessibility APIs for desktop apps (macOS today), OpenAPI, documents, Excel, email    |
-| **Self-healing, reviewed**       | broken selectors are found again from recorded fingerprints, used only when the step's post-condition holds    |
-| **Secrets stay secret**          | flows hold references; the driver types the value, and it is masked everywhere                                 |
-| **TypeScript and Python**        | the same runtime, the same guarantees                                                                          |
+|                        | UiPath, Automation Anywhere, Power Automate | AI computer-use agents   | **Ottie**                                                    |
+| ---------------------- | ------------------------------------------- | ------------------------ | ------------------------------------------------------------ |
+| Who builds the bot     | a developer in a proprietary designer       | the model, on every run  | **your coding agent, as code you review**                    |
+| Format                 | proprietary project files                   | none (a prompt)          | **TypeScript or Python in Git**                              |
+| Cost per run           | per-bot licences                            | model calls on each step | **none: zero model calls**                                   |
+| Same result every time | yes                                         | not guaranteed           | **yes**                                                      |
+| When a screen changes  | the bot breaks until someone edits it       | it improvises            | **heals from recorded fingerprints; you approve the change** |
+| Crash halfway through  | depends on how the bot was built            | starts again             | **resumes; completed steps are never repeated**              |
+| Licence                | commercial                                  | commercial APIs          | **Apache-2.0**                                               |
 
-## Get started
+Already on UiPath? Call Ottie flows from a UiPath process while you move ([library mode](docs/guides/library-mode.md)).
+
+## What it automates today
+
+| Area               | Status                                                                                                      |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Web apps           | ✅ any site, in Chromium through Playwright                                                                 |
+| Desktop apps       | ✅ macOS (accessibility APIs) · ✅ Java Swing/AWT on Windows, Linux and macOS · 🔜 Windows and Linux native |
+| APIs               | ✅ any OpenAPI spec                                                                                         |
+| Documents and data | ✅ PDFs and scanned documents (local OCR), Excel, email (IMAP/SMTP, Microsoft 365)                          |
+| AI steps           | ✅ extraction and classification when a step needs judgement, with typed outputs                            |
+| Languages          | ✅ TypeScript and Python, with the same guarantees                                                          |
+| Orchestration      | ✅ runs from the CLI, CI or your scheduler · 🔜 Ottie's own scheduler, work queues and unattended workers   |
+
+See the [roadmap](docs/sdlc/roadmap.md) for what comes next.
+
+> **Pre-alpha.** The first alpha is being prepared and Ottie is not on npm or PyPI yet, so an agent cannot install it until then. To try it today, [install from source](docs/getting-started/installation.md#from-source).
+
+## Without an agent
+
+Everything the agent does is a command you can run yourself:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/gurvinder-dhillon/ottie/main/scripts/install/install.sh | sh
@@ -59,27 +99,17 @@ ottie init my-first-automation && cd my-first-automation && npm install
 PORTAL_API_KEY=demo-key npm start
 ```
 
-Then let your coding agent write the next one:
-
-```bash
-npx skills add gurvinder-dhillon/ottie     # teaches your agent to write and fix Ottie flows
-```
-
-The [Quickstart](docs/getting-started/quickstart.md) walks through it in five minutes: a real flow on a bundled demo page, its run history and its trace.
-
-> **Pre-alpha.** Ottie is not on npm or PyPI yet; the first alpha is being prepared. Until then, [install from source](docs/getting-started/installation.md#from-source). Desktop automation runs on macOS today; Windows and Linux are next.
+The [Quickstart](docs/getting-started/quickstart.md) walks through it in five minutes: a real bot on a bundled demo page, its run history and its trace.
 
 ## Documentation
 
+- [Coding agents](docs/agents/index.md): the [skills](docs/agents/skills.md), and the [MCP server](docs/agents/mcp.md) for Claude Code, Codex, Cursor, VS Code, Copilot, opencode, Gemini and Antigravity
 - [Introduction](docs/getting-started/introduction.md): what Ottie is, how it works, when to use it
 - [Installation](docs/getting-started/installation.md) and [Quickstart](docs/getting-started/quickstart.md)
 - [Core concepts](docs/concepts/index.md): flows and steps, locators, secrets, healing, runs and traces, plugins
-- [Coding agents](docs/agents/index.md): connect the [MCP server](docs/agents/mcp.md) to Claude Code, Codex, Cursor, VS Code, Copilot, opencode, Gemini or Antigravity, and install the [agent skills](docs/agents/skills.md)
-- Guides: [web](docs/guides/web.md), [desktop](docs/guides/desktop.md), [APIs, documents, Excel and email](docs/guides/apis-and-data.md), [AI steps](docs/guides/ai-steps.md), [secrets](docs/guides/secrets.md), [testing](docs/guides/testing.md), [debugging](docs/guides/debugging.md), [healing](docs/guides/healing.md), [production](docs/guides/production.md), [Python](docs/guides/python.md), [from Playwright](docs/guides/from-playwright.md), [library mode and UiPath](docs/guides/library-mode.md), [orchestrators](docs/guides/orchestrators.md)
+- Guides: [web](docs/guides/web.md), [desktop](docs/guides/desktop.md), [Java apps](docs/guides/java.md), [APIs, documents, Excel and email](docs/guides/apis-and-data.md), [AI steps](docs/guides/ai-steps.md), [secrets](docs/guides/secrets.md), [testing](docs/guides/testing.md), [debugging](docs/guides/debugging.md), [healing](docs/guides/healing.md), [production](docs/guides/production.md), [Python](docs/guides/python.md), [from Playwright](docs/guides/from-playwright.md), [library mode and UiPath](docs/guides/library-mode.md), [orchestrators](docs/guides/orchestrators.md)
 - Reference: [CLI](docs/reference/cli.md), [configuration](docs/reference/configuration.md), [environment variables](docs/reference/environment-variables.md), [TypeScript SDK](docs/reference/sdk.md), [Python SDK](docs/reference/python.md)
 - For coding agents: the built docs site serves `llms.txt` and `llms-full.txt`
-
-The docs are a site: `pnpm docs:dev` serves it locally.
 
 ## Contributing
 
