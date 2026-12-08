@@ -46,6 +46,19 @@ Usage:
   ottie dev [--port <port>] [--host <host>] [--env <name>] [--db <path>]
 `;
 
+/** The usage lines of one command, from HELP_TEXT, so `ottie <command> --help` and usage errors never drift (#222). */
+export function commandUsage(command: string): string {
+  const lines = HELP_TEXT.split("\n");
+  const picked: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (!line.startsWith(`  ottie ${command} `) && line !== `  ottie ${command}`) continue;
+    picked.push(line.trim());
+    while ((lines[i + 1] ?? "").startsWith("     ")) picked.push((lines[++i] ?? "").trim());
+  }
+  return picked.length > 0 ? `Usage:\n  ${picked.join("\n  ")}` : HELP_TEXT.trimEnd();
+}
+
 export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<number> {
   const cwd = io.cwd ?? process.cwd();
   const out = io.stdout ?? ((line: string) => process.stdout.write(`${line}\n`));
@@ -59,6 +72,11 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
 
   if (command === "-v" || command === "--version") {
     out(cliVersion()); // was hardcoded to 0.0.0 (#222)
+    return 0;
+  }
+
+  if (rest.includes("--help") || rest.includes("-h")) {
+    out(commandUsage(command));
     return 0;
   }
 
@@ -105,7 +123,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
 
         const flowFile = parsed.positionals[0];
         if (!flowFile) {
-          err("Usage: ottie run <flow-file> [--input <json>] [--run-id <id>] [--db <path>] [--json] [--events]");
+          err(commandUsage("run"));
           return 1;
         }
 
@@ -215,7 +233,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           },
         });
         if (!parsed.values.stdio) {
-          err("Usage: ottie kernel --stdio [--db <path>]");
+          err(commandUsage("kernel"));
           return 1;
         }
         // stdout carries protocol messages only: anything else (plugins included) logs to stderr.
@@ -239,7 +257,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         });
         const runId = parsed.positionals[0];
         if (!runId) {
-          err("Usage: ottie trace <run-id> [--open] [--db <path>]");
+          err(commandUsage("trace"));
           return 1;
         }
         const dir = join(traceDirFor(cwd, parsed.values.db), safeName(runId));
@@ -267,7 +285,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         });
         const runId = parsed.positionals[0];
         if (!runId) {
-          err("Usage: ottie fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]");
+          err(commandUsage("fix"));
           return 1;
         }
         const flowFile = parsed.values.flow;
@@ -548,9 +566,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         if (parsed.values.snapshot !== undefined) {
           const flowFile = parsed.positionals[0];
           if (!flowFile) {
-            err(
-              "Usage: ottie test <flow-file> --snapshot <path> [--input <json> | --input-file <path>] [--expect <json>] [--json]",
-            );
+            err(commandUsage("test"));
             return 1;
           }
           const input = parsed.values.input !== undefined ? (JSON.parse(parsed.values.input) as unknown) : {};

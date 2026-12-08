@@ -203,7 +203,7 @@ A compact accessibility snapshot of a page or app, with short refs (`e1`, `e2`, 
 
 ### `try_step`
 
-Tries one action on a page or app, **without journaling it**: the agent's way to check a selector before writing it into a flow. It really acts, so a click on "Submit" submits.
+Tries one action on a page or app, **without journaling it**: the agent's way to check a selector before writing it into a flow. It really acts, so a click on "Submit" submits. The tool's description and the `ottie-write-flow` skill tell the agent never to use it on a control that submits, saves, sends, pays or deletes: those steps go into the flow, and `run` performs them once, journaled, after you agree that the target may be changed.
 
 | Argument            |                                                                                                                 |
 | ------------------- | --------------------------------------------------------------------------------------------------------------- |

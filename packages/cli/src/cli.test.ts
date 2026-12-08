@@ -53,6 +53,23 @@ describe("ottie (PH0-T12)", () => {
     }
   });
 
+  it("every command answers --help with its own usage, and a usage error shows the same (#222)", async () => {
+    const dir = tempDir();
+    const help = await captureCli(["run", "--help"], dir);
+    expect(help.code).toBe(0);
+    for (const flag of ["--input-file", "--trace", "--update-lockfile", "--run-id"])
+      expect(help.stdout).toContain(flag);
+    expect(help.stdout).not.toContain("ottie runs");
+    const missing = await captureCli(["run"], dir);
+    expect(missing.code).toBe(1);
+    expect(missing.stderr).toContain("--update-lockfile");
+    for (const command of ["init", "runs", "trace", "fix", "test", "doctor", "dev", "kernel"]) {
+      const out = await captureCli([command, "--help"], dir);
+      expect(out.code, command).toBe(0);
+      expect(out.stdout, command).toContain(`ottie ${command}`);
+    }
+  });
+
   it("init scaffolds a project whose example test passes, and refuses overwrite without --force", async () => {
     const root = tempDir();
     const projectDir = join(root, "my-demo");
@@ -76,7 +93,9 @@ describe("ottie (PH0-T12)", () => {
     }
     const pkg = JSON.parse(readFileSync(join(projectDir, "package.json"), "utf8")) as {
       dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
     };
+    expect(Object.keys(pkg.devDependencies)).toEqual(["ottie"]); // the CLI at the SDK's version (#222)
     expect(Object.keys(pkg.dependencies)).toEqual([
       "@ottie-ai/sdk",
       "@ottie-ai/provider-playwright",

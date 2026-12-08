@@ -85,7 +85,10 @@ async function main() {
     const pkgFile = join(project, "package.json");
     const pkg = JSON.parse(readFileSync(pkgFile, "utf8"));
     for (const dep of Object.keys(pkg.dependencies)) pkg.dependencies[dep] = tarball[dep];
-    pkg.overrides = Object.fromEntries(Object.entries(tarball).filter(([name]) => name.startsWith("@ottie-ai/")));
+    for (const dep of Object.keys(pkg.devDependencies ?? {})) pkg.devDependencies[dep] = tarball[dep];
+    pkg.overrides = Object.fromEntries(
+      Object.entries(tarball).filter(([name]) => name.startsWith("@ottie-ai/") || name === "ottie"),
+    );
     writeFileSync(pkgFile, JSON.stringify(pkg, null, 2));
     run("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], project, env);
 
