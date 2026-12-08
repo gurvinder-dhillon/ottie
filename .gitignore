@@ -50,3 +50,4 @@ traces/
 Thumbs.db
 .supply-chain/
 .supply-chain-tools/
+.agent-rehearsal.json

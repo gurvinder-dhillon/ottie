@@ -86,6 +86,7 @@ uv run ruff check python scripts                    # Python lint
 node scripts/supply-chain.mjs --out .supply-chain --tools <dir>  # SBOMs, scan, checksums (PH1-T23; --install-tools <dir> first)
 node --test scripts/install/install.test.mjs         # the one-line installer (PH1-T43); OTTIE_INSTALL_E2E_DIR=<tgz dir> for a real install
 node scripts/release.mjs version <v> | publish-npm <dir> --dry-run  # release steps (PH1-T21; docs/sdlc/releasing.md)
+node scripts/agent-rehearsal.mjs --packages <dir>    # a fresh agent sets up, writes and fixes a flow from the skills (local, #222)
 node scripts/clean-local.mjs [--yes]               # list (or remove) test leftovers on this machine (#198)
 node plugins/provider-java/scripts/build-agent.mjs && node fixtures/java-swing/build.mjs  # Java agent and Swing fixture (CI only: needs a JDK; PH2-T10)
 xvfb-run -a node plugins/provider-java/scripts/test-agent.mjs --java <java>  # the agent's end-to-end tests (CI, .github/workflows/java-provider.yml)

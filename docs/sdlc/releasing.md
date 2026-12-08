@@ -44,8 +44,15 @@ These need the maintainer's own accounts; the workflow cannot do them.
 ## Each release
 
 1. **Dry run:** run the workflow with the version and `publish` unchecked. Check the `release` artifact: the packages, `SHA256SUMS`, the SBOMs and the scan reports.
-2. **Publish:** run it again with `publish` checked, and approve the `npm` and `pypi` environments when asked.
-3. **Check what came out:**
+2. **Agent rehearsal, locally** (#222). Users point their coding agent at Ottie's skills and MCP server rather than writing flows by hand, so check that path with the release's packages before publishing. Download the `release` artifact, then run:
+
+   ```bash
+   node scripts/agent-rehearsal.mjs --packages <artifact>/npm --out agent-rehearsal.json
+   ```
+
+   It serves the packages from a throwaway local registry and installs the CLI with the install script. Then a fresh Claude Code session, with only the skills, sets up a project, writes the invoice automation for the web fixture through the MCP server, and fixes it after the page changes. It checks the result (the allow-list, the secret reference, no `try_step` submit, a lockfile, zero model calls, the fixed run completes, no secret anywhere). It uses your Claude Code login and leaves nothing behind. Attach the summary to the release issue.
+3. **Publish:** run it again with `publish` checked, and approve the `npm` and `pypi` environments when asked.
+4. **Check what came out:**
 
    ```bash
    npm view ottie@<version> version
@@ -53,15 +60,15 @@ These need the maintainer's own accounts; the workflow cannot do them.
    gh release view v<version> -R gurvinder-dhillon/ottie
    ```
 
-4. **macOS install test, locally** (E3):
+5. **macOS install test, locally** (E3):
 
    ```bash
    OTTIE_ALPHA_NPM="@ottie-ai/sdk@<version>" OTTIE_ALPHA_PYPI="ottie==<pep440-version>" OTTIE_ALPHA_PY_IMPORT=ottie \
      pnpm --filter phase1-exit test:exit -- install.exit.test.ts
    ```
 
-5. **Windows:** the same check in one batched run, which needs the maintainer's approval (CI budget).
-6. **Evidence:** link the workflow run, the GitHub release and the install results in the release issue.
+6. **Windows:** the same check in one batched run, which needs the maintainer's approval (CI budget).
+7. **Evidence:** link the workflow run, the GitHub release and the install results in the release issue.
 
 ## Rehearsing locally
 

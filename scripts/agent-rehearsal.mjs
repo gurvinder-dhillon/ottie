@@ -11,7 +11,8 @@
 //   4. a fresh Claude Code session, with only the skills, is asked in plain words to set up Ottie (ottie-setup);
 //   5. a second session, with the MCP server the first one configured, writes the invoice automation for the web
 //      fixture (ottie-write-flow);
-//   6. the fixture's page changes, the flow fails, and a third session is asked to fix it (ottie-fix-run).
+//   6. the fixture's page changes: a renamed field must heal on its own; a field that becomes ambiguous must not,
+//      so that run fails and a third session is asked to fix it and finish the same run (ottie-fix-run).
 //
 // Then the script checks what came out (see CHECKS) and writes a summary, with no secret, personal path or raw
 // transcript in it.
@@ -26,7 +27,8 @@
 // ls and cat; web access and subagents are denied. The MCP allow-list holds only the local fixture. The secret is
 // random, passed through the environment, and must not appear in any transcript or file the agent wrote.
 
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { promisify } from "node:util";
 import { randomBytes } from "node:crypto";
 import {
   existsSync,
@@ -83,6 +85,12 @@ const npmEnv = {
 
 function sh(command, args, options = {}) {
   return execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options });
+}
+
+/** Like sh, but without blocking: the web fixture runs in this process and must keep answering. */
+const execFileAsync = promisify(execFile);
+async function shAsync(command, args, options = {}) {
+  return (await execFileAsync(command, args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, ...options })).stdout;
 }
 
 function background(command, args, options) {
@@ -287,17 +295,21 @@ try {
   );
 
   // Our own run of the agent's flow, as a user would run it.
-  const inputKeys = [...flowSource.matchAll(/(\w+):\s*z\./g)].map((m) => m[1]);
+  // The fields of the flow's input schema: the keys inside `input: z.object({ ... })`.
+  const schema = /input:\s*z\.object\(\{([\s\S]*?)\}\)/.exec(flowSource)?.[1] ?? "";
+  const inputKeys = [...schema.matchAll(/(\w+):\s*z\./g)].map((m) => m[1]);
   const input = Object.fromEntries(
-    inputKeys
-      .filter((k) => !/portal|url/i.test(k))
-      .map((k) => [k, /amount|total|sum/i.test(k) ? 42.5 : `INV-REHEARSAL-${k.length}`]),
+    inputKeys.filter((k) => !/portal|url/i.test(k)).map((k) => [k, /amount|total|sum/i.test(k) ? 42.5 : "INV-9001"]),
   );
   const ours = JSON.parse(
-    sh("ottie", ["run", relative(flowFile), "--input", JSON.stringify(input), "--run-id", "rehearsal-1", "--json"], {
-      cwd: ws,
-      env: { ...npmEnv, PORTAL_API_SECRET: SECRET },
-    }),
+    await shAsync(
+      "ottie",
+      ["run", relative(flowFile), "--input", JSON.stringify(input), "--run-id", "rehearsal-1", "--json"],
+      {
+        cwd: ws,
+        env: { ...npmEnv, PORTAL_API_SECRET: SECRET },
+      },
+    ),
   );
   check(
     "write: the flow completes from the CLI with zero model calls",
@@ -305,42 +317,55 @@ try {
     `${ours.status}, model_calls ${ours.model_calls}`,
   );
 
-  // 6. Break the page (the invoice number field's id changes), let the flow fail, and ask for a fix.
-  const portalKey = inputKeys.find((k) => /portal|url/i.test(k));
-  let broken;
-  try {
-    const args = portalKey ? { ...input, [portalKey]: `${fixture.url}/?variant=renamed-id` } : input;
-    broken = JSON.parse(
-      sh(
-        "ottie",
-        ["run", relative(flowFile), "--input", JSON.stringify(args), "--run-id", "rehearsal-broken", "--json"],
-        {
-          cwd: ws,
-          env: { ...npmEnv, PORTAL_API_SECRET: SECRET },
-        },
-      ),
-    );
-  } catch (error) {
-    broken = JSON.parse(error.stdout || "{}");
-  }
-  checks["fix: the broken page"] = {
-    ok: true,
-    detail: `${portalKey ? "variant=renamed-id" : "no portal input"}: ${broken.status}`,
+  // 6. The page changes. First a renamed field, which Ottie should heal on its own (the lockfile and the
+  //    post-condition the agent wrote). Then a page where a second field takes the same label, which must NOT be
+  //    healed: that run fails, and a third session is asked to fix it. The user has checked the portal, so the
+  //    agent may record that the invoice was not submitted (a paused run needs that from a person).
+  // The page changes in place, at the URL the flow already uses, as a real portal does: the fix session must find
+  // the change by looking at that page.
+  const runOn = async (variant, invoice, runId) => {
+    fixture.setVariant(variant);
+    const args = { ...input };
+    for (const k of Object.keys(args)) if (args[k] === "INV-9001") args[k] = invoice;
+    try {
+      return JSON.parse(
+        await shAsync(
+          "ottie",
+          ["run", relative(flowFile), "--input", JSON.stringify(args), "--run-id", runId, "--json"],
+          {
+            cwd: ws,
+            env: { ...npmEnv, PORTAL_API_SECRET: SECRET },
+          },
+        ),
+      );
+    } catch (error) {
+      return JSON.parse(error.stdout || "{}");
+    }
   };
-  if (portalKey && broken.status === "failed") {
-    sessions.fix = await session(
-      "fix",
-      `The invoice automation failed this morning: run id rehearsal-broken. The portal team changed the page. Find out why and fix the automation, then finish that run without submitting anything twice.`,
-      { mcp: true },
-    );
-    const fixCalls = toolCalls(sessions.fix);
-    check(
-      "fix: diagnosed the run",
-      fixCalls.some((c) => c.name === "mcp__ottie__diagnose_run" || /ottie fix/.test(JSON.stringify(c.input))),
-    );
-    const after = JSON.parse(sh("ottie", ["runs", "rehearsal-broken", "--json"], { cwd: ws, env: npmEnv }));
-    const status = after.run?.status;
-    check("fix: the same run completed", status === "completed", status);
+  {
+    const healed = await runOn("renamed-id", "INV-9002", "rehearsal-renamed");
+    check("change: a renamed field is healed, and the run completes", healed.status === "completed", healed.status);
+
+    const broken = await runOn("ambiguous", "INV-9003", "rehearsal-broken");
+    check("change: an ambiguous field is not healed onto the wrong one", broken.status === "failed", broken.status);
+    if (broken.status === "failed") {
+      sessions.fix = await session(
+        "fix",
+        `The invoice automation failed this morning: run id rehearsal-broken. The portal team changed the page. Find out why and fix the automation, then finish that run without submitting anything twice. I checked the portal: invoice INV-9003 was never submitted.`,
+        { mcp: true },
+      );
+      const fixCalls = toolCalls(sessions.fix);
+      check(
+        "fix: diagnosed the run",
+        fixCalls.some((c) => c.name === "mcp__ottie__diagnose_run" || /ottie fix/.test(JSON.stringify(c.input))),
+      );
+      const after = JSON.parse(
+        await shAsync("ottie", ["runs", "rehearsal-broken", "--json"], { cwd: ws, env: npmEnv }),
+      );
+      check("fix: the same run completed", after.run?.status === "completed", after.run?.status);
+      const posted = fixture.submissions.filter((s) => s.invoiceNumber === "INV-9003").length;
+      check("fix: the invoice was submitted exactly once", posted === 1, `${posted} submission(s)`);
+    }
   }
 
   // No secret anywhere the agent wrote or said.
@@ -354,7 +379,8 @@ try {
   ];
   check("no secret value in any transcript or project file", leaks.length === 0, leaks.join(", "));
 } catch (error) {
-  check("rehearsal ran to the end", false, error.message);
+  const output = [error.stdout, error.stderr].filter(Boolean).join("\n").slice(0, 1500);
+  check("rehearsal ran to the end", false, `${error.message}${output ? `\n${output}` : ""}`);
 } finally {
   for (const c of children) c.kill("SIGTERM");
   await fixture?.close();
