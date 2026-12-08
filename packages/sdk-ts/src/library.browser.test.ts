@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LocatorTimeoutError } from "@ottie-ai/locators";
 import { secrets, web } from "./index.js";
 
-// PH1-T35 library mode in a real browser (web-fixtures CI job): no kernel, journal or config in the caller's code,
+// PH1-T35 library mode in a real browser (the ci job's browser steps): no kernel, journal or config in the caller's code,
 // the browser is closed afterwards, and secrets stay out of output and errors.
 
 interface Fixture {

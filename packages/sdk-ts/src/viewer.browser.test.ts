@@ -12,7 +12,7 @@ import { createPlaywrightProvider } from "@ottie-ai/provider-playwright";
 import { TraceBundleWriter, diffTrees, toTraceNode, writeTraceViewer } from "@ottie-ai/trace";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 
-// PH1-T10: the trace viewer, tested as a user sees it: index.html opened from disk in Chromium (web-fixtures CI job).
+// PH1-T10: the trace viewer, tested as a user sees it: index.html opened from disk in Chromium (the ci job's browser steps).
 
 interface Fixture {
   url: string;

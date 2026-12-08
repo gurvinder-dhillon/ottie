@@ -51,14 +51,19 @@ Each phase in the [Roadmap](roadmap.md) ends with an **exit test**: an automated
 - Pull requests run on `ubuntu-latest` only. Every job sets `timeout-minutes`, uses cancel-in-progress concurrency and path filters.
 - **No re-runs on `main` after a merge** (maintainer decision, 2026-12-03). The pull request's run is the check, and `main` is not monitored. A maintainer can still run any workflow on `main` by hand (`workflow_dispatch`).
 - **One push per pull request where possible,** after the full local suite has passed. Every push re-runs every matching job.
+- **Draft pull requests run nothing** (#220). Open a PR as a draft while it is still changing, and mark it ready for review once; that starts its run.
 - Hosted **macOS** runners are not used (10× minutes). No self-hosted runners either (maintainer decision, G-S04). macOS desktop tests run locally on a developer Mac, with the test report and a screen recording attached.
 - Hosted **Windows** runners (2× minutes) run only through `workflow_dispatch`, triggered by hand, one batched job per checkpoint. Budget so far: **one run**, in the Gate (G-S01 together with the Windows part of G-S03). Any further Windows run needs explicit approval.
 - Before a Windows run is triggered, the workflow is validated with actionlint and everything that can run on Linux or macOS has already passed, so the one run counts.
 - "Local evidence" is acceptable proof only for OSes without affordable CI, and is labelled as such in the issue.
 - **Minutes are billed per job, rounded up to a whole minute.**
-  - A ten-second job costs a full minute, so small jobs run only when their own files change; for example, Python runs in its own `python` workflow.
-  - Slow external steps run only when needed; for example, web-fixtures calls apt only when `ldd` reports a missing Chromium library.
-  - Measured on 2026-12-02 and 2026-12-03: about 300 billed minutes a day, before PH1-T38.
+  - So pull requests run **one job**, `ci` (#220). `scripts/ci-changes.mjs` reads the changed files and switches its parts on: TypeScript (format, lint, build, unit tests, repository checks), docs (docs check and VitePress build), Python (Ruff, pytest) and browser tests (Chromium on the web fixture, the exit suites, the Python SDK on the kernel). The install and the build are shared, and the rounding is paid once.
+  - Browser tests start only for source changes in the packages they exercise, not for a README or a plain unit test.
+  - Unit tests run for the changed packages and the packages that depend on them (`turbo run test --affected`). A change outside the packages, docs and skills (root config, the lockfile, fixtures) runs every package's tests.
+  - `pnpm build` type-checks every package (each package's `typecheck` is its `build` with `--noEmit`), so CI does not run `pnpm typecheck` as well.
+  - Slow external steps run only when needed; for example, apt runs only when `ldd` reports a missing Chromium library.
+  - The supply-chain scan runs once a month and by hand, not on pull requests (#218); releases scan before publishing.
+  - Measured on 2026-12-02 and 2026-12-03: about 300 billed minutes a day, before PH1-T38; from 2026-12-01 to 2026-12-07 about 640 a week, before #218 and #220.
 :::
 
 - **Linux** (ubuntu-latest, every PR): unit, contract suites, TCK, web fixtures, docs check; Xvfb + AT-SPI desktop fixtures from Phase 1.
@@ -69,5 +74,5 @@ Each phase in the [Roadmap](roadmap.md) ends with an **exit test**: an automated
 
 The documentation portal runs on **VitePress** (MIT) with Markdown pages, generated sidebar navigation (`docs/.vitepress/config.mts`), Mermaid diagrams, and built-in local search.
 
-- **CI verification:** `.github/workflows/docs.yml` runs `node scripts/check-docs.mjs` and `pnpm docs:build` on `ubuntu-latest` (`timeout-minutes: 5`, cancel-in-progress concurrency, path-filtered to `docs/**`, `scripts/check-docs.mjs`, and workflow/lockfile changes). VitePress fails the build on any dead internal link.
+- **CI verification:** the docs part of `.github/workflows/ci.yml` runs `node scripts/check-docs.mjs` and `pnpm docs:build` on `ubuntu-latest` when a pull request changes `docs/**`, any Markdown file, `scripts/check-docs.mjs` or the lockfile. VitePress fails the build on any dead internal link.
 - **Hosting decision:** On our lowest GitHub plan, **GitHub Pages requires a public repository**. While the repository is private during Phase 0, developers preview the portal locally with `pnpm docs:dev` and CI proves every PR builds cleanly. Once the repository is made public ahead of the Phase 1 public alpha (`PH1-T21`), GitHub Pages deployment from `docs/.vitepress/dist` will be enabled at zero cost.
