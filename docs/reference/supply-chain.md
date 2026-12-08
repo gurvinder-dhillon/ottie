@@ -14,7 +14,7 @@ The packages are not on npm or PyPI yet (PH1-T21). Everything on this page alrea
 
 ## What is produced
 
-`scripts/supply-chain.mjs` runs in the `supply-chain` workflow: on pull requests that change dependencies, every Monday, and by hand.
+`scripts/supply-chain.mjs` runs in the `supply-chain` workflow on the 1st of each month and by hand, and in the release workflow before anything is published.
 
 | Output | What it is |
 | --- | --- |
@@ -32,7 +32,7 @@ The packages are not on npm or PyPI yet (PH1-T21). Everything on this page alrea
 
 - **The scan fails on a high or critical finding.** Medium and low findings are reported in the run and the summary.
 - **VEX:** a finding that does not affect Ottie is recorded in [`security/vex.openvex.json`](https://github.com/gurvinder-dhillon/ottie/blob/main/security/vex.openvex.json) (OpenVEX) and does not fail the scan. Every `not_affected` statement needs a justification; the script refuses one without.
-- **New vulnerabilities in unchanged dependencies** are caught by the weekly run.
+- **New vulnerabilities in unchanged dependencies** are caught by the monthly run. A pull request that changes dependencies is not scanned by CI: run the workflow by hand, or the script locally, when a change needs it before the next release.
 
 Run it yourself (after `pnpm build`; it downloads the two tools once). Grype's vulnerability database, several GB, is kept in the tools folder too (`<tools>/grype-db`), not in `~/Library/Caches`; delete the folder to free the space:
 

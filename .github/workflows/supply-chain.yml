@@ -2,27 +2,14 @@ name: supply-chain
 
 # PH1-T23 (Threat Model T4): CycloneDX SBOMs of what we publish, a scan of their dependency trees that fails on high
 # or critical findings (minus VEX), SHA-256 checksums, and, on a manual run, build-provenance attestations.
-# CI budget: ubuntu-latest only, a timeout, cancel-in-progress concurrency and paths filters. The weekly run catches
-# new vulnerabilities in dependencies we have not changed (approved by the maintainer on 2026-12-03).
+# CI budget: ubuntu-latest only, a timeout and cancel-in-progress concurrency. It runs once a month and by hand,
+# not on pull requests (maintainer decision, 2026-12-07, #218): a dependency change no longer re-runs it on every
+# push. Releases pack, scan and checksum the same way before publishing (release.yml), so nothing ships unscanned.
 
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 6 * * 1" # Mondays, 06:17 UTC
-  pull_request:
-    paths:
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - "uv.lock"
-      - "pyproject.toml"
-      - "packages/*/package.json"
-      - "plugins/*/package.json"
-      - "python/*/pyproject.toml"
-      - "scripts/supply-chain.mjs"
-      - "scripts/supply-chain.test.mjs"
-      - "security/**"
-      - ".github/workflows/supply-chain.yml"
+    - cron: "17 6 1 * *" # the 1st of each month, 06:17 UTC
 
 permissions:
   contents: read
