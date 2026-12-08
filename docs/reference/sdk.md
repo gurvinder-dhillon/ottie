@@ -257,7 +257,7 @@ A driver package library mode needs is not installed.
 
 ```ts
 class DriverNotInstalledError extends Error {
-  constructor(kind: "web" | "desktop");
+  constructor(kind: "web" | "desktop", driverId?: string);
 }
 ```
 
@@ -638,6 +638,16 @@ interface LaunchOptions {
   readonly env?: Readonly<Record<string, string>>;
   readonly cwd?: string;
   readonly timeoutMs?: number;
+  /**
+   * The desktop driver to launch this app with, by id (default: the runtime's desktop driver, agent-desktop).
+   * For example `"provider-java"` drives a Java Swing app through the Ottie Java agent.
+   */
+  readonly driverId?: string;
+  /**
+   * Options only that driver understands, passed to its `launchApp`: for `provider-java`, `javaHome`, `jvmArgs`,
+   * `mainClass` and `classPath`.
+   */
+  readonly driverOptions?: Readonly<Record<string, unknown>>;
 }
 ```
 
@@ -1042,6 +1052,23 @@ const desktop: {
    */
   launch(app: string, options?: DesktopLaunchOptions): Promise<LibraryApp>;
 };
+```
+
+### DRIVER_PACKAGES
+
+First-party driver packages, by driver id, loaded on first use (they are optional peer dependencies).
+
+```ts
+const DRIVER_PACKAGES: Readonly<
+  Record<
+    string,
+    {
+      readonly module: string;
+      readonly factory: string;
+      readonly peer: string;
+    }
+  >
+>;
 ```
 
 ### INPUT_STEP

@@ -341,9 +341,13 @@ class _Desktop:
         env: dict[str, str] | None = None,
         cwd: str | None = None,
         timeout_ms: int | None = None,
+        driver_id: str | None = None,
+        driver_options: dict[str, Any] | None = None,
     ) -> Any:
         """Launches an app in the desktop driver, never attaching to one already open. It is closed when the run
-        ends (AGENTS.md §7)."""
+        ends (AGENTS.md §7). ``driver_id`` picks another desktop driver (for example ``"provider-java"``), and
+        ``driver_options`` are options only that driver understands (for ``provider-java``: ``javaHome``,
+        ``jvmArgs``, ``mainClass``, ``classPath``)."""
         ctx = self._ctx
         params: dict[str, Any] = {"app": app, **ctx._scope.context()}
         if args is not None:
@@ -354,6 +358,10 @@ class _Desktop:
             params["cwd"] = cwd
         if timeout_ms is not None:
             params["timeoutMs"] = timeout_ms
+        if driver_id is not None:
+            params["driverId"] = driver_id
+        if driver_options is not None:
+            params["driverOptions"] = driver_options
 
         async def launch_app() -> DesktopApp:
             reply = await ctx._request("target/launchDesktop", params)

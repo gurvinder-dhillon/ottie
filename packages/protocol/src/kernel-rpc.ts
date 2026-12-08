@@ -85,6 +85,10 @@ export const TargetLaunchDesktopParamsSchema = KernelRunContextSchema.extend({
   env: z.record(z.string(), z.string()).optional(),
   cwd: z.string().optional(),
   timeoutMs: z.number().int().positive().optional(),
+  /** The desktop driver to launch with, by id (default: the runtime's desktop driver). */
+  driverId: z.string().min(1).optional(),
+  /** Options only that driver understands, passed to its `launchApp`. */
+  driverOptions: z.record(z.string(), z.unknown()).optional(),
 });
 
 export const TargetOpenedResultSchema = z.object({

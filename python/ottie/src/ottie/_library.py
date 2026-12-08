@@ -27,7 +27,13 @@ _NO_RUN = _RunScope(None, lambda: None)
 
 
 def _launch_params(
-    app: str, args: list[str] | None, env: dict[str, str] | None, cwd: str | None, timeout_ms: int | None
+    app: str,
+    args: list[str] | None,
+    env: dict[str, str] | None,
+    cwd: str | None,
+    timeout_ms: int | None,
+    driver_id: str | None = None,
+    driver_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     params: dict[str, Any] = {"app": app}
     if args is not None:
@@ -38,6 +44,10 @@ def _launch_params(
         params["cwd"] = cwd
     if timeout_ms is not None:
         params["timeoutMs"] = timeout_ms
+    if driver_id is not None:
+        params["driverId"] = driver_id
+    if driver_options is not None:
+        params["driverOptions"] = driver_options
     return params
 
 
@@ -138,12 +148,17 @@ class _Desktop:
         env: dict[str, str] | None = None,
         cwd: str | None = None,
         timeout_ms: int | None = None,
+        driver_id: str | None = None,
+        driver_options: dict[str, Any] | None = None,
     ) -> LibraryApp:
         """Launches ``app`` (a bundle id, name or path), never attaching to an instance already open (AGENTS.md
-        §7). Close it, or use ``with``, to quit it."""
+        §7). Close it, or use ``with``, to quit it. ``driver_id`` picks another desktop driver (for example
+        ``"provider-java"``), with ``driver_options`` for that driver."""
         kernel = KernelProcess(library=True)
         try:
-            reply = kernel.request("target/launchDesktop", _launch_params(app, args, env, cwd, timeout_ms))
+            reply = kernel.request(
+                "target/launchDesktop", _launch_params(app, args, env, cwd, timeout_ms, driver_id, driver_options)
+            )
         except BaseException:
             kernel.close()
             raise
@@ -157,11 +172,15 @@ class _Desktop:
         env: dict[str, str] | None = None,
         cwd: str | None = None,
         timeout_ms: int | None = None,
+        driver_id: str | None = None,
+        driver_options: dict[str, Any] | None = None,
     ) -> AsyncLibraryApp:
         """The asyncio version of ``launch``."""
         kernel = await AsyncKernelProcess.start(library=True)
         try:
-            reply = await kernel.request("target/launchDesktop", _launch_params(app, args, env, cwd, timeout_ms))
+            reply = await kernel.request(
+                "target/launchDesktop", _launch_params(app, args, env, cwd, timeout_ms, driver_id, driver_options)
+            )
         except BaseException:
             await kernel.close()
             raise

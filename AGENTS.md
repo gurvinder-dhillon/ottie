@@ -92,6 +92,7 @@ node scripts/release.mjs version <v> | publish-npm <dir> --dry-run  # release st
 node scripts/clean-local.mjs [--yes]               # list (or remove) test leftovers on this machine (#198)
 node plugins/provider-java/scripts/build-agent.mjs && node fixtures/java-swing/build.mjs  # Java agent and Swing fixture (CI only: needs a JDK; PH2-T10)
 xvfb-run -a node plugins/provider-java/scripts/test-agent.mjs --java <java>  # the agent's end-to-end tests (CI, .github/workflows/java-provider.yml)
+OTTIE_JAVA_HOME=<jdk> xvfb-run -a pnpm --filter @ottie-ai/provider-java test:tck-java  # the Java driver's TCK on the real agent (CI; PH2-T11)
 python3 scripts/roadmap/gen_roadmap.py              # regenerate the roadmap from the issue spec
 node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates
 npx prettier@3.10.1 --check .                       # formatting

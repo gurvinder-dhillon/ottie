@@ -96,6 +96,16 @@ export interface LaunchOptions {
   readonly env?: Readonly<Record<string, string>>;
   readonly cwd?: string;
   readonly timeoutMs?: number;
+  /**
+   * The desktop driver to launch this app with, by id (default: the runtime's desktop driver, agent-desktop).
+   * For example `"provider-java"` drives a Java Swing app through the Ottie Java agent.
+   */
+  readonly driverId?: string;
+  /**
+   * Options only that driver understands, passed to its `launchApp`: for `provider-java`, `javaHome`, `jvmArgs`,
+   * `mainClass` and `classPath`.
+   */
+  readonly driverOptions?: Readonly<Record<string, unknown>>;
 }
 
 /** What a flow's `run` function receives. */
