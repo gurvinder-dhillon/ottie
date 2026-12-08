@@ -19,7 +19,7 @@ If code and docs disagree, stop and raise it; do not silently pick one.
 
 1. **Test and prove everything.** Every change ships with automated tests. Nothing is "done" without evidence linked in the issue or PR: a CI run, test output, a trace, a screenshot or a recording. A test is only trusted once you have seen it fail for the right reason. Never claim a result you did not observe.
 2. **Work from a GitHub issue.** All work is tracked in GitHub issues (titles start with the roadmap ID, e.g. `PH0-T05: ...`). The issue's acceptance checks are the brief. Do not start untracked work; open an issue first.
-3. **Respect the CI budget** (lowest GitHub plan):
+3. **Respect the CI budget.** The repository is public, so standard runners are free, but these rules stand (they were set for the private repository's 2,000-minute month, and a maintainer changes them):
    - Pull requests run on `ubuntu-latest` only. Every job sets `timeout-minutes`, cancel-in-progress `concurrency` and `paths` filters. Workflows do not re-run on `main` after a merge (`workflow_dispatch` runs them by hand).
    - Push once per pull request where possible, after the full local suite has passed: every push re-runs every matching job, and minutes are billed per job, rounded up.
    - Open pull requests as **drafts**: drafts run no CI. Mark the PR ready for review once, when the local suite is green.

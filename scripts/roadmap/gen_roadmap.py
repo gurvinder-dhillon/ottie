@@ -118,7 +118,7 @@ flowchart LR
 *Each phase ships something usable and proves it with a CI exit test before the next begins.*
 
 ::: warning CI budget: macOS first, Windows rarely
-The project runs on the lowest GitHub plan. Pull requests use only the cheap `ubuntu-latest` runner. Hosted macOS runners (10× minutes) are not used: macOS desktop tests run locally on the maintainer's Mac, with the test report and a screen recording attached (no self-hosted runners). Hosted Windows runners (2× minutes) run only when triggered by hand: **one** batched run in the Gate, and later only at budgeted checkpoints. That is why Phase 0's desktop target is macOS and Windows desktop arrives in Phase 1. See [Testing & Proof](testing-and-proof.md).
+The project was planned on the lowest GitHub plan, as a private repository (it is public since 2026-12-07, and the rules below still apply). Pull requests use only the cheap `ubuntu-latest` runner. Hosted macOS runners (10× minutes) are not used: macOS desktop tests run locally on the maintainer's Mac, with the test report and a screen recording attached (no self-hosted runners). Hosted Windows runners (2× minutes) run only when triggered by hand: **one** batched run in the Gate, and later only at budgeted checkpoints. That is why Phase 0's desktop target is macOS and Windows desktop arrives in Phase 1. See [Testing & Proof](testing-and-proof.md).
 :::
 
 {chr(10).join(sections)}

@@ -47,7 +47,9 @@ Each phase in the [Roadmap](roadmap.md) ends with an **exit test**: an automated
 
 ## 5. CI Matrix and Budget
 
-::: warning Budget rules (lowest GitHub plan)
+::: warning Budget rules
+The repository is public since 2026-12-07, so GitHub's standard hosted runners cost no minutes. The rules below were written for the private repository's 2,000-minute month. They stay in force: they keep pull requests fast, and a private fork or a plan change must not bring the bill back. Changing them (for example, adding hosted macOS or Windows jobs now that they are free) is a maintainer decision.
+
 - Pull requests run on `ubuntu-latest` only. Every job sets `timeout-minutes`, uses cancel-in-progress concurrency and path filters.
 - **No re-runs on `main` after a merge** (maintainer decision, 2026-12-03). The pull request's run is the check, and `main` is not monitored. A maintainer can still run any workflow on `main` by hand (`workflow_dispatch`).
 - **One push per pull request where possible,** after the full local suite has passed. Every push re-runs every matching job.
@@ -75,4 +77,4 @@ Each phase in the [Roadmap](roadmap.md) ends with an **exit test**: an automated
 The documentation portal runs on **VitePress** (MIT) with Markdown pages, generated sidebar navigation (`docs/.vitepress/config.mts`), Mermaid diagrams, and built-in local search.
 
 - **CI verification:** the docs part of `.github/workflows/ci.yml` runs `node scripts/check-docs.mjs` and `pnpm docs:build` on `ubuntu-latest` when a pull request changes `docs/**`, any Markdown file, `scripts/check-docs.mjs` or the lockfile. VitePress fails the build on any dead internal link.
-- **Hosting decision:** On our lowest GitHub plan, **GitHub Pages requires a public repository**. While the repository is private during Phase 0, developers preview the portal locally with `pnpm docs:dev` and CI proves every PR builds cleanly. Once the repository is made public ahead of the Phase 1 public alpha (`PH1-T21`), GitHub Pages deployment from `docs/.vitepress/dist` will be enabled at zero cost.
+- **Hosting decision:** GitHub Pages on our plan needs a public repository. While the repository was private, developers previewed the portal locally with `pnpm docs:dev`, and CI proves every PR builds cleanly. The repository is public since 2026-12-07, so Pages deployment from `docs/.vitepress/dist` can now be enabled at no cost; until it is, `pnpm docs:dev` is the way to read the portal.
