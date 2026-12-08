@@ -4,10 +4,12 @@
 // of the flow that called it, and ranks the elements on that screen that the broken selector most likely meant, using
 // the lockfile fingerprint (healing rungs 1 and 2) when there is one. `--apply-heals` writes the heals the run accepted
 // into the lockfile working copy; `--retry` re-runs the run after the code was patched (completed steps replay).
+// `--confirm-not-done` and `--confirm-done` resolve a paused run after a person checked the target system (#222).
 
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Journal } from "@ottie-ai/journal";
+import type { Json } from "@ottie-ai/journal";
 import {
   findByStructure,
   loadLockfile,
@@ -47,6 +49,10 @@ export interface FixDiagnosis {
   readonly flowId?: string;
   readonly step?: string;
   readonly error?: string;
+  /** The step a paused run waits at, for a person to resolve. */
+  readonly pausedStep?: string;
+  /** The input the run was started with (journaled as `$input`): the page or app it ran against, for a fresh look. */
+  readonly input?: unknown;
   readonly failedAction?: {
     readonly action?: string;
     readonly selector?: string;
@@ -181,10 +187,12 @@ export function diagnoseRun(options: FixOptions): FixDiagnosis {
   const journal = new Journal(dbFile);
   let run;
   let events: RunEvent[];
+  let input: unknown;
   try {
     run = journal.getRun(options.runId);
     if (!run) throw new Error(`run "${options.runId}" not found`);
     events = journal.events(options.runId);
+    input = journal.stepResult(options.runId, "$input");
   } finally {
     journal.close();
   }
@@ -248,6 +256,13 @@ export function diagnoseRun(options: FixOptions): FixDiagnosis {
       `The run accepted ${bundle.heals.length} heal(s): write them to the lockfile with \`--apply-heals --flow <file>\`.`,
     );
   }
+  if (run.status === "paused" && run.pausedStep) {
+    hints.push(
+      `The run is paused at step "${run.pausedStep}": it must not repeat, and Ottie cannot tell whether it happened. ` +
+        "Ask the user to check the target system. Only after they confirm, record it with `--confirm-done <json>` " +
+        "(it happened) or `--confirm-not-done` (it did not, so it may run again), then `--retry`.",
+    );
+  }
   if (!options.flowFile && failedAction?.selector) {
     hints.push("Pass `--flow <file>` to compare with the flow's lockfile fingerprint.");
   }
@@ -258,6 +273,8 @@ export function diagnoseRun(options: FixOptions): FixDiagnosis {
     ...(run.identity ? { flowId: run.identity.flow.id } : {}),
     ...(step ? { step } : {}),
     ...(run.reason ? { error: run.reason } : {}),
+    ...(run.status === "paused" && run.pausedStep ? { pausedStep: run.pausedStep } : {}),
+    ...(input !== undefined ? { input } : {}),
     ...(failedAction
       ? {
           failedAction: {
@@ -296,6 +313,31 @@ export function applyHeals(options: FixOptions & { readonly flowFile: string }):
     applied.push(lockfileKey(heal.step, heal.target));
   }
   return { path: saveLockfile(flowPath, session.toLockfile()), applied };
+}
+
+/**
+ * Resolves a paused run once a person checked the target system (ADR-004): `{ done: result }` records that the step
+ * happened, with its result; `"not-done"` lets it run again. The next `--retry` continues the run.
+ */
+export function resolvePausedRun(
+  options: Omit<FixOptions, "flowFile"> & { readonly resolution: "not-done" | { readonly done: Json } },
+): { readonly step: string } {
+  const journal = new Journal(resolveJournalPath(options.cwd, options.dbPath));
+  try {
+    const run = journal.getRun(options.runId);
+    if (!run) throw new Error(`run "${options.runId}" not found`);
+    if (run.status !== "paused" || !run.pausedStep) {
+      throw new Error(`run "${options.runId}" is ${run.status}, not paused: there is nothing to confirm`);
+    }
+    const step = run.pausedStep;
+    journal.resolvePause(
+      options.runId,
+      options.resolution === "not-done" ? { step, rerun: true } : { step, result: options.resolution.done },
+    );
+    return { step };
+  } finally {
+    journal.close();
+  }
 }
 
 /** The input a run was started with (journaled as `$input`), for `--retry`. */

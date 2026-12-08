@@ -209,6 +209,70 @@ describe("ottie (PH0-T12)", () => {
     expect(runs).toEqual([expect.objectContaining({ runId: "fail-1", status: "failed" })]);
   });
 
+  it("fix resolves a paused run only when told what a person found, then --retry finishes it (#222)", async () => {
+    const dir = tempDir();
+    // A step that must not repeat. The first attempt fails mid-step, so resuming it pauses: Ottie cannot know
+    // whether the submission went through.
+    writeFileSync(
+      join(dir, "submit-flow.mjs"),
+      `import { existsSync, readFileSync, writeFileSync } from "node:fs";
+      export default {
+        id: "example.submit",
+        input: { safeParse: (v) => ({ success: true, data: v ?? {} }) },
+        async run(ctx, input) {
+          return ctx.step("submit", () => {
+            const log = existsSync(${JSON.stringify(join(dir, "submitted.txt"))}) ? readFileSync(${JSON.stringify(join(dir, "submitted.txt"))}, "utf8") : "";
+            if (!existsSync(${JSON.stringify(join(dir, "fixed.txt"))})) throw new Error("the portal changed");
+            writeFileSync(${JSON.stringify(join(dir, "submitted.txt"))}, log + input.invoice + "\\n");
+            return "submitted " + input.invoice;
+          }, { retry: "never" });
+        },
+      };\n`,
+      "utf8",
+    );
+    const flow = ["--flow", "submit-flow.mjs"];
+    expect(
+      (await captureCli(["run", "submit-flow.mjs", "--run-id", "p-1", "--input", '{"invoice":"INV-1"}'], dir)).code,
+    ).toBe(1);
+    writeFileSync(join(dir, "fixed.txt"), "", "utf8");
+    const paused = await captureCli(["fix", "p-1", ...flow, "--retry"], dir);
+    expect(paused.code).toBe(2);
+    expect(paused.stdout).toContain("status: paused");
+
+    const diagnosis = JSON.parse((await captureCli(["fix", "p-1", "--json"], dir)).stdout) as {
+      pausedStep?: string;
+      input?: unknown;
+      hints: string[];
+    };
+    expect(diagnosis.pausedStep).toBe("submit");
+    expect(diagnosis.input).toEqual({ invoice: "INV-1" });
+    expect(diagnosis.hints.join(" ")).toContain("--confirm-not-done");
+
+    const both = await captureCli(["fix", "p-1", "--confirm-not-done", "--confirm-done", '"x"'], dir);
+    expect(both.code).toBe(1);
+    const resolved = await captureCli(["fix", "p-1", ...flow, "--confirm-not-done", "--retry"], dir);
+    expect(resolved.stdout).toContain('resolved: step "submit" may run again');
+    expect(resolved.stdout).toContain("status: completed");
+    expect(resolved.code).toBe(0);
+    expect(readFileSync(join(dir, "submitted.txt"), "utf8")).toBe("INV-1\n");
+    const again = await captureCli(["fix", "p-1", "--confirm-not-done"], dir);
+    expect(again.code).toBe(1);
+    expect(again.stderr).toContain("is completed, not paused");
+
+    // It did happen: the result is recorded and the step does not run again.
+    rmSync(join(dir, "fixed.txt"));
+    expect(
+      (await captureCli(["run", "submit-flow.mjs", "--run-id", "p-2", "--input", '{"invoice":"INV-2"}'], dir)).code,
+    ).toBe(1);
+    expect((await captureCli(["fix", "p-2", ...flow, "--retry"], dir)).code).toBe(2);
+    const done = await captureCli(
+      ["fix", "p-2", ...flow, "--confirm-done", '"submitted INV-2"', "--retry", "--json"],
+      dir,
+    );
+    expect(JSON.parse(done.stdout)).toEqual({ runId: "p-2", status: "completed", result: "submitted INV-2" });
+    expect(readFileSync(join(dir, "submitted.txt"), "utf8")).toBe("INV-1\n");
+  });
+
   it("dev starts everything in one process with no external services and serves /health, POST /runs, GET /runs", async () => {
     const dir = tempDir();
     expect((await captureCli(["init"], dir)).code).toBe(0);

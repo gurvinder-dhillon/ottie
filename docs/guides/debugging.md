@@ -62,7 +62,16 @@ Fix the selector in the code too, so the next change does not stack on a heal. S
 
 ## Paused runs
 
-A run pauses when a step that must not repeat was interrupted: Ottie cannot know whether the payment went through. Check the target system, then resolve the pause from code:
+A run pauses when a step that must not repeat was interrupted: Ottie cannot know whether the payment went through. `ottie fix <run-id>` names the paused step and shows the run's input. Check the target system, then record what you found and continue the run:
+
+```bash
+# It did not happen: let the step run again.
+ottie fix the-paused-run-id --flow flows/pay-invoice.ts --confirm-not-done --retry
+# It happened: record its result, and continue after it.
+ottie fix the-paused-run-id --flow flows/pay-invoice.ts --confirm-done '"confirmed in the portal"' --retry
+```
+
+A coding agent asks you before it runs either one. The same from code:
 
 ```ts
 import { createLocalRuntime } from "@ottie-ai/sdk";
@@ -71,17 +80,13 @@ import payInvoice from "../flows/pay-invoice.ts";
 const runtime = await createLocalRuntime();
 try {
   const runId = "the-paused-run-id";
-  // It happened: record its result, and continue after it.
   await runtime.resolvePause(runId, { step: "pay", result: "confirmed in the portal" });
-  // Or, it did not happen: allow the step to run again.
-  // await runtime.resolvePause(runId, { step: "pay", rerun: true });
+  // Or, it did not happen: await runtime.resolvePause(runId, { step: "pay", rerun: true });
   console.log(await runtime.run(payInvoice, { invoice: "INV-1" }, { runId }));
 } finally {
   await runtime.dispose();
 }
 ```
-
-The CLI has no command for this yet.
 
 ## Common failures
 

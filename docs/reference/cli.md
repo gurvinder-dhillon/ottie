@@ -64,13 +64,17 @@ Writes the viewer for a run recorded with `--trace`, and prints its path.
 
 Explains a failed run, and helps repair it. See [Debug and repair](../guides/debugging.md).
 
-| Option          |                                                                 |
-| --------------- | --------------------------------------------------------------- |
-| `--flow <file>` | the flow the run used (needed by `--retry` and `--apply-heals`) |
-| `--retry`       | run the same run id and input again with the patched flow       |
-| `--apply-heals` | write the heals the run accepted into the lockfile, for review  |
-| `--json`        | print the diagnosis as JSON                                     |
-| `--db <path>`   | the journal file                                                |
+| Option                  |                                                                                         |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| `--flow <file>`         | the flow the run used (needed by `--retry` and `--apply-heals`)                         |
+| `--retry`               | run the same run id and input again with the patched flow                               |
+| `--apply-heals`         | write the heals the run accepted into the lockfile, for review                          |
+| `--confirm-not-done`    | a paused run: a person checked, and the paused step did not happen, so it may run again |
+| `--confirm-done <json>` | a paused run: a person checked, and the paused step happened; record this result        |
+| `--json`                | print the diagnosis as JSON                                                             |
+| `--db <path>`           | the journal file                                                                        |
+
+The two `--confirm` options record what a person found in the target system, so use them only after someone has looked. Add `--retry` to continue the run straight away.
 
 ## `ottie test`
 

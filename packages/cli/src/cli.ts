@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { formatRunEventsJsonl } from "@ottie-ai/protocol";
+import type { Json } from "@ottie-ai/journal";
 import { startDevServer } from "./commands/dev.js";
 import { initProject } from "./commands/init.js";
 import { createLocalKernel, executeFlow, traceDirFor } from "./commands/run.js";
@@ -14,7 +15,7 @@ import {
   listRunDetails,
   listRuns,
 } from "./commands/runs.js";
-import { applyHeals, diagnoseRun, runInput } from "./commands/fix.js";
+import { applyHeals, diagnoseRun, resolvePausedRun, runInput } from "./commands/fix.js";
 import { runFlowSnapshotTest, runVitestTarget } from "./commands/test.js";
 import { runKernelServer } from "./commands/kernel.js";
 import { formatDoctor, machineProbes, runDoctor } from "./commands/doctor.js";
@@ -38,7 +39,7 @@ Usage:
   ottie runs [run-id] [--project <name>] [--env <name>] [--flow <id>] [--status <status>] [--parent <run-id>] [--since <iso>] [--until <iso>] [--limit <n>] [--db <path>] [--json | --csv] [--steps | --events]
   ottie trace <run-id> [--open] [--db <path>]
   ottie kernel --stdio [--db <path>] [--library]   (SDK clients in other languages: JSON-RPC on stdin/stdout)
-  ottie fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]
+  ottie fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--confirm-not-done | --confirm-done <json>] [--db <path>] [--json]
   ottie test <flow-file> --snapshot <path> [--input <json> | --input-file <path>] [--export <name>] [--expect <json>] [--json]
   ottie test [test-file-or-dir ...] [--json]
   ottie doctor [--json] [--offline]   (checks Node.js and its security releases, drivers, browsers, permissions
@@ -280,12 +281,19 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
             db: { type: "string" },
             "apply-heals": { type: "boolean", default: false },
             retry: { type: "boolean", default: false },
+            "confirm-not-done": { type: "boolean", default: false },
+            "confirm-done": { type: "string" },
             json: { type: "boolean", default: false },
           },
         });
         const runId = parsed.positionals[0];
         if (!runId) {
           err(commandUsage("fix"));
+          return 1;
+        }
+        const confirmDone = parsed.values["confirm-done"];
+        if (parsed.values["confirm-not-done"] && confirmDone !== undefined) {
+          err("--confirm-not-done and --confirm-done contradict each other: pick what the person found");
           return 1;
         }
         const flowFile = parsed.values.flow;
@@ -304,6 +312,33 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
             out("Review the change with git diff before committing it.");
           }
           return 0;
+        }
+
+        // A paused run, resolved after a person checked the target system (ADR-004); --retry then continues it.
+        if (parsed.values["confirm-not-done"] || confirmDone !== undefined) {
+          let done: Json = null;
+          if (confirmDone !== undefined) {
+            try {
+              done = JSON.parse(confirmDone) as Json;
+            } catch {
+              err(`--confirm-done needs the step's result as JSON (got ${confirmDone})`);
+              return 1;
+            }
+          }
+          const { step } = resolvePausedRun({
+            cwd,
+            runId,
+            ...db,
+            resolution: confirmDone !== undefined ? { done } : "not-done",
+          });
+          const note =
+            confirmDone !== undefined
+              ? `step "${step}" recorded as done; it will not run again`
+              : `step "${step}" may run again`;
+          if (parsed.values.json && !parsed.values.retry)
+            out(JSON.stringify({ runId, step, resolved: confirmDone !== undefined ? "done" : "not-done" }));
+          else if (!parsed.values.json) out(`resolved: ${note}`);
+          if (!parsed.values.retry) return 0;
         }
 
         if (parsed.values.retry && flowFile) {
