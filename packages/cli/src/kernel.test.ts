@@ -7,7 +7,7 @@ import { runCli } from "./index.js";
 import { runKernelServer } from "./commands/kernel.js";
 
 // PH1-T01: `ottie kernel --stdio`, the server SDK clients in other languages talk to. No browser here: the web
-// and desktop paths are exercised from Python in python/ottie/tests/test_kernel.py (web-fixtures job).
+// and desktop paths are exercised from Python in python/ottie/tests/test_kernel.py (the ci job's browser steps).
 
 const dirs: string[] = [];
 afterEach(() => {

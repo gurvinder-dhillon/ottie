@@ -6,7 +6,7 @@ import { createPlaywrightProvider } from "./index.js";
 import type { PlaywrightDriverProvider } from "./index.js";
 
 // PH1-T30 (ADR-006 §3): web selectors resolve through Playwright's own locator engine, with a snapshot fallback for
-// selectors Playwright has no equivalent for. Runs in the web-fixtures CI job (needs Chromium).
+// selectors Playwright has no equivalent for. Runs in the ci job's browser steps (needs Chromium).
 
 const PAGE = `<!doctype html><html><body>
   <main>

@@ -65,4 +65,5 @@ uv run pytest
 - Branch from `main`, one branch per issue: `<type>/<issue-id>-<slug>` (e.g. `feat/ph0-t02-protocol`, `fix/123-stale-ref`).
 - Use Conventional Commits (`feat`, `fix`, `docs`, `test`, `chore`, `refactor`) with roadmap ID scope where helpful.
 - Fill out the PR template including the **Proof** section.
+- Open the PR as a draft while it is still changing: drafts run no CI. Mark it ready for review once the local suite passes; that starts the one `ci` job, which runs only the parts your changes need.
 - Respect the CI budget: never add hosted macOS jobs or unguarded Windows push/PR triggers.

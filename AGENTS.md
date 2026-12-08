@@ -22,6 +22,8 @@ If code and docs disagree, stop and raise it; do not silently pick one.
 3. **Respect the CI budget** (lowest GitHub plan):
    - Pull requests run on `ubuntu-latest` only. Every job sets `timeout-minutes`, cancel-in-progress `concurrency` and `paths` filters. Workflows do not re-run on `main` after a merge (`workflow_dispatch` runs them by hand).
    - Push once per pull request where possible, after the full local suite has passed: every push re-runs every matching job, and minutes are billed per job, rounded up.
+   - Open pull requests as **drafts**: drafts run no CI. Mark the PR ready for review once, when the local suite is green.
+   - Pull requests run one job, `ci`, whose parts (TypeScript, docs, Python, browser) switch on from the changed files (`scripts/ci-changes.mjs`). A new check goes into that job, behind the right switch, not into a new workflow, unless it needs another machine or a tool the job lacks (as the Java and installer workflows do).
    - **Never** add hosted macOS jobs (10× minutes) or self-hosted runners. macOS desktop tests run **locally** on a developer Mac, with the test report and a screen recording attached as evidence.
    - Hosted Windows jobs (2× minutes) exist only as `workflow_dispatch`, are triggered by a maintainer, and need explicit approval for each run.
 4. **Security.** Follow the threat model. No secrets in code, fixtures, logs, traces, lockfiles or test results. Only permissive dependencies (Apache-2.0, MIT, BSD, ISC) in core; copyleft only as optional out-of-process plugins.
@@ -66,7 +68,8 @@ A spike answers one question from a `G-Sxx` issue with runnable evidence. Spikes
 
 ```bash
 pnpm install && pnpm build && pnpm test            # TypeScript packages and examples
-pnpm lint && pnpm typecheck                         # ESLint (no non-null assertions) and tsc
+pnpm lint && pnpm typecheck                         # ESLint (no non-null assertions) and tsc (CI's build covers typecheck)
+node scripts/ci-changes.mjs                         # which CI parts this branch's changes switch on (#220)
 pnpm check:templates                                # examples/ still match the create-ottie templates
 pnpm check:packages --pack                          # publish metadata and npm pack contents (after build)
 pnpm test:e2e-create                                # a generated pack and driver install from tarballs and pass

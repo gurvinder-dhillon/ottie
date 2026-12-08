@@ -1,31 +1,38 @@
 name: ci
 
-# CI budget: ubuntu-latest only, short timeouts, cancel-in-progress concurrency.
-# macOS desktop tests run locally; Windows runs exist only as workflow_dispatch.
-# See docs/sdlc/testing-and-proof.html and AGENTS.md.
+# CI budget (#220): ubuntu-latest only, a timeout, cancel-in-progress concurrency and paths filters. One job runs every
+# part a pull request needs (TypeScript, docs, Python, browser tests): scripts/ci-changes.mjs reads the changed files
+# and switches the steps on, so the install, the build and GitHub's per-job rounding to the minute are paid once.
+# Unit tests run only for changed packages and their dependents when that is safe (`turbo --affected`).
+# Draft pull requests run nothing: mark the PR ready once, after the full local suite has passed.
+# macOS desktop tests run locally; Windows runs exist only as workflow_dispatch. See docs/sdlc/testing-and-proof.md.
 
 on:
-  # Manual re-run by a maintainer (for example on main after a GitHub outage); ubuntu only, same budget.
+  # Manual run by a maintainer (for example on main after a GitHub outage): every part, every test.
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    # The union of the parts' patterns in scripts/ci-changes.mjs.
     paths:
       - "packages/**"
       - "plugins/**"
       - "examples/**"
       - "scripts/**"
-      - "docs/reference/**"
-      - "docs/getting-started/**"
-      - "docs/concepts/**"
-      - "docs/guides/**"
-      - "docs/agents/**"
-      - "docs/.vitepress/**"
       - "skills/**"
+      - "fixtures/**"
+      - "python/**"
+      - "docs/**"
+      - "**/*.md"
       - "package.json"
       - "pnpm-workspace.yaml"
       - "pnpm-lock.yaml"
       - "turbo.json"
       - "tsconfig.base.json"
       - "eslint.config.mjs"
+      - ".prettierrc*"
+      - ".prettierignore"
+      - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/ci.yml"
 
 permissions:
@@ -36,45 +43,196 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  typescript:
+  ci:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the changed files and `turbo --affected` compare against the base branch
+
+      - name: What changed
+        id: changes
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            node scripts/ci-changes.mjs --base "origin/$BASE"
+          else
+            node scripts/ci-changes.mjs --all
+          fi
+
       - uses: pnpm/action-setup@v4
+        if: steps.changes.outputs.ts == 'true' || steps.changes.outputs.docs == 'true' || steps.changes.outputs.web == 'true'
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.ts == 'true' || steps.changes.outputs.docs == 'true' || steps.changes.outputs.web == 'true'
         with:
           node-version: 22
           cache: pnpm
       - name: Install dependencies
+        if: steps.changes.outputs.ts == 'true' || steps.changes.outputs.docs == 'true' || steps.changes.outputs.web == 'true'
         run: pnpm install --frozen-lockfile
       - name: Check formatting
+        if: steps.changes.outputs.ts == 'true' || steps.changes.outputs.docs == 'true'
         run: pnpm format:check
+
+      # ---- TypeScript ----
       - name: Lint
+        if: steps.changes.outputs.ts == 'true'
         run: pnpm lint
-      - name: Typecheck
-        run: pnpm typecheck
+      # `pnpm build` type-checks every package: each package's `typecheck` is its `build` with --noEmit (#220).
       - name: Build
+        if: steps.changes.outputs.ts == 'true' || steps.changes.outputs.web == 'true'
         run: pnpm build
-      - name: Unit tests
+      - name: Unit tests (changed packages and their dependents)
+        if: steps.changes.outputs.ts == 'true' && steps.changes.outputs.affected == 'true'
+        env:
+          TURBO_SCM_BASE: origin/${{ github.base_ref }}
+        run: pnpm turbo run test --affected
+      - name: Unit tests (every package)
+        if: steps.changes.outputs.ts == 'true' && steps.changes.outputs.affected != 'true'
         run: pnpm test
-      - name: Docs check
-        run: pnpm check:docs
       - name: Old-name check (PH1-T26, ADR-008)
+        if: steps.changes.outputs.ts == 'true'
         run: node scripts/check-old-name.mjs
-      - name: Release and clean-up script tests (PH1-T21, #198)
-        run: node --test scripts/release.test.mjs scripts/clean-local.test.mjs
+      - name: Script tests (release, clean-up, CI changes; PH1-T21, #198, #220)
+        if: steps.changes.outputs.ts == 'true'
+        run: node --test scripts/release.test.mjs scripts/clean-local.test.mjs scripts/ci-changes.test.mjs
       - name: Quickstart page matches what ottie init generates (PH1-T20)
+        if: steps.changes.outputs.ts == 'true'
         run: node --test scripts/e2e-quickstart.test.mjs
       - name: Agent skills follow the spec, and every MCP config they give starts the server (PH1-T20)
+        if: steps.changes.outputs.ts == 'true'
         run: node --test scripts/skills.test.mjs
       - name: Guides typecheck, references are complete, llms.txt lists every user page (PH1-T46)
+        if: steps.changes.outputs.ts == 'true'
         run: node --test scripts/user-docs.test.mjs
       - name: Templates check (examples match templates)
+        if: steps.changes.outputs.ts == 'true'
         run: pnpm check:templates
       - name: API reference check (docs/reference/sdk.md matches the SDK)
+        if: steps.changes.outputs.ts == 'true'
         run: pnpm check:api
       - name: Package check (metadata and npm pack contents)
+        if: steps.changes.outputs.ts == 'true'
         run: pnpm check:packages --pack
       - name: create-ottie end to end (generate, install offline from tarballs, test, build)
+        if: steps.changes.outputs.ts == 'true'
         run: pnpm test:e2e-create
+
+      # ---- Docs ----
+      - name: Docs check (structure, links, nav, manifest)
+        if: steps.changes.outputs.ts == 'true' || steps.changes.outputs.docs == 'true'
+        run: node scripts/check-docs.mjs
+      - name: Build the VitePress site (fails on dead links)
+        if: steps.changes.outputs.docs == 'true'
+        run: pnpm docs:build
+
+      # ---- Python ----
+      - uses: astral-sh/setup-uv@v5
+        if: steps.changes.outputs.python == 'true' || steps.changes.outputs.web == 'true'
+        with:
+          enable-cache: true
+          # The default glob (**/uv.lock) walks every node_modules folder here: about a minute per run (PH1-T38).
+          cache-dependency-glob: "uv.lock"
+      - name: Sync the Python workspace
+        if: steps.changes.outputs.python == 'true' || steps.changes.outputs.web == 'true'
+        run: uv sync --all-packages --frozen
+      - name: Python lint (Ruff)
+        if: steps.changes.outputs.python == 'true'
+        run: uv run ruff check python scripts examples
+      - name: Python unit tests (Pytest)
+        if: steps.changes.outputs.python == 'true'
+        run: uv run pytest
+
+      # ---- Browser tests (Chromium on the web fixture) ----
+      - name: Read exact Playwright version from lockfile
+        if: steps.changes.outputs.web == 'true'
+        id: pw
+        run: |
+          VERSION=$(node -e '
+            const fs = require("node:fs");
+            const lock = fs.readFileSync("pnpm-lock.yaml", "utf8");
+            const m = /playwright@([0-9]+\.[0-9]+\.[0-9]+)/.exec(lock);
+            if (!m) process.exit(1);
+            console.log(m[1]);
+          ')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright Chromium headless shell
+        if: steps.changes.outputs.web == 'true'
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-shell
+      - name: Install Chromium headless shell
+        if: steps.changes.outputs.web == 'true' && steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @ottie-ai/provider-playwright exec playwright install --with-deps --only-shell chromium
+      # The ubuntu-latest image ships Google Chrome, so Chromium's libraries are usually present already. apt is
+      # only run when one is missing: its mirrors are normally quick (~12 s) but sometimes take 3-9 minutes (PH1-T38).
+      - name: Install Chromium OS dependencies only if missing (cache hit)
+        if: steps.changes.outputs.web == 'true' && steps.pw-cache.outputs.cache-hit == 'true'
+        run: |
+          shell=$(find "$HOME/.cache/ms-playwright" -type f -name 'chrome-headless-shell' | head -1)
+          missing=$(ldd "$shell" | grep 'not found' || true)
+          if [ -n "$shell" ] && [ -z "$missing" ]; then
+            echo "All Chromium libraries are present; skipping apt."
+          else
+            echo "Missing libraries: ${missing:-headless shell not found}"
+            pnpm --filter @ottie-ai/provider-playwright exec playwright install-deps chromium
+          fi
+      - name: Playwright provider TCK and web fixture integration tests
+        if: steps.changes.outputs.web == 'true'
+        env:
+          OTTIE_TEST_ARTIFACTS_DIR: ${{ runner.temp }}/web-fixtures-artifacts
+        run: pnpm --filter @ottie-ai/provider-playwright run test:browser
+      - name: SDK end to end in a real browser (PH0-T16)
+        if: steps.changes.outputs.web == 'true'
+        run: pnpm --filter @ottie-ai/sdk run test:browser
+      - name: Ottie inside Playwright Test (PH1-T33; the sample project, including a retry that resumes)
+        if: steps.changes.outputs.web == 'true'
+        run: pnpm --filter @ottie-ai/playwright-test run test:browser
+      - name: Authoring MCP server in a real browser (PH0-T14)
+        if: steps.changes.outputs.web == 'true'
+        run: pnpm --filter @ottie-ai/mcp run test:browser
+      - name: CLI web flow from scaffolded config in a real browser (PH0-T24)
+        if: steps.changes.outputs.web == 'true'
+        run: pnpm --filter ottie run test:browser
+      - name: Quickstart, exactly as the docs show it (PH1-T20)
+        if: steps.changes.outputs.web == 'true'
+        run: node scripts/e2e-quickstart.mjs
+      - name: Orchestrator examples against the web fixture in Chromium (PH1-T36)
+        if: steps.changes.outputs.web == 'true'
+        run: pnpm --filter orchestrators-example run test:browser
+      - name: Phase 0 exit suite (PH0-T18, strict; the macOS part and the agent eval run locally)
+        if: steps.changes.outputs.web == 'true'
+        env:
+          OTTIE_EXIT_EVIDENCE_DIR: ${{ runner.temp }}/phase0-exit-evidence
+          # Strict: missing or stale agent-eval evidence fails the job (the macOS-only checks are skipped on Linux).
+          OTTIE_EXIT_STRICT: "1"
+        run: pnpm --filter hybrid-web-desktop run test:exit
+      - name: Python SDK on the real kernel (PH1-T01; Chromium on the web fixture, crash and resume)
+        if: steps.changes.outputs.web == 'true'
+        env:
+          OTTIE_REQUIRE_KERNEL: "1"
+        run: uv run pytest python/ottie/tests/test_kernel.py python/ottie/tests/test_library.py -v
+      - name: Phase 1 exit suite (PH1-T22; pending checks are reported and skipped, strict runs prove the phase)
+        if: steps.changes.outputs.web == 'true'
+        run: pnpm --filter phase1-exit run test:exit
+      - name: Upload Phase 0 exit evidence (event logs, page screenshot; scanned for secrets by the suite)
+        if: always() && steps.changes.outputs.web == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase0-exit-evidence
+          path: ${{ runner.temp }}/phase0-exit-evidence
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Upload failure screenshots and traces
+        if: failure() && steps.changes.outputs.web == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-fixtures-failure-artifacts
+          path: ${{ runner.temp }}/web-fixtures-artifacts
+          retention-days: 7
+          if-no-files-found: ignore
