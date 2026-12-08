@@ -8,7 +8,7 @@ import type { TckAdapter } from "@ottie-ai/provider-tck";
 import { ActionResultSchema, SnapshotResultSchema } from "@ottie-ai/protocol";
 import type { UiNode } from "@ottie-ai/protocol";
 import { afterEach, describe, expect, it } from "vitest";
-import { explainEarlyExit, JavaAgentLaunchError, launchCommand } from "./agent.js";
+import { defaultAgentJar, explainEarlyExit, JavaAgentLaunchError, launchCommand } from "./agent.js";
 import { createJavaProvider } from "./provider.js";
 import type { JavaProvider } from "./provider.js";
 
@@ -63,6 +63,15 @@ describe("launchCommand", () => {
     expect(cp.args.slice(3)).toEqual(["com.acme.Main"]);
     const native = launchCommand({ app: "/opt/Billing/bin/Billing", args: ["-q"] }, agent);
     expect(native).toEqual({ command: "/opt/Billing/bin/Billing", args: ["-q"], toolOptions: agent });
+  });
+});
+
+describe("defaultAgentJar", () => {
+  it("is in dist/, whether the driver runs compiled or from its source", () => {
+    const jar = (url: string) => defaultAgentJar(url).split(/[/\\]/).slice(-3).join("/");
+    expect(jar("file:///pkg/provider-java/dist/agent.js")).toBe("provider-java/dist/ottie-java-agent.jar");
+    expect(jar("file:///pkg/provider-java/src/agent.ts")).toBe("provider-java/dist/ottie-java-agent.jar");
+    expect(jar(new URL("./agent.ts", import.meta.url).href)).toBe("provider-java/dist/ottie-java-agent.jar");
   });
 });
 

@@ -11,16 +11,20 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import { createServer } from "node:net";
 import type { Server, Socket } from "node:net";
-import { extname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { clearTimeout, setTimeout } from "node:timers";
 import { fileURLToPath } from "node:url";
 
 /** The agent protocol versions this driver speaks. */
 export const SUPPORTED_PROTOCOLS: readonly number[] = [1];
 
-/** The agent jar shipped in this package (built in CI with a JDK; see scripts/build-agent.mjs). */
-export function defaultAgentJar(): string {
-  return fileURLToPath(new URL("./ottie-java-agent.jar", import.meta.url));
+/**
+ * The agent jar shipped in this package, in `dist/` next to the compiled driver (built in CI with a JDK; see
+ * scripts/build-agent.mjs). When the driver runs from its TypeScript source (tests), the jar is still in `dist/`.
+ */
+export function defaultAgentJar(moduleUrl: string = import.meta.url): string {
+  const here = dirname(fileURLToPath(moduleUrl));
+  return join(basename(here) === "src" ? join(dirname(here), "dist") : here, "ottie-java-agent.jar");
 }
 
 /** How to start a Java app. */
