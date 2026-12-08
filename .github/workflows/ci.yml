@@ -142,9 +142,11 @@ jobs:
       - name: Python lint (Ruff)
         if: steps.changes.outputs.python == 'true'
         run: uv run ruff check python scripts examples
+      # The kernel and library-mode tests need Chromium; they run in the browser part below. Skipped here because the
+      # build above makes them runnable, and Chromium is only installed for the browser part.
       - name: Python unit tests (Pytest)
         if: steps.changes.outputs.python == 'true'
-        run: uv run pytest
+        run: uv run pytest --ignore=python/ottie/tests/test_kernel.py --ignore=python/ottie/tests/test_library.py
 
       # ---- Browser tests (Chromium on the web fixture) ----
       - name: Read exact Playwright version from lockfile
