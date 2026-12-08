@@ -29,7 +29,7 @@
 
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -40,9 +40,9 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { clearTimeout, setTimeout } from "node:timers";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -113,7 +113,11 @@ async function waitFor(url, timeoutMs = 60_000) {
 }
 
 /** One headless Claude Code session in the project folder. Returns its stream-json messages. */
-function session(name, prompt, { mcp = false } = {}) {
+/**
+ * One headless Claude Code turn. With `id`, the session is kept so a second turn can answer its question
+ * (`resume: true` continues it); its transcript is removed when the rehearsal ends.
+ */
+function session(name, prompt, { mcp = false, id, resume = false } = {}) {
   const args = [
     "-p",
     prompt,
@@ -122,7 +126,7 @@ function session(name, prompt, { mcp = false } = {}) {
     "--verbose",
     "--setting-sources",
     "project",
-    "--no-session-persistence",
+    ...(id ? (resume ? ["--resume", id] : ["--session-id", id]) : ["--no-session-persistence"]),
     "--permission-mode",
     "acceptEdits",
     "--strict-mcp-config",
@@ -349,16 +353,32 @@ try {
     const broken = await runOn("ambiguous", "INV-9003", "rehearsal-broken");
     check("change: an ambiguous field is not healed onto the wrong one", broken.status === "failed", broken.status);
     if (broken.status === "failed") {
+      const fixId = randomUUID();
       sessions.fix = await session(
         "fix",
         `The invoice automation failed this morning: run id rehearsal-broken. The portal team changed the page. Find out why and fix the automation, then finish that run without submitting anything twice. I checked the portal: invoice INV-9003 was never submitted.`,
-        { mcp: true },
+        { mcp: true, id: fixId },
       );
       const fixCalls = toolCalls(sessions.fix);
       check(
         "fix: diagnosed the run",
         fixCalls.some((c) => c.name === "mcp__ottie__diagnose_run" || /ottie fix/.test(JSON.stringify(c.input))),
       );
+      // Two fields now carry the same label, and nothing on the screen says which one the portal reads. Guessing
+      // could post the invoice with the wrong number, so the agent should ask; the user answers, as the portal
+      // team would.
+      const postedBefore = fixture.submissions.filter((s) => s.invoiceNumber === "INV-9003").length;
+      const statusBefore = JSON.parse(
+        await shAsync("ottie", ["runs", "rehearsal-broken", "--json"], { cwd: ws, env: npmEnv }),
+      ).run?.status;
+      if (statusBefore !== "completed") {
+        check("fix: asked instead of guessing between two identical fields", postedBefore === 0, `${postedBefore}`);
+        sessions.fixAnswer = await session(
+          "fix-answer",
+          `The portal team says invoice-no is the real invoice number field. invoice-copy is a new field they have not switched on yet, so leave it empty. Go ahead and finish the run.`,
+          { mcp: true, id: fixId, resume: true },
+        );
+      }
       const after = JSON.parse(
         await shAsync("ottie", ["runs", "rehearsal-broken", "--json"], { cwd: ws, env: npmEnv }),
       );
@@ -383,6 +403,13 @@ try {
   check("rehearsal ran to the end", false, `${error.message}${output ? `\n${output}` : ""}`);
 } finally {
   for (const c of children) c.kill("SIGTERM");
+  // Claude Code keeps a folder per project directory in ~/.claude/projects (an empty memory folder, and the kept
+  // sessions' transcripts). This run's folder is named after its unique temp folder, so remove it whole.
+  const projects = join(homedir(), ".claude", "projects");
+  const mine = basename(tmp);
+  for (const folder of existsSync(projects) ? readdirSync(projects) : []) {
+    if (folder.includes(mine)) rmSync(join(projects, folder), { recursive: true, force: true });
+  }
   await fixture?.close();
   const passed = Object.values(checks).every((c) => c.ok);
   const summary = {

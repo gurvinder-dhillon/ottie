@@ -50,7 +50,7 @@ These need the maintainer's own accounts; the workflow cannot do them.
    node scripts/agent-rehearsal.mjs --packages <artifact>/npm --out agent-rehearsal.json
    ```
 
-   It serves the packages from a throwaway local registry and installs the CLI with the install script. Then a fresh Claude Code session, with only the skills, sets up a project, writes the invoice automation for the web fixture through the MCP server, and fixes it after the page changes. It checks the result (the allow-list, the secret reference, no `try_step` submit, a lockfile, zero model calls, the fixed run completes, no secret anywhere). It uses your Claude Code login and leaves nothing behind. Attach the summary to the release issue.
+   It serves the packages from a throwaway local registry and installs the CLI with the install script. Then a fresh Claude Code session, with only the skills, sets up a project, writes the invoice automation for the web fixture through the MCP server, and fixes it after the page changes in place: a renamed field must heal on its own, and a field that becomes ambiguous must not. For the ambiguous one the agent must ask rather than guess; the script answers as the user would, and the same run must then finish with exactly one submission. It checks the result (the allow-list, the secret reference, no `try_step` submit, a lockfile, zero model calls, no secret anywhere). It uses your Claude Code login and leaves nothing behind, including Claude Code's folder for the throwaway project. Attach the summary to the release issue.
 3. **Publish:** run it again with `publish` checked, and approve the `npm` and `pypi` environments when asked.
 4. **Check what came out:**
 
