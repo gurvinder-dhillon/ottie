@@ -20,6 +20,7 @@ import { runKernelServer } from "./commands/kernel.js";
 import { formatDoctor, machineProbes, runDoctor } from "./commands/doctor.js";
 import { tmpdir } from "node:os";
 import { safeName, writeTraceViewer } from "@ottie-ai/trace";
+import { cliVersion } from "./version.js";
 
 export interface CliIo {
   readonly cwd?: string;
@@ -57,7 +58,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
   }
 
   if (command === "-v" || command === "--version") {
-    out("0.0.0");
+    out(cliVersion()); // was hardcoded to 0.0.0 (#222)
     return 0;
   }
 

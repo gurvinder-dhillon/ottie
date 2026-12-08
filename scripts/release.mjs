@@ -37,6 +37,28 @@ export function distTag(version) {
   return parseVersion(version).pre ?? "latest";
 }
 
+/**
+ * The tag a package is published under, given the versions already on npm (#222). Until a package has a stable
+ * release, its newest pre-release is `latest`: npm points `latest` at a package's first version anyway, so without
+ * this `npx @ottie-ai/mcp@latest` and every unversioned install in the docs and skills would stay on the first alpha.
+ * Once a stable version exists, pre-releases go under their own tag and never move `latest`.
+ */
+export function npmTag(version, publishedVersions = []) {
+  const tag = distTag(version);
+  if (tag === "latest") return tag;
+  return publishedVersions.some((v) => !v.includes("-")) ? tag : "latest";
+}
+
+function publishedVersions(name) {
+  try {
+    const out = execFileSync("npm", ["view", name, "versions", "--json"], { encoding: "utf8", stdio: "pipe" });
+    const parsed = JSON.parse(out);
+    return Array.isArray(parsed) ? parsed : [parsed];
+  } catch {
+    return []; // the package does not exist yet
+  }
+}
+
 /** Every publishable npm package (non-private, under packages/ and plugins/) and Python project (python/*). */
 export function publishable(root = ROOT) {
   const npm = [];
@@ -115,12 +137,12 @@ function publishNpm(dir, { dryRun, provenance }) {
   const versions = new Set(tarballs.map((t) => t.version));
   if (versions.size !== 1) throw new Error(`the tarballs disagree on the version: ${[...versions].join(", ")}`);
   const [version] = versions;
-  const tag = distTag(version);
   for (const t of publishOrder(tarballs)) {
     if (!dryRun && alreadyPublished(t.name, t.version)) {
       console.log(`skip     ${t.name}@${t.version} (already on npm)`);
       continue;
     }
+    const tag = npmTag(version, publishedVersions(t.name));
     const args = ["publish", t.file, "--access", "public", "--tag", tag];
     if (provenance) args.push("--provenance");
     if (dryRun) args.push("--dry-run");

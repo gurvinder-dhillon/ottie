@@ -39,6 +39,20 @@ afterEach(() => {
 });
 
 describe("ottie (PH0-T12)", () => {
+  it("--version prints the package's version, not a placeholder (#222)", async () => {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+    const original = pkg.version;
+    const file = fileURLToPath(new URL("../package.json", import.meta.url));
+    const raw = readFileSync(file, "utf8");
+    writeFileSync(file, raw.replace(`"version": "${original}"`, '"version": "9.8.7-alpha.6"'));
+    try {
+      const result = await captureCli(["--version"], tempDir());
+      expect(result.stdout.trim()).toBe("9.8.7-alpha.6");
+    } finally {
+      writeFileSync(file, raw);
+    }
+  });
+
   it("init scaffolds a project whose example test passes, and refuses overwrite without --force", async () => {
     const root = tempDir();
     const projectDir = join(root, "my-demo");

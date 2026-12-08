@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { distTag, parseVersion, pep440, publishOrder, publishable, setVersion } from "./release.mjs";
+import { distTag, npmTag, parseVersion, pep440, publishOrder, publishable, setVersion } from "./release.mjs";
 
 test("accepts release versions and refuses anything else", () => {
   assert.deepEqual(parseVersion("0.1.0"), { core: "0.1.0", pre: undefined, n: undefined });
@@ -83,4 +83,11 @@ test("finds this repository's publishable packages: the CLI, the SDK and both Py
     assert.ok(names.includes(name), name);
   assert.ok(!names.some((n) => n === "phase1-exit" || n.startsWith("reference-")), "examples are private");
   assert.deepEqual(python.map((f) => f.split("/").slice(-2, -1)[0]).sort(), ["ottie", "ottie-plugin"]);
+});
+
+test("a pre-release is latest until the package has a stable release (#222)", () => {
+  assert.equal(npmTag("0.1.0-alpha.1", []), "latest"); // first publish
+  assert.equal(npmTag("0.1.0-alpha.2", ["0.1.0-alpha.1"]), "latest"); // latest follows the alphas
+  assert.equal(npmTag("0.2.0-beta.1", ["0.1.0-alpha.1", "0.1.0"]), "beta"); // a stable exists: never move latest
+  assert.equal(npmTag("0.2.0", ["0.1.0"]), "latest");
 });
