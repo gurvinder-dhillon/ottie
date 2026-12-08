@@ -11,7 +11,7 @@ import { createPlaywrightProvider } from "@ottie-ai/provider-playwright";
 import { readTraceBundle } from "@ottie-ai/trace";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 
-// PH1-T09 in Chromium against the web fixture (web-fixtures CI job): network metadata without bodies or secrets, and
+// PH1-T09 in Chromium against the web fixture (the ci job's browser steps): network metadata without bodies or secrets, and
 // a screenshot in which Playwright painted over the field that received a secret.
 
 interface Fixture {

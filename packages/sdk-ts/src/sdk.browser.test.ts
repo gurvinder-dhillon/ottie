@@ -15,7 +15,7 @@ function journalContains(db: string, text: string): boolean {
 }
 
 // PH0-T16 end to end in a real browser: a flow written with the SDK fills the local web fixture (with a secret),
-// submits it once, and a resumed run replays the step instead of submitting again. Runs in the web-fixtures CI job.
+// submits it once, and a resumed run replays the step instead of submitting again. Runs in the ci job's browser steps.
 
 interface Fixture {
   url: string;

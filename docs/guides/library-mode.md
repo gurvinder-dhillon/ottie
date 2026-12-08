@@ -118,7 +118,7 @@ The Python SDK starts the kernel from the Ottie CLI: `ottie` on PATH, or `OTTIE_
 
 | Claim | Test |
 | --- | --- |
-| `web.open` fills and reads a page, masks secrets in errors, and leaves no browser process | `packages/sdk-ts/src/library.browser.test.ts` (Linux CI, `web-fixtures` job) |
+| `web.open` fills and reads a page, masks secrets in errors, and leaves no browser process | `packages/sdk-ts/src/library.browser.test.ts` (Linux CI, the `ci` job's browser steps) |
 | The script above prints one JSON line, exits `0` or `1`, and never prints the secret | the same file |
 | `desktop.launch` fills and reads the macOS fixture app, then quits it | `packages/sdk-ts/src/library.macos.test.ts` (run locally on a Mac: `pnpm --filter @ottie-ai/sdk test:macos`) |
 | A block that throws still closes the app; custom secret stores and drivers | `packages/sdk-ts/src/library.test.ts` |

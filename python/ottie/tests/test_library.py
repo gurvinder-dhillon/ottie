@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Python library mode on the real kernel (PH1-T01 slice 3): a page from any Python code, no runtime or project.
 
-Runs in the web-fixtures job with OTTIE_REQUIRE_KERNEL=1 (Chromium on the repository's web fixture). The macOS
+Runs in the ci job's browser steps with OTTIE_REQUIRE_KERNEL=1 (Chromium on the repository's web fixture). The macOS
 case runs on a Mac and takes the same machine-wide desktop lock as the TypeScript macOS tests.
 """
 
