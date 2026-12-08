@@ -120,7 +120,7 @@ jobs:
   windows:
     if: github.event_name == 'workflow_dispatch' && inputs.windows
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -139,8 +139,24 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - uses: pnpm/action-setup@v4
+      - name: Install and build the driver (PH2-T11)
+        run: pnpm install --frozen-lockfile && pnpm --filter "@ottie-ai/provider-java..." build
       - name: Build the agent and the fixture with jpackage images
         run: node plugins/provider-java/scripts/build-agent.mjs && node fixtures/java-swing/build.mjs --jpackage
+      # PH2-T11 (#213): the driver's provider TCK and locator checks against the real agent, through the same three
+      # runtimes as the agent's own tests below.
+      - name: Driver TCK, 32-bit Temurin 8
+        working-directory: plugins/provider-java
+        run: OTTIE_JAVA_HOME="${{ steps.java8x86.outputs.path }}" pnpm test:tck-java
+      - name: Driver TCK, 64-bit Temurin 21
+        if: always()
+        working-directory: plugins/provider-java
+        run: OTTIE_JAVA_HOME="$JAVA_HOME" pnpm test:tck-java
+      - name: Driver TCK, jpackage .exe launcher (JAVA_TOOL_OPTIONS)
+        if: always()
+        working-directory: plugins/provider-java
+        run: OTTIE_JAVA_HOME="$JAVA_HOME" OTTIE_JAVA_LAUNCHER="$PWD/../../fixtures/java-swing/dist/images/SwingFixture/SwingFixture.exe" pnpm test:tck-java
       - name: 32-bit Temurin 8
         working-directory: plugins/provider-java
         run: node scripts/test-agent.mjs --java "${{ steps.java8x86.outputs.path }}/bin/java.exe" --label windows-temurin-8-x86 --out results/windows-temurin-8-x86.json --evidence evidence
