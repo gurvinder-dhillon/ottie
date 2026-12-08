@@ -4,7 +4,7 @@ title: "Automate a desktop app"
 
 # Automate a desktop app
 
-Ottie drives native applications through the operating system's accessibility APIs, with the same locators as the web. **macOS works today**; Windows and Linux are planned.
+Ottie drives native applications through the operating system's accessibility APIs, with the same locators as the web. **macOS works today**; Windows and Linux are planned. Java Swing and AWT apps work on every OS through the Java driver: see [Automate a Java app](./java.md).
 
 ::: tip You will learn
 
@@ -68,5 +68,6 @@ One flow can use both: read an order from a web portal with `ctx.web.open`, then
 
 ## Next
 
+- [Automate a Java app](./java.md)
 - [Fix a broken selector](./debugging.md)
 - [Run in production](./production.md)

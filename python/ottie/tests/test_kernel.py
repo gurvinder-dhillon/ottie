@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The Python SDK on the real kernel (PH1-T01): a Chromium page on the web fixture, driven from Python.
 
-Needs the kernel built (``pnpm build``) and Chromium (Playwright). CI runs these in the web-fixtures job with
+Needs the kernel built (``pnpm build``) and Chromium (Playwright). CI runs these in the ci job's browser steps with
 OTTIE_REQUIRE_KERNEL=1, so they cannot silently skip there.
 """
 

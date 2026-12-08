@@ -597,14 +597,15 @@ The selector matched more than one element; narrow it or use `.nth(i)`.
 ### desktop
 
 ```python
-def desktop.launch(app: str, *, args: list[str] | None = None, env: dict[str, str] | None = None, cwd: str | None = None, timeout_ms: int | None = None) -> LibraryApp
+def desktop.launch(app: str, *, args: list[str] | None = None, env: dict[str, str] | None = None, cwd: str | None = None, timeout_ms: int | None = None, driver_id: str | None = None, driver_options: dict[str, Any] | None = None) -> LibraryApp
 ```
 
 Launches `app` (a bundle id, name or path), never attaching to an instance already open (AGENTS.md
-§7). Close it, or use `with`, to quit it.
+§7). Close it, or use `with`, to quit it. `driver_id` picks another desktop driver (for example
+`"provider-java"`), with `driver_options` for that driver.
 
 ```python
-async def desktop.launch_async(app: str, *, args: list[str] | None = None, env: dict[str, str] | None = None, cwd: str | None = None, timeout_ms: int | None = None) -> AsyncLibraryApp
+async def desktop.launch_async(app: str, *, args: list[str] | None = None, env: dict[str, str] | None = None, cwd: str | None = None, timeout_ms: int | None = None, driver_id: str | None = None, driver_options: dict[str, Any] | None = None) -> AsyncLibraryApp
 ```
 
 The asyncio version of `launch`.

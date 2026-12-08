@@ -37,36 +37,58 @@ export interface LibraryPage extends WebPage, AsyncDisposable {}
 /** A desktop app launched in library mode. Close it, or declare it with `await using`, to quit the app. */
 export interface LibraryApp extends DesktopApp, AsyncDisposable {}
 
-const PROVIDERS = {
-  web: { module: "@ottie-ai/provider-playwright", factory: "createPlaywrightProvider", peer: "playwright" },
-  desktop: { module: "@ottie-ai/provider-agent-desktop", factory: "createAgentDesktopProvider", peer: "" },
-} as const;
+/** First-party driver packages, by driver id, loaded on first use (they are optional peer dependencies). */
+export const DRIVER_PACKAGES: Readonly<
+  Record<string, { readonly module: string; readonly factory: string; readonly peer: string }>
+> = {
+  playwright: { module: "@ottie-ai/provider-playwright", factory: "createPlaywrightProvider", peer: "playwright" },
+  "provider-agent-desktop": {
+    module: "@ottie-ai/provider-agent-desktop",
+    factory: "createAgentDesktopProvider",
+    peer: "",
+  },
+  "provider-java": { module: "@ottie-ai/provider-java", factory: "createJavaProvider", peer: "" },
+};
+
+const DEFAULT_IDS = { web: "playwright", desktop: "provider-agent-desktop" } as const;
 
 /** A driver package library mode needs is not installed. */
 export class DriverNotInstalledError extends Error {
-  constructor(kind: "web" | "desktop") {
-    const { module, peer } = PROVIDERS[kind];
-    super(`${kind}.${kind === "web" ? "open" : "launch"}() needs ${module}: npm install ${module} ${peer}`.trim());
+  constructor(kind: "web" | "desktop", driverId: string = DEFAULT_IDS[kind]) {
+    const pkg = DRIVER_PACKAGES[driverId];
+    super(
+      pkg
+        ? `${kind}.${kind === "web" ? "open" : "launch"}() needs ${pkg.module}: npm install ${pkg.module} ${pkg.peer}`.trim()
+        : `No driver "${driverId}" is registered: add its plugin to ottie.config.json, or pass it in the runtime's plugins.`,
+    );
     this.name = "DriverNotInstalledError";
+  }
+}
+
+/** @internal Imports a first-party driver package, or explains how to install it. */
+export async function importDriverPackage(kind: "web" | "desktop", driverId: string): Promise<Record<string, unknown>> {
+  const pkg = DRIVER_PACKAGES[driverId];
+  if (!pkg) throw new DriverNotInstalledError(kind, driverId);
+  try {
+    // A variable specifier: the driver packages are optional peer dependencies, loaded only when used.
+    const specifier: string = pkg.module;
+    return (await import(specifier)) as Record<string, unknown>;
+  } catch (error) {
+    if ((error as { code?: string }).code === "ERR_MODULE_NOT_FOUND") throw new DriverNotInstalledError(kind, driverId);
+    throw error;
   }
 }
 
 async function defaultDriver(
   kind: "web" | "desktop",
+  driverId: string,
   options: Record<string, unknown>,
   secretResolver: SecretStoreProvider,
 ): Promise<DriverProvider> {
-  const { module, factory } = PROVIDERS[kind];
-  let mod: Record<string, unknown>;
-  try {
-    // A variable specifier: the driver packages are optional peer dependencies, loaded only when used.
-    const specifier: string = module;
-    mod = (await import(specifier)) as Record<string, unknown>;
-  } catch (error) {
-    if ((error as { code?: string }).code === "ERR_MODULE_NOT_FOUND") throw new DriverNotInstalledError(kind);
-    throw error;
-  }
-  const create = mod[factory] as (opts: Record<string, unknown>) => DriverProvider;
+  const mod = await importDriverPackage(kind, driverId);
+  const create = mod[(DRIVER_PACKAGES[driverId] as { factory: string }).factory] as (
+    opts: Record<string, unknown>,
+  ) => DriverProvider;
   return create({ ...options, secretResolver });
 }
 
@@ -78,6 +100,7 @@ async function privateKernel(
   kind: "web" | "desktop",
   options: LibraryOptions,
   driverOptions: Record<string, unknown>,
+  driverId: string = DEFAULT_IDS[kind],
 ): Promise<{ kernel: OttieKernel; driver: DriverProvider }> {
   const kernel = new OttieKernel();
   try {
@@ -87,7 +110,7 @@ async function privateKernel(
     const secretResolver = kernel.createDriverSecretResolver();
     const driver = options.driver
       ? options.driver({ secretResolver })
-      : await defaultDriver(kind, driverOptions, secretResolver);
+      : await defaultDriver(kind, driverId, driverOptions, secretResolver);
     await kernel.registerPlugin(definePlugin({ id: `library-${kind}`, provides: { driver } }));
     return { kernel, driver };
   } catch (error) {
@@ -145,14 +168,15 @@ export const desktop = {
    * await app.locator("id=invoice-number").fill("INV-1");
    */
   async launch(app: string, options: DesktopLaunchOptions = {}): Promise<LibraryApp> {
-    const { args, env, cwd, timeoutMs } = options;
+    const { args, env, cwd, timeoutMs, driverId, driverOptions } = options;
     const launchOptions: LaunchOptions = {
       ...(args !== undefined ? { args } : {}),
       ...(env !== undefined ? { env } : {}),
       ...(cwd !== undefined ? { cwd } : {}),
       ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+      ...(driverOptions !== undefined ? { driverOptions } : {}),
     };
-    const { kernel, driver } = await privateKernel("desktop", options, {});
+    const { kernel, driver } = await privateKernel("desktop", options, {}, driverId);
     const mask = (text: string) => kernel.masker.maskString(text);
     try {
       return disposable(await launchDesktopApp(driver, driver.id, app, launchOptions, { mask }), kernel);

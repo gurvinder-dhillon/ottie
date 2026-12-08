@@ -128,9 +128,9 @@ All six examples run without any external orchestrator server:
 
 | Orchestrator | Adapter / Script | Verified by |
 | --- | --- | --- |
-| **LangGraph** | `examples/orchestrators/src/langgraph.ts` | `orchestrators.test.ts` (real `@langchain/langgraph` `StateGraph` + `MemorySaver`) + `orchestrators.browser.test.ts` (Chromium in `web-fixtures` CI) |
-| **Google ADK** | `examples/orchestrators/src/google-adk.ts` | `orchestrators.test.ts` (real `@google/adk` `FunctionTool` + `ToolContext`) + `orchestrators.browser.test.ts` (Chromium in `web-fixtures` CI) |
+| **LangGraph** | `examples/orchestrators/src/langgraph.ts` | `orchestrators.test.ts` (real `@langchain/langgraph` `StateGraph` + `MemorySaver`) + `orchestrators.browser.test.ts` (Chromium in CI) |
+| **Google ADK** | `examples/orchestrators/src/google-adk.ts` | `orchestrators.test.ts` (real `@google/adk` `FunctionTool` + `ToolContext`) + `orchestrators.browser.test.ts` (Chromium in CI) |
 | **Temporal** | `examples/orchestrators/src/temporal.ts` | `orchestrators.test.ts` (retry resume + fresh re-run with new `workflowExecution.runId`) + `orchestrators.browser.test.ts` (Chromium retry proves 1 submission) |
 | **Apache Airflow** | `examples/orchestrators/src/airflow_task.py` | `examples/orchestrators/tests/test_airflow_task.py` (`ci/python`) + `orchestrators.browser.test.ts` (Python subprocess -> Chromium -> XCom JSON) |
-| **Vercel Workflow SDK** | `examples/orchestrators/src/vercel-workflow.ts` | `orchestrators.test.ts` (real `@workflow/core/runtime` local World + `workflowEntrypoint` + `start()`) + `orchestrators.browser.test.ts` (Chromium in `web-fixtures` CI) |
-| **UiPath** | `packages/sdk-ts/examples/submit-invoice.mjs` | `packages/sdk-ts/src/library.browser.test.ts` (Chromium in `web-fixtures` CI) |
+| **Vercel Workflow SDK** | `examples/orchestrators/src/vercel-workflow.ts` | `orchestrators.test.ts` (real `@workflow/core/runtime` local World + `workflowEntrypoint` + `start()`) + `orchestrators.browser.test.ts` (Chromium in CI) |
+| **UiPath** | `packages/sdk-ts/examples/submit-invoice.mjs` | `packages/sdk-ts/src/library.browser.test.ts` (Chromium in CI) |

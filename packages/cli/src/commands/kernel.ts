@@ -61,11 +61,12 @@ export interface KernelServerOptions {
   readonly library?: boolean;
 }
 
-/** The driver package library mode loads for each kind of target, on first use. */
-const LIBRARY_DRIVERS = {
-  web: "@ottie-ai/provider-playwright",
-  desktop: "@ottie-ai/provider-agent-desktop",
-} as const;
+/** The driver packages library mode loads on first use, by driver id. */
+const LIBRARY_DRIVERS: Readonly<Record<string, string>> = {
+  playwright: "@ottie-ai/provider-playwright",
+  "provider-agent-desktop": "@ottie-ai/provider-agent-desktop",
+  "provider-java": "@ottie-ai/provider-java",
+};
 
 interface OpenTarget {
   readonly driver: DriverProvider;
@@ -116,7 +117,8 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
   const driverFor = async (kind: "web" | "desktop", id: string, method: string): Promise<Driverish> => {
     let driver = kernel.getDriver(id) as Driverish | undefined;
     if (!driver && options.library) {
-      const pkg = LIBRARY_DRIVERS[kind];
+      const pkg = LIBRARY_DRIVERS[id];
+      if (!pkg) throw new KernelError("DRIVER_UNAVAILABLE", `no ${kind} driver "${id}" is known in library mode`);
       try {
         await loadConfiguredPlugins(kernel, options.cwd, [pkg]);
       } catch {
@@ -232,10 +234,11 @@ export async function runKernelServer(options: KernelServerOptions): Promise<voi
       return { targetId: target.id, kind: target.kind, ...(target.title ? { title: target.title } : {}) };
     },
     [KERNEL_METHODS.TARGET_LAUNCH_DESKTOP]: async (p) => {
-      const { app, args, env, cwd, timeoutMs } = TargetLaunchDesktopParamsSchema.parse(p);
-      const driver = await driverFor("desktop", desktopId, "launchApp");
+      const { app, args, env, cwd, timeoutMs, driverId, driverOptions } = TargetLaunchDesktopParamsSchema.parse(p);
+      const driver = await driverFor("desktop", driverId ?? desktopId, "launchApp");
       const launch = driver["launchApp"] as (a: string, o: Record<string, unknown>) => Promise<TargetDescriptor>;
       const target = await launch(app, {
+        ...driverOptions,
         ...(args ? { args } : {}),
         ...(env ? { env } : {}),
         ...(cwd ? { cwd } : {}),

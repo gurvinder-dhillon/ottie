@@ -401,15 +401,16 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                 },
                 desktop: {
                   async launch(app: string, launchOptions: LaunchOptions = {}): Promise<DesktopApp> {
-                    if (!kernel.getDriver(desktopId)) await options.ensureDriver?.("desktop", desktopId);
+                    const id = launchOptions.driverId ?? desktopId;
+                    if (!kernel.getDriver(id)) await options.ensureDriver?.("desktop", id);
                     const desktop: DesktopApp = await launchDesktopApp(
-                      kernel.getDriver(desktopId),
-                      desktopId,
+                      kernel.getDriver(id),
+                      id,
                       app,
                       launchOptions,
                       hooks,
                     );
-                    return traced(kernel.getDriver(desktopId), desktop); // closed when the run ends (AGENTS.md §7)
+                    return traced(kernel.getDriver(id), desktop); // closed when the run ends (AGENTS.md §7)
                   },
                 },
                 secrets: { ref: (name: string) => kernel.secrets.ref(name) },

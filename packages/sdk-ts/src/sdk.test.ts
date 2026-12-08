@@ -188,6 +188,38 @@ describe("@ottie-ai/sdk", () => {
     expect(journalContains(db, SECRET)).toBe(false);
   });
 
+  it("launches with another desktop driver by id, passing it the driver's own options (PH2-T11)", async () => {
+    const { runtime, kernel, desktop } = await setup();
+    const java = new FakeApp();
+    const base = fakeDriver("provider-java", java, async () => SECRET);
+    const open = base.launchApp;
+    const seen: Array<[string, Record<string, unknown> | undefined]> = [];
+    const launchApp = (app: string, options?: Record<string, unknown>) => (seen.push([app, options]), open());
+    await kernel.registerPlugin(
+      definePlugin({ id: "fake-java", provides: { driver: Object.assign(base, { launchApp }) } }),
+    );
+    const flow = workflow({
+      id: "java.launch",
+      input: z.object({}),
+      async run(ctx) {
+        const app = await ctx.desktop.launch("/apps/billing.jar", {
+          args: ["--demo"],
+          driverId: "provider-java",
+          driverOptions: { javaHome: "/jdk8", jvmArgs: ["-Xmx256m"] },
+        });
+        await ctx.step("fill", async () => {
+          await app.locator("role=textbox[name='Invoice']").fill("INV-J");
+          return true;
+        });
+        return "done";
+      },
+    });
+    expect(await runtime.run(flow, {}, { runId: "java-1" })).toMatchObject({ status: "completed" });
+    expect(seen).toEqual([["/apps/billing.jar", { javaHome: "/jdk8", jvmArgs: ["-Xmx256m"], args: ["--demo"] }]]);
+    expect(java.invoice).toBe("INV-J");
+    expect([java.opened, java.closed, desktop.opened]).toEqual([1, 1, 0]);
+  });
+
   it("validates the input before anything is journaled", async () => {
     const { runtime, kernel } = await setup();
     const bad = runtime.run(submitInvoice, { invoice: "", portal: "not a url" }, { runId: "bad" });

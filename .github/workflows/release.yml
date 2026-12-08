@@ -52,6 +52,14 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build
         run: pnpm build
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build the Java agent jar shipped in @ottie-ai/provider-java (PH2-T11)
+        run: |
+          node plugins/provider-java/scripts/build-agent.mjs
+          cd plugins/provider-java/dist && sha256sum -c ottie-java-agent.jar.sha256
       - name: Test
         run: pnpm test
       - name: Python tests

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Builds the Ottie Java agent (PH2-T10): Java 8 bytecode, no dependencies, into dist/ottie-java-agent.jar with
-// its SHA-256 beside it. Uses the JDK in JAVA_HOME (or on the PATH). Runs in CI: it is not part of `pnpm build`,
+// its SHA-256 beside it, where the driver looks for it and from where it is published. Uses the JDK in JAVA_HOME (or on the PATH). Runs in CI: it is not part of `pnpm build`,
 // so nothing Java runs on a developer's machine unless they ask for it.
 //
 //   node scripts/build-agent.mjs
@@ -25,8 +25,9 @@ const sources = (dir) =>
     return statSync(p).isDirectory() ? sources(p) : p.endsWith(".java") ? [p] : [];
   });
 
+// Only the agent's own files are replaced: dist/ also holds the TypeScript build.
 const classes = join(out, "agent-classes");
-rmSync(out, { recursive: true, force: true });
+rmSync(classes, { recursive: true, force: true });
 mkdirSync(classes, { recursive: true });
 run(tool("javac"), [
   "--release",

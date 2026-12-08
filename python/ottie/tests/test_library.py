@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Python library mode on the real kernel (PH1-T01 slice 3): a page from any Python code, no runtime or project.
 
-Runs in the web-fixtures job with OTTIE_REQUIRE_KERNEL=1 (Chromium on the repository's web fixture). The macOS
+Runs in the ci job's browser steps with OTTIE_REQUIRE_KERNEL=1 (Chromium on the repository's web fixture). The macOS
 case runs on a Mac and takes the same machine-wide desktop lock as the TypeScript macOS tests.
 """
 
@@ -199,3 +199,11 @@ def desktop_lock(label: str, timeout_s: float = 600) -> Any:
         subprocess.run(["rm", "-rf", str(lock)], check=False)
 
     return release
+
+
+def test_library_launch_passes_the_driver_id_to_the_kernel(kernel_env: Path) -> None:
+    """``driver_id`` reaches the kernel (PH2-T11): an unknown id is refused by name, before anything starts."""
+    from ottie import DriverUnavailableError, desktop
+
+    with pytest.raises(DriverUnavailableError, match='no desktop driver "nope"'):
+        desktop.launch("/apps/billing.jar", driver_id="nope", driver_options={"javaHome": "/jdk"})

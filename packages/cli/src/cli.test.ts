@@ -178,7 +178,7 @@ describe("ottie (PH0-T12)", () => {
       expect(ev.run_id).toBe("cli-run-42");
       expect(ev.model_calls).toBe(0);
     }
-  });
+  }, 30_000); // several CLI subprocesses: under 1 s locally, 5.4 s once on a hosted runner (#220)
 
   it("run returns exit code 1 and records failed status when a flow throws", async () => {
     const dir = tempDir();

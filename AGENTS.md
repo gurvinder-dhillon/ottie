@@ -19,9 +19,11 @@ If code and docs disagree, stop and raise it; do not silently pick one.
 
 1. **Test and prove everything.** Every change ships with automated tests. Nothing is "done" without evidence linked in the issue or PR: a CI run, test output, a trace, a screenshot or a recording. A test is only trusted once you have seen it fail for the right reason. Never claim a result you did not observe.
 2. **Work from a GitHub issue.** All work is tracked in GitHub issues (titles start with the roadmap ID, e.g. `PH0-T05: ...`). The issue's acceptance checks are the brief. Do not start untracked work; open an issue first.
-3. **Respect the CI budget** (lowest GitHub plan):
+3. **Respect the CI budget.** The repository is public, so standard runners are free, but these rules stand (they were set for the private repository's 2,000-minute month, and a maintainer changes them):
    - Pull requests run on `ubuntu-latest` only. Every job sets `timeout-minutes`, cancel-in-progress `concurrency` and `paths` filters. Workflows do not re-run on `main` after a merge (`workflow_dispatch` runs them by hand).
    - Push once per pull request where possible, after the full local suite has passed: every push re-runs every matching job, and minutes are billed per job, rounded up.
+   - Open pull requests as **drafts**: drafts run no CI. Mark the PR ready for review once, when the local suite is green.
+   - Pull requests run one job, `ci`, whose parts (TypeScript, docs, Python, browser) switch on from the changed files (`scripts/ci-changes.mjs`). A new check goes into that job, behind the right switch, not into a new workflow, unless it needs another machine or a tool the job lacks (as the Java and installer workflows do).
    - **Never** add hosted macOS jobs (10× minutes) or self-hosted runners. macOS desktop tests run **locally** on a developer Mac, with the test report and a screen recording attached as evidence.
    - Hosted Windows jobs (2× minutes) exist only as `workflow_dispatch`, are triggered by a maintainer, and need explicit approval for each run.
 4. **Security.** Follow the threat model. No secrets in code, fixtures, logs, traces, lockfiles or test results. Only permissive dependencies (Apache-2.0, MIT, BSD, ISC) in core; copyleft only as optional out-of-process plugins.
@@ -66,7 +68,8 @@ A spike answers one question from a `G-Sxx` issue with runnable evidence. Spikes
 
 ```bash
 pnpm install && pnpm build && pnpm test            # TypeScript packages and examples
-pnpm lint && pnpm typecheck                         # ESLint (no non-null assertions) and tsc
+pnpm lint && pnpm typecheck                         # ESLint (no non-null assertions) and tsc (CI's build covers typecheck)
+node scripts/ci-changes.mjs                         # which CI parts this branch's changes switch on (#220)
 pnpm check:templates                                # examples/ still match the create-ottie templates
 pnpm check:packages --pack                          # publish metadata and npm pack contents (after build)
 pnpm test:e2e-create                                # a generated pack and driver install from tarballs and pass
@@ -90,6 +93,7 @@ node scripts/agent-rehearsal.mjs --packages <dir>    # a fresh agent sets up, wr
 node scripts/clean-local.mjs [--yes]               # list (or remove) test leftovers on this machine (#198)
 node plugins/provider-java/scripts/build-agent.mjs && node fixtures/java-swing/build.mjs  # Java agent and Swing fixture (CI only: needs a JDK; PH2-T10)
 xvfb-run -a node plugins/provider-java/scripts/test-agent.mjs --java <java>  # the agent's end-to-end tests (CI, .github/workflows/java-provider.yml)
+OTTIE_JAVA_HOME=<jdk> xvfb-run -a pnpm --filter @ottie-ai/provider-java test:tck-java  # the Java driver's TCK on the real agent (CI; PH2-T11)
 python3 scripts/roadmap/gen_roadmap.py              # regenerate the roadmap from the issue spec
 node scripts/check-docs.mjs                         # docs: links, nav, manifest, IDs, no time estimates
 npx prettier@3.10.1 --check .                       # formatting

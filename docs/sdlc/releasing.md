@@ -33,7 +33,7 @@ What is published is exactly what the supply-chain step packed, scanned and chec
 These need the maintainer's own accounts; the workflow cannot do them.
 
 1. **Trademark search** for "Ottie" (USPTO and EUIPO, classes 9 and 42; ADR-008).
-2. **Make the repository public.** npm accepts provenance only from public repositories ([GitHub changelog, 2023-07-25](https://github.blog/changelog/2023-07-25-publishing-with-npm-provenance-from-private-source-repositories-is-no-longer-supported)), and the one-line install script (PH1-T43) is fetched from it.
+2. **Make the repository public.** Done on 2026-12-07, after an audit of the whole history (every branch and pull request) found no secrets. Secret scanning with push protection, Dependabot alerts and private vulnerability reporting are on, `main` takes changes only through pull requests, and outside contributors' pull requests run CI only after the maintainer approves. npm accepts provenance only from public repositories ([GitHub changelog, 2023-07-25](https://github.blog/changelog/2023-07-25-publishing-with-npm-provenance-from-private-source-repositories-is-no-longer-supported)), and the one-line install script (PH1-T43) is fetched from it.
 3. **GitHub environments:** create `npm` and `pypi` (Settings > Environments), with yourself as required reviewer, so a publish waits for your approval.
 4. **npm:**
    - Create the organisation `ottie-ai` on npmjs.com (free for public packages).

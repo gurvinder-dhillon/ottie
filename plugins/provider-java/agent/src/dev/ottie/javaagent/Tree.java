@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // G-S07 spike: the app's windows and their accessibility trees, read on the Swing event thread.
 //
-// A node's ref is "<window id>/<child index>/<child index>/...": the path of accessible child indices from
-// the window. Window ids are stable for the life of a window. Refs are resolved again for every action, so a
-// stale ref fails with a clear error instead of acting on the wrong element.
+// A node's ref is "<window id>/<child index>/...#<identity>": the path of accessible child indices from the
+// window, then the element's identity (the component's identity hash, or for elements that are not components,
+// such as table cells, a hash of role, name and index). Window ids are stable for the life of a window. Refs are
+// resolved again for every action, and a ref whose element was replaced fails with STALE_REF instead of acting
+// on the wrong element.
 package dev.ottie.javaagent;
 
 import java.awt.Component;
@@ -103,7 +105,7 @@ final class Tree {
   /** One node without children. Never returns the text of a password field. */
   static Map<String, Object> describe(Accessible a, String ref) {
     AccessibleContext ctx = a.getAccessibleContext();
-    Map<String, Object> n = Json.obj("ref", ref);
+    Map<String, Object> n = Json.obj("ref", path(ref) + "#" + identity(a));
     if (ctx == null) return n;
     AccessibleRole role = ctx.getAccessibleRole();
     n.put("role", role == null ? null : role.toDisplayString(Locale.US));
@@ -171,9 +173,33 @@ final class Tree {
     }
   }
 
-  /** Resolves a ref to its accessible. Call on the EDT. */
+  /** The ref without its identity. */
+  static String path(String ref) {
+    int hash = ref.indexOf('#');
+    return hash < 0 ? ref : ref.substring(0, hash);
+  }
+
+  static String identity(Accessible a) {
+    if (a instanceof Component) return Integer.toHexString(System.identityHashCode(a));
+    AccessibleContext ctx = a.getAccessibleContext();
+    if (ctx == null) return "0";
+    AccessibleRole role = ctx.getAccessibleRole();
+    String key = (role == null ? "" : role.toDisplayString(Locale.US)) + "|" + ctx.getAccessibleName() + "|" + ctx.getAccessibleIndexInParent();
+    return Integer.toHexString(key.hashCode());
+  }
+
+  /** Resolves a ref to its accessible, checking its identity when the ref carries one. Call on the EDT. */
   static Accessible resolve(String ref) {
-    if (!ref.matches("[0-9]+(/[0-9]+)*")) throw new AgentError(AgentError.BAD_REQUEST, "malformed ref " + ref);
+    if (!ref.matches("[0-9]+(/[0-9]+)*(#[0-9a-f]+)?")) throw new AgentError(AgentError.BAD_REQUEST, "malformed ref " + ref);
+    Accessible found = resolvePath(path(ref));
+    int hash = ref.indexOf('#');
+    if (hash >= 0 && !ref.substring(hash + 1).equals(identity(found))) {
+      throw new AgentError(AgentError.STALE_REF, "stale ref " + ref + ": the element was replaced");
+    }
+    return found;
+  }
+
+  private static Accessible resolvePath(String ref) {
     String[] parts = ref.split("/");
     Window w = window(Integer.parseInt(parts[0]));
     Accessible cur = w;

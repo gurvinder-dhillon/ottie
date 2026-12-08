@@ -11,7 +11,7 @@ import { readTraceBundle } from "@ottie-ai/trace";
 import { createRuntime, journalExecutorPlugin, workflow, z } from "./index.js";
 import type { RunEvent } from "./index.js";
 
-// PH1-T03, healing rung 1, against UI mutations of the web fixture (web-fixtures CI job). A lockfile is recorded on
+// PH1-T03, healing rung 1, against UI mutations of the web fixture (the ci job's browser steps). A lockfile is recorded on
 // the original page; each mutation breaks one selector, and the flow must recover only when its postCondition passes.
 
 interface Fixture {

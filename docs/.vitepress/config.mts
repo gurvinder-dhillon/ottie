@@ -38,6 +38,7 @@ const docsSidebar = [
     items: [
       { text: "Automate a website", link: "/guides/web" },
       { text: "Automate a desktop app", link: "/guides/desktop" },
+      { text: "Automate a Java app", link: "/guides/java" },
       { text: "APIs, documents, Excel, email", link: "/guides/apis-and-data" },
       { text: "AI steps and model providers", link: "/guides/ai-steps" },
       { text: "Manage secrets", link: "/guides/secrets" },

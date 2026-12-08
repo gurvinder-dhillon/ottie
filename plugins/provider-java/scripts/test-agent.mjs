@@ -168,6 +168,23 @@ async function mainScenario() {
       },
     );
 
+    // A ref to a replaced component is stale, even though its path still resolves.
+    await session.rpc("click", { ref: find(tree, (n) => n.componentName === "reload").ref });
+    const stale = await session.rpc("fill", { ref: invoice.ref, text: "x" }).then(
+      () => null,
+      (e) => e.code,
+    );
+    const fresh = find(await session.rpc("snapshot", { window: main.id }), (n) => n.componentName === "invoiceNumber");
+    check(
+      "a ref to a replaced component fails with STALE_REF, and the new one has a new ref",
+      stale === "STALE_REF" && fresh && fresh.ref !== invoice.ref,
+      {
+        stale,
+        before: invoice.ref,
+        after: fresh?.ref,
+      },
+    );
+
     // Table: cells are accessible children; the Status column has a custom renderer.
     const table = find(tree, (n) => n.componentName === "invoices");
     const cell = find(table, (n) => n.name === "INV-2" && n.ref !== table.ref);

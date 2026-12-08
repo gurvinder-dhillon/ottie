@@ -1,9 +1,16 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { formatDoctor, nodeSatisfies, pendingNodeSecurity, runDoctor, type DoctorProbes } from "./commands/doctor.js";
+import {
+  findJavaRuntimes,
+  formatDoctor,
+  nodeSatisfies,
+  pendingNodeSecurity,
+  runDoctor,
+  type DoctorProbes,
+} from "./commands/doctor.js";
 import { runCli } from "./index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -26,6 +33,7 @@ function healthy(overrides: Partial<DoctorProbes> = {}): DoctorProbes {
     desktopPermissions: () => Promise.resolve({ accessibility: "granted", screenRecording: "granted" }),
     pythonSdk: () => "0.0.0",
     nodeReleases: () => Promise.resolve([{ version: "v22.18.0", security: false }]),
+    javaRuntimes: () => [{ source: "JAVA_HOME", path: "/jdk/21", version: "21.0.5" }],
     ...overrides,
   };
 }
@@ -57,6 +65,8 @@ describe("ottie doctor (PH1-T43)", () => {
       ["desktop-driver", "ok"],
       ["macos-accessibility", "ok"],
       ["macos-screen-recording", "ok"],
+      ["java-driver", "ok"],
+      ["java-runtime", "ok"],
       ["python-sdk", "ok"],
     ]);
     expect(formatDoctor(checks).at(-1)).toBe("Ready.");
@@ -132,6 +142,52 @@ describe("ottie doctor (PH1-T43)", () => {
     expect(mac.find((c) => c.id === "macos-screen-recording")?.status).toBe("warn");
     const linux = await runDoctor(healthy({ platform: "linux", desktopPermissions: denied }));
     expect(linux.some((c) => c.id.startsWith("macos-"))).toBe(false);
+  });
+
+  it("reports Java runtimes from JAVA_HOME and the PATH by reading their release files, never running Java (PH2-T11)", async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "tw-doctor-java-")));
+    dirs.push(root);
+    const jdk8 = join(root, "jdk8");
+    const jdk21 = join(root, "jdk21");
+    for (const [home, version] of [
+      [jdk8, "1.8.0_432"],
+      [jdk21, "21.0.5"],
+    ] as const) {
+      mkdirSync(join(home, "bin"), { recursive: true });
+      writeFileSync(join(home, "release"), `IMPLEMENTOR="Test"\nJAVA_VERSION="${version}"\n`);
+      // Not a runnable Java: doctor must only look at it.
+      writeFileSync(join(home, "bin", process.platform === "win32" ? "java.exe" : "java"), "not a program");
+    }
+    const bin = join(root, "bin");
+    mkdirSync(bin);
+    const exe = process.platform === "win32" ? "java.exe" : "java";
+    symlinkSync(join(jdk21, "bin", exe), join(bin, exe));
+    const pathVar = [join(root, "empty"), bin, join(jdk8, "bin")].join(process.platform === "win32" ? ";" : ":");
+    expect(findJavaRuntimes({ JAVA_HOME: jdk8, PATH: pathVar }, process.platform)).toEqual([
+      { source: "JAVA_HOME", path: jdk8, version: "1.8.0_432" },
+      { source: "PATH", path: jdk21, version: "21.0.5" }, // the first java on the PATH, through its symlink
+    ]);
+    // A launcher with no release file (the macOS /usr/bin/java stub) is listed with no version.
+    const stub = join(root, "stub");
+    mkdirSync(join(stub, "bin"), { recursive: true });
+    writeFileSync(join(stub, "bin", exe), "stub");
+    expect(findJavaRuntimes({ PATH: join(stub, "bin") }, process.platform)).toEqual([
+      { source: "PATH", path: join(stub, "bin", exe) },
+    ]);
+
+    const none = await runDoctor(healthy({ javaRuntimes: () => [] }));
+    expect(none.find((c) => c.id === "java-runtime")).toMatchObject({
+      status: "skip",
+      fix: expect.stringContaining("javaHome"),
+    });
+    const noDriver = await runDoctor(
+      healthy({ resolvePackage: (n) => (n.endsWith("provider-java") ? undefined : "/x.js") }),
+    );
+    expect(noDriver.find((c) => c.id === "java-driver")).toMatchObject({
+      status: "skip",
+      fix: "npm install -g @ottie-ai/provider-java",
+    });
+    expect(noDriver.some((c) => c.id === "java-runtime")).toBe(false);
   });
 
   it("runs for real in an init'ed project: loads its plugins, finds the drivers, writes nothing", async () => {

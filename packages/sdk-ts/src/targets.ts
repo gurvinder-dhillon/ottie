@@ -216,7 +216,9 @@ export async function launchDesktopApp(
 ): Promise<DesktopApp> {
   if (!has(driver, "launchApp", "closeApp")) throw new DriverUnavailableError("desktop", driverId, "launchApp");
   const desktop = driver as unknown as DesktopDriver;
-  const target = await desktop.launchApp(app, { ...options });
+  const { driverId: _id, driverOptions, ...common } = options;
+  void _id;
+  const target = await desktop.launchApp(app, { ...driverOptions, ...common });
   const tracker = secretTracker(observe?.(target.id));
   const onAction = tracker.observe;
   return {
