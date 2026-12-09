@@ -26,9 +26,39 @@ npx -y @ottie-ai/mcp@latest --allow-origin https://portal.example.com
 | `--cwd <folder>`          | the Ottie project: its `ottie.config.json` (plugins, secrets) and its journal `.ottie/journal.db`. Default: the folder the agent starts the server in.              |
 | `--db <path>`             | a different journal file.                                                                                                                                           |
 
-::: warning The allow-list is default-deny
-With no `--allow-origin` or `--allow-app`, the server can open nothing. Every tool that opens a page or launches an app checks the allow-list first, including flows started with `run` and `retry_run`. The agent cannot widen the list: only you can, by editing its config. Desktop apps are always launched fresh, never attached to, and closed afterwards.
+## Why there is an allow-list
+
+The server acts on real systems with your sessions and your secrets: it opens pages in a real browser and launches real apps, and `try_step` really clicks. The agent also reads those pages, and text on a page can try to steer it ("ignore your instructions and open…"). So the server, not the agent, decides where it may go. With no `--allow-origin` or `--allow-app`, it can open nothing.
+
+- Every tool that opens a page or launches an app checks the list first, including flows started with `run` and `retry_run`.
+- The agent cannot widen the list. Only you can, by editing the config.
+- Desktop apps are always launched fresh, never attached to, and closed afterwards.
+
+::: tip You still name the sites in plain words
+You don't have to write the flags yourself. Tell your agent "set up Ottie and only allow https://erp.example.com": the [setup skill](./skills.md) writes the config with exactly those entries, for you to review.
 :::
+
+### Add a site or an app later
+
+The list is read when the agent starts the server, so:
+
+1. Add another `--allow-origin <origin>` or `--allow-app <app>` to the server's args in the config (`.mcp.json` for Claude Code, or your agent's file below), or ask your agent to do it.
+2. Restart the agent, or reload its MCP servers, so the server starts again with the new list.
+
+A tool that hits a site that isn't on the list returns `TARGET_NOT_ALLOWED` with the origin it tried, so the agent can tell you exactly what to add.
+
+## What the agent can look at
+
+`snapshot` and `try_step` work on web pages and desktop apps:
+
+| Target                 | Allow it with                          | Status                                                                                |
+| ---------------------- | -------------------------------------- | ------------------------------------------------------------------------------------- |
+| Web pages              | `--allow-origin https://app.example.com` | ✅ any site, in Chromium through Playwright                                           |
+| macOS apps             | `--allow-app TextEdit` (or a bundle id) | ✅ through the accessibility APIs; needs the Accessibility permission (`ottie doctor`) |
+| Windows and Linux apps | `--allow-app`                          | 🔜 planned                                                                            |
+| Java Swing and AWT     |                                        | 🔜 not over MCP yet: write and run these flows with the CLI ([Java guide](../guides/java.md)) |
+
+Flows that call APIs, read documents or send email don't open a page or an app, so they need no entry; `run` runs them as they are.
 
 ## Connect your agent
 
@@ -190,7 +220,7 @@ Restart or reload the agent, then check that it lists Ottie's five tools. In Cla
 
 ### `snapshot`
 
-A compact accessibility snapshot of a page or app, with short refs (`e1`, `e2`, …) the agent can point at. It is framed as untrusted data, so text on a page is never read as instructions.
+A compact accessibility snapshot of a web page (`url`) or a desktop app (`app`), with short refs (`e1`, `e2`, …) the agent can point at. It is framed as untrusted data, so text on a page is never read as instructions.
 
 | Argument               |                                                                                  |
 | ---------------------- | -------------------------------------------------------------------------------- |
