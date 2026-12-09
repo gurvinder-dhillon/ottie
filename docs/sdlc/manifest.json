@@ -324,7 +324,7 @@
     {
       "id": "ADR-009",
       "title": "Function-Style Steps and Workflows",
-      "status": "Proposed",
+      "status": "Accepted",
       "path": "architecture/adr/ADR-009-function-style-steps.md"
     }
   ],

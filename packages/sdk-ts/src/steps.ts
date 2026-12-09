@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Function-style steps (#228, ADR-009 Proposed): `step(name, fn, options)` returns an ordinary async function, and the
+// Function-style steps (#228, ADR-009): `step(name, fn, options)` returns an ordinary async function, and the
 // current run is found through Node's AsyncLocalStorage instead of a threaded `ctx`. Every call goes through
 // `ctx.step`, so ADR-004 step semantics are exactly those of today's API.
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The Phase 0 exit flow (flow.ts) in the function style proposed by ADR-009 (#228): named steps as plain functions,
+// The Phase 0 exit flow (flow.ts) in the function style of ADR-009 (#228): named steps as plain functions,
 // no `ctx`. Same id, steps and guarantees; the exit tests run both files.
 
 import { desktop, secret, step, web, workflow, z } from "@ottie-ai/sdk";

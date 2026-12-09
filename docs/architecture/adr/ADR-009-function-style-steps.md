@@ -2,7 +2,7 @@
 title: "ADR-009: Function-Style Steps and Workflows"
 ---
 
-<Badge type="info" text="ADR-009" /> <Badge type="warning" text="Status: Proposed (2026-12-08)" /> <Badge type="info" text="Tier 2 · Append-Only Decision Record" /> <Badge type="info" text="Keeps ADR-004 semantics · Linked: #228" />
+<Badge type="info" text="ADR-009" /> <Badge type="tip" text="Status: Accepted (2026-12-08)" /> <Badge type="info" text="Tier 2 · Append-Only Decision Record" /> <Badge type="info" text="Keeps ADR-004 semantics · Linked: #228" />
 
 # ADR-009: Function-Style Steps and Workflows
 
@@ -241,3 +241,17 @@ def hybrid_invoice(data):
 - The SDK gains a small module (`steps.ts`) and no dependencies. Library mode's `web`, `desktop` and `secrets` become context-aware, which needs a line in their docs.
 - There are two equivalent styles to document until the templates and skills move. Mixing them is supported and tested.
 - `AsyncLocalStorage` context is lost through callback APIs that do not propagate async context (rare in modern Node). A step called there fails loudly with `NotInWorkflowError`; it never acts outside the journal.
+
+## 10. Acceptance (2026-12-08)
+
+The maintainer accepted this decision on 2026-12-08, on two conditions: it must not change Ottie's core primitives, and it must make flows easier to read. Here is how the merged change meets each one:
+
+- **Core primitives are unchanged.** Nothing changes in `@ottie-ai/protocol`, `@ottie-ai/core` or `@ottie-ai/journal`. The change is additive and stays inside `@ottie-ai/sdk`:
+  - `steps.ts` is new and calls `ctx.step` with nothing extra.
+  - `workflow()` gains overloads, and `workflow({ run(ctx) })` keeps working as before.
+  - `runtime.ts` places the run in `AsyncLocalStorage`.
+  - Library mode's `web`, `desktop` and `secrets` use the current run's drivers and secrets when called inside a run.
+  - Section 3 still holds. The ADR-004 crash test and the Phase 0 exit suite pass on both styles (section 5).
+- **Flows read better.** Compare the two versions in section 2: the workflow reads as a short script, and `ctx` goes from 8 uses to none.
+
+The follow-ups in section 7 can now start. Each one is tracked as its own issue.
