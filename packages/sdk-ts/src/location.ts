@@ -7,8 +7,12 @@ import { fileURLToPath } from "node:url";
 
 const FRAME = /\(?((?:file:\/\/)?\/?[^\s()]+?):(\d+):(\d+)\)?$/;
 
+/**
+ * A frame's file as a path. A module imported with a query (the CLI's `?v=` cache key) keeps it in the frame: a
+ * `file://` URL drops it when converted, and a plain path (as Vite's module runner reports frames) drops it here.
+ */
 function toPath(file: string): string {
-  return file.startsWith("file://") ? fileURLToPath(file) : file;
+  return file.startsWith("file://") ? fileURLToPath(file) : file.replace(/[?#].*$/, "");
 }
 
 /**
