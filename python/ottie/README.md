@@ -5,31 +5,45 @@ The Ottie Python SDK (PH1-T01): write durable automation flows in Python, and ru
 - **The flow's code runs in Python:** step bodies, checks and post-conditions, so pytest, Pydantic and pandas work natively.
 - **The kernel journals every step (ADR-004):** a run survives a crash and never repeats a completed step.
 - **The kernel drives pages and apps:** web through Playwright, desktop through agent-desktop.
-- **Secrets stay in the kernel:** a flow passes `secrets.ref(name)`, the driver types the value, and no secret value ever reaches this process.
+- **Secrets stay in the kernel:** a flow passes `secret(name)`, the driver types the value, and no secret value ever reaches this process.
 
 ```python
-from ottie import Runtime, secrets, workflow
+from ottie import Runtime, secret, step, web, workflow
 
 
-@workflow(id="finance.submit-invoice", version="1.0.0")
-def submit_invoice(ctx, invoice):
-    page = ctx.web.open(invoice["portal"])
+@step("submit", retry="never")  # state-changing: if interrupted, pause for a person instead of submitting twice
+def submit(page, invoice):
+    page.locator("id=invoice-number").fill(invoice["number"])
+    page.locator("id=api-secret").fill(secret("PORTAL_API_SECRET"))
+    page.locator("role=button[name='Submit Invoice']").click()
+    status = page.locator("id=submission-status")
+    status.wait_for(has_text=invoice["number"])
+    return status.text_content()
 
-    def submit(_step):
-        page.locator("id=invoice-number").fill(invoice["number"])
-        page.locator("id=api-secret").fill(secrets.ref("PORTAL_API_SECRET"))
-        page.locator("role=button[name='Submit Invoice']").click()
-        status = page.locator("id=submission-status")
-        status.wait_for(has_text=invoice["number"])
-        return status.text_content()
 
-    return ctx.step("submit", submit, retry="never")
+@workflow("finance.submit-invoice", version="1.0.0")
+def submit_invoice(invoice):
+    return submit(web.open(invoice["portal"]), invoice)
 
 
 with Runtime(project="acme-finance", cwd="path/to/project") as runtime:
     outcome = runtime.run(submit_invoice, {"portal": "https://portal.example", "number": "INV-1"}, run_id="inv-1")
     print(outcome)  # Completed, Paused or Failed; run it again with the same run_id to resume
 ```
+
+## Steps and workflows
+
+The function style follows [ADR-009](../../docs/architecture/adr/ADR-009-function-style-steps.md):
+
+- **`@step(name, *, read_only, retry, idempotency_key, check, post_condition, key)`:** each call of the function is one journaled step of the current run, which the step finds in a `contextvars.ContextVar` that `Runtime.run` and `AsyncRuntime.run` set. It behaves exactly like `ctx.step`.
+- **Options receive the arguments:** every option that is a function receives the step's arguments (`check(page, invoice)`, `post_condition(result, page, invoice)`).
+- **Repeated calls:** a step called more than once in a run needs `key=` (journaled as `<name>:<key>`).
+- **Outside a run:** calling a step raises `NotInWorkflowError`, naming the step.
+- **`@workflow("id", version=..., input=..., description=...)`:** the function takes only the input. Without a schema, a run with no input passes `None`.
+- **Run-aware helpers:** `web.open`, `desktop.launch` and `secret(name)` use the run inside a workflow, and library mode outside one.
+- **Escape hatches:** `flow_context()` returns the run's context (for `run_id` and `ai`), and `step_context()` the running step's (for `idempotency_key`).
+
+The earlier form keeps working, and the two mix in one flow: `@workflow(id="...")` with `def flow(ctx, data)`, and `ctx.step("name", body, check=...)` inside it.
 
 ## Healing
 
@@ -44,7 +58,7 @@ The Phase 1 exit suite runs the same mutated pages through both SDKs, and checks
 
 ## AI steps
 
-`ctx.ai.extract` and `ctx.ai.classify` make one model call each, through the project's model provider (`@ottie-ai/llm-ai-sdk`, or `@ottie-ai/llm-agent-cli` for local development). The answer is validated with Pydantic:
+`ctx.ai.extract` and `ctx.ai.classify` (in the function style, `flow_context().ai`) make one model call each, through the project's model provider (`@ottie-ai/llm-ai-sdk`, or `@ottie-ai/llm-agent-cli` for local development). The answer is validated with Pydantic:
 
 ```python
 class Invoice(BaseModel):
@@ -68,43 +82,43 @@ See the guide [AI steps and model providers](../../docs/guides/ai-steps.md).
 Drive one page or app from any Python code, with no runtime, journal or project. Each one gets a private kernel, which stops when you leave the `with` block:
 
 ```python
-from ottie import secrets, web
+from ottie import secret, web
 
 with web.open("https://portal.example/invoices/new") as page:
-    page.locator("id=api-secret").fill(secrets.ref("PORTAL_API_SECRET"))
+    page.locator("id=api-secret").fill(secret("PORTAL_API_SECRET"))
     page.locator("role=button[name='Submit Invoice']").click()
 ```
 
-`desktop.launch(app)` works the same way, and `web.open_async` and `desktop.launch_async` are the asyncio versions. Nothing is journaled, so use `workflow` and `Runtime` when a call must survive a crash. For a UiPath example (Invoke Python Method or Invoke Process), see `examples/submit_invoice.py` and the guide "Use Ottie as a library, and from UiPath".
+`desktop.launch(app)` works the same way, and `web.open_async` and `desktop.launch_async` are the asyncio versions. Nothing is journaled, so use `workflow` and `Runtime` when a call must survive a crash. Inside a running workflow, the same `web.open` and `desktop.launch` open the page or app in the run instead. For a UiPath example (Invoke Python Method or Invoke Process), see `examples/submit_invoice.py` and the guide "Use Ottie as a library, and from UiPath".
 
 ## Async
 
-The same flows run on asyncio with `AsyncRuntime`. Flows and step bodies are `async def`, and actions are awaited:
+The same flows run on asyncio with `AsyncRuntime`. Flows and steps are `async def`, and step calls and actions are awaited:
 
 ```python
-from ottie import AsyncRuntime, workflow
+from ottie import AsyncRuntime, step, web, workflow
 
 
-@workflow(id="finance.submit-invoice")
-async def submit_invoice(ctx, invoice):
-    page = await ctx.web.open(invoice["portal"])
+@step("submit", retry="never")
+async def submit(page, invoice):
+    await page.locator("id=invoice-number").fill(invoice["number"])
+    return await page.locator("id=submission-status").text_content()
 
-    async def submit(_step):
-        await page.locator("id=invoice-number").fill(invoice["number"])
-        return await page.locator("id=submission-status").text_content()
 
-    return await ctx.step("submit", submit, retry="never")
+@workflow("finance.submit-invoice")
+async def submit_invoice(invoice):
+    return await submit(await web.open(invoice["portal"]), invoice)
 
 
 async with AsyncRuntime(project="acme-finance") as runtime:
     outcome = await runtime.run(submit_invoice, {"portal": url, "number": "INV-1"}, run_id="inv-1")
 ```
 
-Both APIs share one run loop: it is written once, and `Runtime` drives it without an event loop. Async code passed to `Runtime` is refused with a clear message.
+Each run keeps its own context, so runs awaited side by side (`asyncio.gather`) never see each other's steps. Both APIs share one run loop: it is written once, and `Runtime` drives it without an event loop. Async code passed to `Runtime` is refused with a clear message.
 
 ## Inputs and protocol models
 
-- **Inputs:** `@workflow(input=MyModel)` validates and normalises the input with a Pydantic model, then journals it as JSON. Invalid input raises `InputValidationError` before anything is journaled.
+- **Inputs:** `@workflow("my.flow", input=MyModel)` validates and normalises the input with a Pydantic model, then journals it as JSON. Invalid input raises `InputValidationError` before anything is journaled.
 - **Protocol models:** `RunEvent`, `RunIdentity`, `ActionRequest` and the kernel's replies are Pydantic models **generated from the protocol's JSON Schemas** (`src/ottie/_protocol.py`), so they cannot drift from the TypeScript contracts.
 - **JSON values stay exact:** step results and inputs are plain Python values (an integer stays an integer).
 
@@ -138,7 +152,7 @@ If neither is found, `Runtime()`, `web.open()` and `desktop.launch()` raise `Ker
 Done so far:
 
 - the sync and async APIs;
-- runs and steps;
+- runs and steps, including function-style `@step` and `@workflow` (ADR-009);
 - web and desktop targets, locators and secret references;
 - Pydantic inputs, and protocol models generated from the JSON Schemas;
 - library mode;
