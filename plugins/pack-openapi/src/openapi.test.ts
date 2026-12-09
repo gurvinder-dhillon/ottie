@@ -558,5 +558,6 @@ describe("@ottie-ai/pack-openapi (PH1-T12)", () => {
     } finally {
       await kernel.dispose();
     }
-  });
+    // A full TypeScript type-check of the generated module: about 0.4 s on a Mac, over 6 s on a CI runner (#236).
+  }, 60_000);
 });
