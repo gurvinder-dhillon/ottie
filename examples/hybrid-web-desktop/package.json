@@ -15,7 +15,8 @@
   "devDependencies": {
     "ottie": "workspace:*",
     "@ottie-ai/protocol": "workspace:*",
-    "@ottie-ai/provider-tck": "workspace:*"
+    "@ottie-ai/provider-tck": "workspace:*",
+    "@ottie-ai/trace": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

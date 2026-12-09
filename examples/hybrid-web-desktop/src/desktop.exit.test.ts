@@ -6,12 +6,19 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runCli } from "ottie";
 import { createRuntime } from "@ottie-ai/sdk";
-import { hybridInvoice } from "./flow.js";
+import * as objectStyle from "./flow.js";
+import * as functionStyle from "./flow-steps.js";
 import { createExitKernel } from "./kernel.js";
 
 // Phase 0 exit check: "Hybrid flow (web fixture → macOS fixture app) runs green on macOS in a local run."
 // Runs only on macOS, with the Accessibility permission granted (AGENTS.md §7: it acts only on the fixture app it
 // launches, closes it, and saves screenshots of nothing but the windows Ottie launched).
+// Every check runs twice: on flow.ts (today's API) and on flow-steps.ts (the function style, #228).
+
+const FLOWS = [
+  { style: "workflow({ run(ctx) })", file: "flow", hybridInvoice: objectStyle.hybridInvoice },
+  { style: "step() + workflow(id, fn)", file: "flow-steps", hybridInvoice: functionStyle.hybridInvoice },
+] as const;
 
 interface Fixture {
   url: string;
@@ -63,8 +70,12 @@ describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → mac
     if (work) rmSync(work, { recursive: true, force: true });
   });
 
-  it("submits on the web fixture, enters the confirmation in the macOS fixture app, and closes the app", async () => {
-    const { kernel, web, desktop } = await createExitKernel({ journal: join(work, "hybrid.db"), secret: SECRET, desktop: true });
+  for (const { style, file, hybridInvoice } of FLOWS) {
+  const tag = file === "flow" ? "" : "-FN";
+  const shot = (name: string) => (file === "flow" ? name : name.replace(/\.png$/, `-${file}.png`));
+
+  it(`submits on the web fixture, enters the confirmation in the macOS fixture app, and closes the app (${style})`, async () => {
+    const { kernel, web, desktop } = await createExitKernel({ journal: join(work, `hybrid-${file}.db`), secret: SECRET, desktop: true });
     if (!desktop) throw new Error("the desktop driver is required on macOS");
     const permissions = await desktop.getPermissions();
     expect(permissions.accessibility, "grant Accessibility to the terminal or app running this test").toBe("granted");
@@ -83,13 +94,13 @@ describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → mac
     };
     const closePage = web.closePage.bind(web);
     web.closePage = async (id) => {
-      await keep("web-portal-final.png", web.captureScreenshot && (() => web.captureScreenshot?.(id) as Promise<Uint8Array>));
+      await keep(shot("web-portal-final.png"), web.captureScreenshot && (() => web.captureScreenshot?.(id) as Promise<Uint8Array>));
       return closePage(id);
     };
     const closeApp = desktop.closeApp.bind(desktop);
     desktop.closeApp = async (id, options) => {
       await keep(
-        "macos-fixture-final.png",
+        shot("macos-fixture-final.png"),
         desktop.captureScreenshot && (() => desktop.captureScreenshot?.(id) as Promise<Uint8Array>),
       );
       return closeApp(id, options);
@@ -99,24 +110,24 @@ describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → mac
       const runtime = createRuntime({ kernel, project: "phase0-exit", environment: "macos-local" });
       const outcome = await runtime.run(
         hybridInvoice,
-        { portal: fixture.url, invoice: "INV-HYBRID-1", amount: 450, desktop: true, desktopApp: app.bundleId },
-        { runId: "hybrid-1", trigger: { kind: "test" } },
+        { portal: fixture.url, invoice: `INV-HYBRID-1${tag}`, amount: 450, desktop: true, desktopApp: app.bundleId },
+        { runId: `hybrid-1${tag}`, trigger: { kind: "test" } },
       );
       expect(outcome, JSON.stringify(outcome)).toMatchObject({
         status: "completed",
         result: {
-          portal: expect.stringContaining("INV-HYBRID-1"),
-          desktop: expect.stringContaining("Submitted: INV-HYBRID-1"),
+          portal: expect.stringContaining(`INV-HYBRID-1${tag}`),
+          desktop: expect.stringContaining(`Submitted: INV-HYBRID-1${tag}`),
         },
       });
-      expect(fixture.submissions.filter((s) => s.invoiceNumber === "INV-HYBRID-1")).toHaveLength(1);
-      const summary = await runtime.eventSummary("hybrid-1");
+      expect(fixture.submissions.filter((s) => s.invoiceNumber === `INV-HYBRID-1${tag}`)).toHaveLength(1);
+      const summary = await runtime.eventSummary(`hybrid-1${tag}`);
       expect(summary).toMatchObject({ model_calls: 0, steps_failed: 0 });
       expect(running(app.appName)).toBe(false); // the app the flow launched was closed
       await kernel.createDriverSecretResolver().resolve("PORTAL_API_SECRET");
       expect(kernel.masker.scanDirectory(work, [SECRET])).toEqual([]);
       if (evidence) {
-        writeFileSync(join(evidence, "hybrid-run.json"), JSON.stringify({ outcome, summary, shots }, null, 2));
+        writeFileSync(join(evidence, `hybrid-run-${file}.json`), JSON.stringify({ outcome, summary, shots }, null, 2));
         expect(kernel.masker.scanDirectory(evidence, [SECRET])).toEqual([]);
       }
     } finally {
@@ -125,8 +136,8 @@ describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → mac
     }
   }, 180_000);
 
-  it("runs the hybrid web -> macOS flow through `ottie run` with plugins loaded from ottie.config.json (PH0-T24)", async () => {
-    const cliDir = join(work, "cli-hybrid-project");
+  it(`runs the hybrid web -> macOS flow through \`ottie run\` with plugins loaded from ottie.config.json (PH0-T24, ${style})`, async () => {
+    const cliDir = join(work, `cli-hybrid-project-${file}`);
     mkdirSync(cliDir, { recursive: true });
     writeFileSync(
       join(cliDir, "ottie.config.json"),
@@ -142,7 +153,7 @@ describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → mac
       "utf8",
     );
 
-    const flowDist = resolve(here, "../dist/flow.js");
+    const flowDist = resolve(here, `../dist/${file}.js`);
     const stdout: string[] = [];
     const stderr: string[] = [];
     const prevSecret = process.env["PORTAL_API_SECRET"];
@@ -155,11 +166,11 @@ describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → mac
           "--export",
           "hybridInvoice",
           "--run-id",
-          "exit-cli-hybrid-1",
+          `exit-cli-hybrid-1${tag}`,
           "--input",
           JSON.stringify({
             portal: fixture.url,
-            invoice: "INV-HYBRID-CLI-1",
+            invoice: `INV-HYBRID-CLI-1${tag}`,
             amount: 450,
             desktop: true,
             desktopApp: app.bundleId,
@@ -182,8 +193,8 @@ describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → mac
         status: "completed",
         model_calls: 0,
         result: {
-          portal: expect.stringContaining("INV-HYBRID-CLI-1"),
-          desktop: expect.stringContaining("Submitted: INV-HYBRID-CLI-1"),
+          portal: expect.stringContaining(`INV-HYBRID-CLI-1${tag}`),
+          desktop: expect.stringContaining(`Submitted: INV-HYBRID-CLI-1${tag}`),
         },
       });
       expect(stdout.join("\n")).not.toContain(SECRET);
@@ -193,4 +204,5 @@ describe.skipIf(process.platform !== "darwin")("Phase 0 exit: hybrid web → mac
       else process.env["PORTAL_API_SECRET"] = prevSecret;
     }
   }, 180_000);
+  }
 });

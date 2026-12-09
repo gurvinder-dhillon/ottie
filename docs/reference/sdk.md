@@ -90,6 +90,15 @@ for the built-in journal) and the drivers the flows use (Playwright for `ctx.web
 function createRuntime(options: RuntimeOptions): Runtime;
 ```
 
+### flowContext
+
+The running workflow's context: its `runId`, `ai`, `callFlow` and the rest of today's `ctx`. Most flows never need
+it; it is the escape hatch while the function-style API grows. Throws `NotInWorkflowError` outside a run.
+
+```ts
+function flowContext(): FlowContext;
+```
+
 ### loadConfiguredPlugins
 
 Loads plugins declared in `ottie.config.json` into `kernel`:
@@ -172,6 +181,39 @@ function resolveRunScope(
 };
 ```
 
+### secret
+
+A reference to the secret `name`, inside a workflow or in library mode: `secrets.ref(name)`, shorter (#228). The
+driver resolves it as it types; your code never sees the value.
+
+```ts
+function secret(name: string): SecretRef;
+```
+
+### step
+
+Defines a durable step as an ordinary async function. Each call is one journaled step (ADR-004): its result is
+recorded, and on resume a completed call returns the recorded result without running. State-changing steps should
+declare `check`, `idempotencyKey` or `retry: "never"`; without them an interrupted call pauses the run.
+
+The arguments are not journaled: on resume, a completed call returns its recorded result whatever it is passed.
+
+```ts
+function step<A extends readonly unknown[], T extends Json>(
+  name: string,
+  fn: (...args: A) => T | Promise<T>,
+  options?: StepFunctionOptions<A, NoInfer<Widen<T>>>,
+): Step<A, Widen<T>>;
+```
+
+### stepContext
+
+The running step's journal context (its `idempotencyKey`), for code inside a step body. Throws outside a step.
+
+```ts
+function stepContext(): StepContext;
+```
+
 ### targetName
 
 The target name of a selector (ADR-005 §2.2): its last segment's name, automation id or text, else the selector.
@@ -183,9 +225,23 @@ function targetName(selector: string): string;
 ### workflow
 
 Defines a flow with a Zod-typed input.
+Defines a flow as a function of its input (#228). Steps (`step()`), `web.open`, `desktop.launch` and `secret()`
+inside it find the run on their own, so the function takes no `ctx`.
 
 ```ts
 function workflow<I extends z.ZodType, O extends Json>(definition: WorkflowDefinition<I, O>): Workflow<I, O>;
+function workflow<I extends z.ZodType, O extends Json>(
+  id: string,
+  fn: (input: z.output<I>) => O | Promise<O>,
+  options: WorkflowOptions<I> & {
+    readonly input: I;
+  },
+): Workflow<I, O>;
+function workflow<In = Json, O extends Json = Json>(
+  id: string,
+  fn: (input: In) => O | Promise<O>,
+  options?: Omit<WorkflowOptions, "input">,
+): Workflow<z.ZodType<In>, O>;
 ```
 
 ## Classes
@@ -365,6 +421,17 @@ class ModelCallBudgetError extends Error {
   readonly step: string;
   readonly budget: number;
   constructor(step: string, budget: number);
+}
+```
+
+### NotInWorkflowError
+
+A flow-only call (a step, `flowContext()`) was made outside a running workflow.
+
+```ts
+class NotInWorkflowError extends Error {
+  readonly what: string;
+  constructor(what: string);
 }
 ```
 
@@ -868,6 +935,30 @@ interface RuntimeOptions {
 }
 ```
 
+### StepFunctionOptions
+
+Options for `step()`: today's `ctx.step` options, where each function also receives the step's arguments.
+
+```ts
+interface StepFunctionOptions<A extends readonly unknown[], T> {
+  /** The step only reads: it may run again after an interruption. */
+  readonly readOnly?: boolean;
+  /** Pause for a person if the step is interrupted, even when a check or key exists. Use for payments. */
+  readonly retry?: "never";
+  /** The target deduplicates on this key, so the step may run again. A function receives the step's arguments. */
+  readonly idempotencyKey?: string | ((...args: A) => string);
+  /** Read-only probe run before a retry: a value means "already done, with this result"; undefined means "run it". */
+  readonly check?: (...args: A) => T | undefined | Promise<T | undefined>;
+  /** What must be true after the step; if false, the step fails and is not journaled as done. */
+  readonly postCondition?: (result: T, ...args: A) => boolean | Promise<boolean>;
+  /**
+   * Tells repeated calls of this step in one run apart: the call is journaled as `<name>:<key>`. Needed when a step
+   * runs more than once in a run (in a loop, say); the key must be the same on every resume, e.g. an invoice number.
+   */
+  readonly key?: (...args: A) => string;
+}
+```
+
 ### TargetScreenshotOptions
 
 Options for `screenshot()` on a page or app (PH1-T07).
@@ -962,6 +1053,20 @@ interface WorkflowDefinition<I extends z.ZodType, O extends Json> {
 }
 ```
 
+### WorkflowOptions
+
+Options for the function form, `workflow(id, fn, options)` (#228). All optional.
+
+```ts
+interface WorkflowOptions<I extends z.ZodType = z.ZodType> {
+  /** The flow's version, recorded on every run (default `0.0.0`). */
+  readonly version?: string;
+  readonly description?: string;
+  /** Zod schema for the input, validated before the run starts. Without one, any JSON input is accepted as is. */
+  readonly input?: I;
+}
+```
+
 ## Types
 
 ### AiStepKind
@@ -1000,6 +1105,17 @@ A plugin entry in `ottie.config.json`:
 
 ```ts
 type OttiePluginSpec = string | PackagePluginConfigEntry | PluginConfigEntry;
+```
+
+### Step
+
+A durable step: call it like the function it wraps, from inside a running workflow.
+
+```ts
+type Step<A extends readonly unknown[], T> = ((...args: A) => Promise<T>) & {
+  /** The step's journal name. */
+  readonly stepName: string;
+};
 ```
 
 ### Widen

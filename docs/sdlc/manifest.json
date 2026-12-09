@@ -63,7 +63,8 @@
       "architecture/adr/ADR-005-lockfile-format.md",
       "architecture/adr/ADR-006-replaceable-services.md",
       "architecture/adr/ADR-007-scale-out-and-operations.md",
-      "architecture/adr/ADR-008-rename-to-ottie.md"
+      "architecture/adr/ADR-008-rename-to-ottie.md",
+      "architecture/adr/ADR-009-function-style-steps.md"
     ],
     "sdlc": [
       "sdlc/index.md",
@@ -319,6 +320,12 @@
       "title": "Rename the Project to Ottie",
       "status": "Proposed",
       "path": "architecture/adr/ADR-008-rename-to-ottie.md"
+    },
+    {
+      "id": "ADR-009",
+      "title": "Function-Style Steps and Workflows",
+      "status": "Accepted",
+      "path": "architecture/adr/ADR-009-function-style-steps.md"
     }
   ],
   "requirements": []
