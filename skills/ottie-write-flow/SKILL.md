@@ -10,7 +10,7 @@ metadata:
 
 # Write an Ottie flow
 
-An Ottie flow is plain code: a `workflow()` with a typed input and a `run` function made of durable steps. Ottie runs it deterministically, with no model calls, and journals every step so a resumed run never repeats one. Your job is to write that code from what is really on the screen, prove it runs, and leave it reviewable.
+An Ottie flow is plain code: named, durable steps (`step()`) called from a `workflow()` that reads like a short script. Ottie runs it deterministically, with no model calls, and journals every step so a resumed run never repeats one. Your job is to write that code from what is really on the screen, prove it runs, and leave it reviewable.
 
 ## Before you start
 
@@ -44,49 +44,62 @@ ottie fix <run-id> --flow flows/my-flow.ts --json     # if it failed: what broke
 TypeScript (Node.js runs `.ts` files directly; no build step):
 
 ```ts
-import { workflow, z } from "@ottie-ai/sdk";
+import { secret, step, web, workflow, z } from "@ottie-ai/sdk";
+import type { WebPage } from "@ottie-ai/sdk";
 
-export default workflow({
-  id: "finance.submit-invoice", // stable: runs and lockfiles are keyed by it
-  input: z.object({ portal: z.string().url(), invoice: z.string().min(1), amount: z.number().positive() }),
-  async run(ctx, input) {
-    const page = await ctx.web.open(input.portal);
-    return ctx.step(
-      "submit",
-      async () => {
-        await page.locator("id=invoice-number").fill(input.invoice);
-        await page.locator("id=amount").fill(input.amount.toFixed(2));
-        await page.locator("id=api-key").fill(ctx.secrets.ref("PORTAL_API_KEY"));
-        await page.locator("role=button[name='Submit invoice']").click();
-        await page.locator("id=status").waitFor({ hasText: input.invoice });
-        return page.locator("id=status").textContent();
-      },
-      { retry: "never", postCondition: (status) => status.includes(input.invoice) },
-    );
+const Input = z.object({ portal: z.string().url(), invoice: z.string().min(1), amount: z.number().positive() });
+type Input = z.output<typeof Input>;
+
+// A step is named after what it does, and its protection sits next to it.
+const submitInvoice = step(
+  "submit-invoice",
+  async (page: WebPage, input: Input) => {
+    await page.locator("id=invoice-number").fill(input.invoice);
+    await page.locator("id=amount").fill(input.amount.toFixed(2));
+    await page.locator("id=api-key").fill(secret("PORTAL_API_KEY"));
+    await page.locator("role=button[name='Submit invoice']").click();
+    await page.locator("id=status").waitFor({ hasText: input.invoice });
+    return page.locator("id=status").textContent();
   },
-});
+  { retry: "never", postCondition: (status, _page, input) => status.includes(input.invoice) },
+);
+
+export default workflow(
+  "finance.submit-invoice", // stable: runs and lockfiles are keyed by it
+  async (input) => {
+    const page = await web.open(input.portal);
+    return submitInvoice(page, input);
+  },
+  { input: Input },
+);
 ```
+
+- **`step(name, fn, options)`** returns an ordinary async function; each call is one journaled step. Every function option (`check`, `idempotencyKey`, `postCondition`, `key`) receives the step's arguments (`postCondition` gets the result first).
+- **`web.open`, `desktop.launch` and `secret()`** find the running workflow on their own, so the workflow function takes only its input. `flowContext()` gives the run's `ctx` when you need `ai`, `callFlow` or `runId`.
+- The older form, `workflow({ id, input, run(ctx, input) })` with `ctx.step("name", fn, options)`, is equivalent and mixes with this one. Keep it when you edit a flow already written that way; write new flows in the form above.
 
 Rules that make a flow correct, not just working:
 
-- **Every state change is in a `ctx.step`, and declares how it may be retried.** Pick one:
+- **Every state change is in a step, and declares how it may be retried.** Pick one:
   - `readOnly: true` for steps that only read;
-  - `idempotencyKey` when the target deduplicates;
-  - `check: async () => …` for a read-only probe that returns the result when the work is already done;
+  - `idempotencyKey: (invoice) => …` when the target deduplicates;
+  - `check: async (page, input) => …` for a read-only probe that returns the result when the work is already done;
   - `retry: "never"` for payments, submissions and anything that must not happen twice: an interrupted step pauses for a person.
 
   Without one of these, an interrupted step pauses instead of repeating.
 
+- **Name each step after what it does** (`"read-order"`, `"create-invoice"`, not `"step-1"` or `"submit"` for everything). The name is the step's identity in the journal, traces and lockfile: keep it stable once the flow has run.
+- **A step called more than once in a run needs a `key`** that tells the calls apart and is the same on every resume, e.g. `step("pay-invoice", fn, { key: (invoice) => invoice.id })`. Never a loop index or a timestamp. Without a key, the second call fails.
 - **Add a `postCondition`** saying what must be true afterwards. It is also what lets Ottie heal a broken selector: a heal is used only in a step whose post-condition holds.
 - **Step results must be JSON** (strings, numbers, booleans, arrays, plain objects). They are journaled.
-- **Secrets are references:** `ctx.secrets.ref("NAME")`, passed straight to `fill` or `type`. Never read a secret's value, put one in code, inputs, logs or test fixtures, or ask the user to paste one into the chat. With `@ottie-ai/secrets-env` the value comes from the environment variable of that name.
+- **Secrets are references:** `secret("NAME")` (or `ctx.secrets.ref("NAME")`), passed straight to `fill` or `type`. Never read a secret's value, put one in code, inputs, logs or test fixtures, or ask the user to paste one into the chat. With `@ottie-ai/secrets-env` the value comes from the environment variable of that name.
 - **Locators auto-wait and are strict:** an action waits for exactly one match, or fails with `ActionFailedError`. Use `nth()`, `first()` or a `>>` chain when there are several.
 - **No sleeps.** Wait for a state: `waitFor({ hasText })`, `waitFor({ state: "hidden" })`.
-- **Keep model calls out of the happy path.** Use `ctx.ai.extract` or `ctx.ai.classify` only for judgement (reading a free-form email, routing a document), never to find a button.
+- **Keep model calls out of the happy path.** Use `flowContext().ai.extract` or `.classify` only for judgement (reading a free-form email, routing a document), never to find a button.
 
 Selectors, best first: `id=…`, `role=button[name='…']`, `name=…` (accessible name), `text=…`, then a `>>` chain. They work the same on web pages and desktop apps. See [references/selectors.md](references/selectors.md).
 
-More patterns (desktop apps, several steps, child flows, AI steps, tests): [references/typescript.md](references/typescript.md). Python flows: [references/python.md](references/python.md).
+More patterns (desktop apps, several steps, loops, child flows, AI steps, tests): [references/typescript.md](references/typescript.md). Python flows: [references/python.md](references/python.md).
 
 ## Finish
 

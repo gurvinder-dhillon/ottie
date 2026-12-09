@@ -14,39 +14,44 @@ export interface InitResult {
 }
 
 /** A real flow on the SDK: opens the bundled demo page, fills it (a secret included), submits once. */
-const SUBMIT_INVOICE_FLOW = `import { workflow, z } from "@ottie-ai/sdk";
+const SUBMIT_INVOICE_FLOW = `import { secret, step, web, workflow, z } from "@ottie-ai/sdk";
+import type { WebPage } from "@ottie-ai/sdk";
 
 // The demo portal that ships with this project, so the example runs offline. Pass "portal" for a real one.
 const DEMO_PORTAL = new URL("../demo/invoice.html", import.meta.url).href;
 
-export default workflow({
-  id: "demo.submit-invoice",
-  description: "Enters an invoice in the portal and returns the confirmation.",
-  input: z.object({
-    invoice: z.string().min(1),
-    amount: z.number().positive(),
-    portal: z.string().url().default(DEMO_PORTAL),
-  }),
-  async run(ctx, input) {
-    const page = await ctx.web.open(input.portal);
-
-    // A durable step: its result is journaled. If the run is interrupted, running it again returns the journaled
-    // result instead of submitting twice; retry: "never" pauses for a person if it was cut off mid-way.
-    return ctx.step(
-      "submit",
-      async () => {
-        await page.locator("id=invoice-number").fill(input.invoice);
-        await page.locator("id=amount").fill(input.amount.toFixed(2));
-        // The secret's value never appears in this code, the journal, logs or traces: the driver types it.
-        await page.locator("id=api-key").fill(ctx.secrets.ref("PORTAL_API_KEY"));
-        await page.locator("role=button[name='Submit invoice']").click();
-        await page.locator("id=status").waitFor({ hasText: input.invoice });
-        return page.locator("id=status").textContent();
-      },
-      { retry: "never", postCondition: (status) => status.includes(input.invoice) },
-    );
-  },
+const Input = z.object({
+  invoice: z.string().min(1),
+  amount: z.number().positive(),
+  portal: z.string().url().default(DEMO_PORTAL),
 });
+type Input = z.output<typeof Input>;
+
+// A durable step, named after what it does: its result is journaled. If the run is interrupted, running it again
+// returns the journaled result instead of submitting twice; retry: "never" pauses for a person if it was cut off
+// mid-way, and the post-condition says what must be true afterwards.
+const submitInvoice = step(
+  "submit-invoice",
+  async (page: WebPage, input: Input) => {
+    await page.locator("id=invoice-number").fill(input.invoice);
+    await page.locator("id=amount").fill(input.amount.toFixed(2));
+    // The secret's value never appears in this code, the journal, logs or traces: the driver types it.
+    await page.locator("id=api-key").fill(secret("PORTAL_API_KEY"));
+    await page.locator("role=button[name='Submit invoice']").click();
+    await page.locator("id=status").waitFor({ hasText: input.invoice });
+    return page.locator("id=status").textContent();
+  },
+  { retry: "never", postCondition: (status, _page, input) => status.includes(input.invoice) },
+);
+
+export default workflow(
+  "demo.submit-invoice",
+  async (input) => {
+    const page = await web.open(input.portal);
+    return submitInvoice(page, input);
+  },
+  { description: "Enters an invoice in the portal and returns the confirmation.", input: Input },
+);
 `;
 
 const SUBMIT_INVOICE_TEST = `import assert from "node:assert/strict";
@@ -124,7 +129,7 @@ function projectReadme(name: string): string {
     "npm test",
     fence,
     "",
-    "- `flows/`: your automations. Each is a `workflow()` with typed input and durable steps.",
+    "- `flows/`: your automations. Each is a `workflow()` made of named, durable `step()`s.",
     "- `ottie.config.json`: the plugins (drivers, secrets) your flows run with.",
     "- `.ottie/`: the local journal of runs (not committed). `ottie runs` lists them; `ottie run … --trace` records a trace.",
     "",
@@ -179,50 +184,39 @@ function buildFiles(projectName: string): Record<string, string> {
       null,
       2,
     )}\n`,
-    "flows/hello.mjs": `// Example Ottie workflow (run with \`ottie run flows/hello.mjs\`).
-export default {
-  id: "example.hello",
-  description: "Greets a name inside a durable step.",
-  input: {
-    safeParse(raw) {
-      const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-      const name = typeof obj.name === "string" && obj.name.trim().length > 0 ? obj.name.trim() : "World";
-      return { success: true, data: { name } };
-    },
+    "flows/hello.mjs": `// The smallest Ottie flow, with no browser (run with \`ottie run flows/hello.mjs\`).
+import { step, workflow } from "@ottie-ai/sdk";
+
+// A durable step that only reads: its result is journaled, and it may run again after an interruption.
+const greet = step("greet", (name) => ({ greeting: \`Hello, \${name}!\` }), { readOnly: true });
+
+export default workflow(
+  "example.hello",
+  async (input) => {
+    const name = typeof input?.name === "string" && input.name.trim() ? input.name.trim() : "World";
+    return greet(name);
   },
-  async run(ctx, input) {
-    return ctx.step(
-      "greet",
-      () => ({
-        greeting: \`Hello, \${input.name}!\`,
-      }),
-      { readOnly: true },
-    );
-  },
-};
+  { description: "Greets a name inside a durable step." },
+);
 `,
     "test/hello.test.mjs": `import assert from "node:assert/strict";
 import test from "node:test";
+import { createLocalRuntime, newRunId } from "@ottie-ai/sdk";
 import helloFlow from "../flows/hello.mjs";
 
-test("hello workflow validates input and executes its durable step", async () => {
-  const parsed = helloFlow.input.safeParse({ name: "Ottie" });
-  assert.equal(parsed.success, true);
-
-  const steps = [];
-  const result = await helloFlow.run(
-    {
-      runId: "test-run-1",
-      async step(name, body) {
-        steps.push(name);
-        return body({ attempt: 1 });
-      },
-    },
-    parsed.data,
-  );
-
-  assert.deepEqual(steps, ["greet"]);
-  assert.deepEqual(result, { greeting: "Hello, Ottie!" });
+test("hello workflow runs its durable step, and a replay returns the journaled result", async () => {
+  // No ottie.config.json plugins: this flow needs no browser.
+  const runtime = await createLocalRuntime({ journal: ".ottie/test-hello.db", config: false });
+  try {
+    const runId = newRunId();
+    const outcome = await runtime.run(helloFlow, { name: "Ottie" }, { runId });
+    assert.equal(outcome.status, "completed");
+    assert.deepEqual(outcome.status === "completed" && outcome.result, { greeting: "Hello, Ottie!" });
+    const again = await runtime.run(helloFlow, { name: "Ottie" }, { runId });
+    assert.equal(again.status === "completed" && again.resumed, true);
+  } finally {
+    await runtime.dispose();
+  }
 });
 `,
     ".gitignore": `node_modules/\n.ottie/\n`,

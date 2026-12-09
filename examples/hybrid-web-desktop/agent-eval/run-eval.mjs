@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
 // Phase 0 agent eval (PH0-T18): a fresh Claude Code session writes the hybrid flow through Ottie's authoring
-// MCP server from the one-paragraph prompt in prompt.md. Then this script checks the flow it wrote by running it
+// MCP server from the one-paragraph prompt in prompt.md, with the `ottie-write-flow` skill installed in its project
+// (ADR-009 §7: re-run on the skill before it switches styles). Then this script checks the flow it wrote by running it
 // through `ottie run` twice, and saves the evidence in agent-eval/evidence/.
 //
 //   pnpm --filter hybrid-web-desktop build && node examples/hybrid-web-desktop/agent-eval/run-eval.mjs
@@ -9,7 +10,8 @@
 // macOS only (the desktop half drives the fixture app), local only (it uses the developer's Claude Code login).
 // Isolation:
 // - the session runs in a new folder outside the repository, so no CLAUDE.md or AGENTS.md reaches it;
-// - only Ottie's MCP server is loaded (--strict-mcp-config);
+// - only Ottie's MCP server is loaded (--strict-mcp-config), and only the ottie-write-flow skill (.claude/skills);
+// - the desktop lock (fixtures/macos-app/lock.mjs) is held while the fixture app may run;
 // - its tools are the three MCP tools plus reading and writing files; Bash, web access and subagents are denied;
 // - the MCP server's allow-list holds only the local web fixture and the fixture app (Threat Model T2).
 // The secret's value is given to the MCP server and the CLI through the environment; the agent never sees it.
@@ -28,6 +30,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { clearTimeout, setTimeout } from "node:timers";
+import { cpSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -42,6 +45,8 @@ if (process.platform !== "darwin") throw new Error("the agent eval drives the ma
 
 const { startWebFixtureServer } = await import(pathToFileURL(join(repo, "fixtures/web/server.mjs")).href);
 const { buildMacosFixtureApp } = await import(pathToFileURL(join(repo, "fixtures/macos-app/build.mjs")).href);
+const { acquireDesktopLock } = await import(pathToFileURL(join(repo, "fixtures/macos-app/lock.mjs")).href);
+const releaseDesktopLock = await acquireDesktopLock({ label: "agent-eval", timeoutMs: 30 * 60_000 });
 const fixture = await startWebFixtureServer();
 const app = buildMacosFixtureApp();
 const workspace = realpathSync(mkdtempSync(join(tmpdir(), "tw-agent-eval-")));
@@ -91,6 +96,10 @@ try {
     ),
   );
   writeFileSync(join(workspace, "package.json"), JSON.stringify({ name: "agent-eval", private: true, type: "module" }));
+  // The skill users install (`npx skills add`), as a project skill: what the agent learns the flow's shape from.
+  cpSync(join(repo, "skills", "ottie-write-flow"), join(workspace, ".claude", "skills", "ottie-write-flow"), {
+    recursive: true,
+  });
   const mcpConfig = join(workspace, ".mcp-eval.json");
   writeFileSync(
     mcpConfig,
@@ -137,6 +146,7 @@ try {
       "mcp__ottie__snapshot",
       "mcp__ottie__try_step",
       "mcp__ottie__run",
+      "Skill",
       "Read",
       "Glob",
       "Grep",
@@ -212,7 +222,7 @@ try {
   const checks = {
     flowWritten: authored.length > 0,
     // A reference by name (inline or through a constant), and never the value.
-    usesSecretReference: /secrets\.ref\(/.test(authored) && authored.includes("PORTAL_API_SECRET"),
+    usesSecretReference: /\bsecret\(|secrets\.ref\(/.test(authored) && authored.includes("PORTAL_API_SECRET"),
     // The strongest proof: the portal received the secret, which is in neither the flow nor the transcript.
     secretReachedPortal:
       runs.length === 2 &&
@@ -229,6 +239,12 @@ try {
     date: new Date().toISOString(),
     passed: Object.values(checks).every(Boolean),
     checks,
+    // Which style the agent wrote (both are valid; ADR-009): function-style `step()` or `ctx.step`.
+    style: {
+      functionSteps: /\bstep\(\s*["'`]/.test(authored),
+      ctxSteps: /\bctx\.step\(/.test(authored),
+      usedSkill: (toolCalls["Skill"] ?? 0) > 0 || /ottie-write-flow/.test(lines.join("\n")),
+    },
     promptSha256: createHash("sha256").update(template).digest("hex"),
     // The committed flow is sanitized like the transcript (the portal URL becomes <portal>), and hashed as committed.
     flowSha256: createHash("sha256").update(sanitize(authored)).digest("hex"),
@@ -256,4 +272,5 @@ try {
 } finally {
   await fixture.close();
   rmSync(workspace, { recursive: true, force: true });
+  await releaseDesktopLock();
 }

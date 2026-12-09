@@ -112,7 +112,7 @@ export class Locator {
     await this.act("click", this.engine.click(options));
   }
 
-  /** Replaces the element's value. Pass `ctx.secrets.ref(name)` for secrets: the driver injects the value. */
+  /** Replaces the element's value. Pass `secret(name)` (or `ctx.secrets.ref(name)`) for secrets: the driver injects the value. */
   async fill(value: TextOrSecret, options?: LocatorOptions): Promise<void> {
     await this.act("fill", this.engine.fill(value, options), isSecret(value));
   }

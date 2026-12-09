@@ -188,6 +188,8 @@ const check = (name, ok, detail) => {
 
 let fixture;
 const sessions = {};
+/** What the agent wrote, for the summary: which flow style (both are valid, ADR-009). */
+const notes = {};
 try {
   // 1. The registry, with the release's packages.
   mkdirSync(join(tmp, "tools"));
@@ -269,7 +271,15 @@ try {
   const flowFile = flows[0] && join(ws, "flows", flows[0]);
   const flowSource = flowFile ? readFileSync(flowFile, "utf8") : "";
   check("write: a new flow file", Boolean(flowFile), flows.join(","));
-  check("write: the secret is a reference", /secrets\.ref\(\s*["']PORTAL_API_SECRET["']\s*\)/.test(flowSource));
+  notes.flowStyle = {
+    functionSteps: /\bstep\(\s*["'`]/.test(flowSource),
+    ctxSteps: /\bctx\.step\(/.test(flowSource),
+  };
+  // `secret("NAME")` (function-style flows, ADR-009) or `ctx.secrets.ref("NAME")`.
+  check(
+    "write: the secret is a reference",
+    /\b(?:secret|secrets\.ref)\(\s*["']PORTAL_API_SECRET["']\s*\)/.test(flowSource),
+  );
   check(
     "write: state change protected (retry never, check or idempotency key)",
     /retry:\s*["']never["']|check:|idempotencyKey/.test(flowSource),
@@ -299,8 +309,14 @@ try {
   );
 
   // Our own run of the agent's flow, as a user would run it.
-  // The fields of the flow's input schema: the keys inside `input: z.object({ ... })`.
-  const schema = /input:\s*z\.object\(\{([\s\S]*?)\}\)/.exec(flowSource)?.[1] ?? "";
+  // The fields of the flow's input schema: the keys inside `input: z.object({ ... })`, or inside the schema constant
+  // that `input: Input` names (`const Input = z.object({ ... })`, the skill's function-style shape).
+  const inputName = /input:\s*([A-Za-z_$][\w$]*)\s*[,}\n]/.exec(flowSource)?.[1];
+  const schema =
+    (/input:\s*z\.object\(\{([\s\S]*?)\}\)/.exec(flowSource) ??
+      (inputName
+        ? new RegExp(`(?:const|let)\\s+${inputName}\\s*=\\s*z\\.object\\(\\{([\\s\\S]*?)\\}\\)`).exec(flowSource)
+        : null))?.[1] ?? "";
   const inputKeys = [...schema.matchAll(/(\w+):\s*z\./g)].map((m) => m[1]);
   const input = Object.fromEntries(
     inputKeys.filter((k) => !/portal|url/i.test(k)).map((k) => [k, /amount|total|sum/i.test(k) ? 42.5 : "INV-9001"]),
@@ -420,6 +436,7 @@ try {
       }
     })(),
     checks,
+    notes,
     sessions: Object.fromEntries(
       Object.entries(sessions).map(([name, s]) => [
         name,

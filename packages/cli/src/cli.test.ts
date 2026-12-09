@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,9 +12,17 @@ const here = dirname(fileURLToPath(import.meta.url));
 const cliBin = resolve(here, "../dist/bin.js");
 const dirs: string[] = [];
 
+const sdkDir = resolve(here, "../../sdk-ts");
+
+/**
+ * A temp folder whose projects resolve `@ottie-ai/sdk` to this checkout's SDK, as `npm install` would: the flows
+ * `ottie init` writes import it.
+ */
 function tempDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "tw-cli-test-"));
   dirs.push(dir);
+  mkdirSync(join(dir, "node_modules", "@ottie-ai"), { recursive: true });
+  symlinkSync(sdkDir, join(dir, "node_modules", "@ottie-ai", "sdk"), "dir");
   return dir;
 }
 

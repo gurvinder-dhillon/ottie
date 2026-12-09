@@ -30,26 +30,29 @@ The [skills](docs/agents/skills.md) teach the agent to install Ottie, connect Ot
 What you review is ordinary code:
 
 ```ts
-import { workflow, z } from "@ottie-ai/sdk";
+import { secret, step, web, workflow, z } from "@ottie-ai/sdk";
+import type { WebPage } from "@ottie-ai/sdk";
 
-export default workflow({
-  id: "finance.enter-invoice",
-  input: z.object({ invoice: z.string(), amount: z.number() }),
-  async run(ctx, input) {
-    const erp = await ctx.web.open("https://erp.example.com/invoices/new");
-    return ctx.step(
-      "enter-invoice",
-      async () => {
-        await erp.locator("id=invoice-number").fill(input.invoice);
-        await erp.locator("id=amount").fill(input.amount.toFixed(2));
-        await erp.locator("id=password").fill(ctx.secrets.ref("ERP_PASSWORD")); // a reference, never the value
-        await erp.locator("role=button[name='Post invoice']").click();
-        return erp.locator("id=status").textContent();
-      },
-      { retry: "never", postCondition: (status) => status.includes(input.invoice) }, // never posted twice
-    );
+const enterInvoice = step(
+  "enter-invoice",
+  async (erp: WebPage, invoice: string, amount: number) => {
+    await erp.locator("id=invoice-number").fill(invoice);
+    await erp.locator("id=amount").fill(amount.toFixed(2));
+    await erp.locator("id=password").fill(secret("ERP_PASSWORD")); // a reference, never the value
+    await erp.locator("role=button[name='Post invoice']").click();
+    return erp.locator("id=status").textContent();
   },
-});
+  { retry: "never", postCondition: (status, _erp, invoice) => status.includes(invoice) }, // never posted twice
+);
+
+export default workflow(
+  "finance.enter-invoice",
+  async (input) => {
+    const erp = await web.open("https://erp.example.com/invoices/new");
+    return enterInvoice(erp, input.invoice, input.amount);
+  },
+  { input: z.object({ invoice: z.string(), amount: z.number() }) },
+);
 ```
 
 ```bash

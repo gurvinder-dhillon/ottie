@@ -23,31 +23,31 @@ npm install @ottie-ai/pack-excel
 
 ```ts
 import { appendRows, readSheet } from "@ottie-ai/pack-excel";
-import { workflow, z } from "@ottie-ai/sdk";
+import { step, workflow, z } from "@ottie-ai/sdk";
 
-export default workflow({
-  id: "finance.collect-invoices",
-  input: z.object({ source: z.string(), report: z.string() }),
-  async run(ctx, input) {
-    const numbers = await ctx.step(
-      "read",
-      async () => {
-        const rows = await readSheet(input.source, { sheet: "Invoices" });
-        return rows.map((row) => String(row["Invoice"]));
-      },
-      { readOnly: true },
-    );
-    await ctx.step(
-      "record",
-      async () => {
-        await appendRows(input.report, { sheet: "Summary", rows: numbers.map((n) => [n]) });
-        return numbers.length;
-      },
-      { retry: "never" }, // appending twice would duplicate rows
-    );
+const readInvoiceNumbers = step(
+  "read-invoice-numbers",
+  async (source: string) => {
+    const rows = await readSheet(source, { sheet: "Invoices" });
+    return rows.map((row) => String(row["Invoice"]));
+  },
+  { readOnly: true },
+);
+
+const recordSummary = step(
+  "record-summary",
+  async (report: string, numbers: string[]) => {
+    await appendRows(report, { sheet: "Summary", rows: numbers.map((n) => [n]) });
     return numbers.length;
   },
-});
+  { retry: "never" }, // appending twice would duplicate rows
+);
+
+export default workflow(
+  "finance.collect-invoices",
+  async (input) => recordSummary(input.report, await readInvoiceNumbers(input.source)),
+  { input: z.object({ source: z.string(), report: z.string() }) },
+);
 ```
 
 Also: `listSheets`, `readRange`, `writeSheet`, `writeRange`, `readFormulas` and `setFormula`.
@@ -58,29 +58,27 @@ Also: `listSheets`, `readRange`, `writeSheet`, `writeRange`, `readFormulas` and 
 
 ```ts
 import { readImapEmails } from "@ottie-ai/pack-email";
-import { workflow, z } from "@ottie-ai/sdk";
+import { step, workflow, z } from "@ottie-ai/sdk";
 
-export default workflow({
-  id: "finance.inbox",
-  input: z.object({ host: z.string(), user: z.string() }),
-  async run(ctx, input) {
-    return ctx.step(
-      "read-inbox",
-      async () => {
-        const messages = await readImapEmails(
-          { host: input.host, port: 993, secure: true, auth: { user: input.user, pass: process.env.IMAP_PASS ?? "" } },
-          { unseenOnly: true, limit: 20 },
-        );
-        return messages.map((m) => ({ id: m.id, subject: m.subject ?? "" }));
-      },
-      { readOnly: true },
+const readInbox = step(
+  "read-inbox",
+  async (host: string, user: string) => {
+    const messages = await readImapEmails(
+      { host, port: 993, secure: true, auth: { user, pass: process.env.IMAP_PASS ?? "" } },
+      { unseenOnly: true, limit: 20 },
     );
+    return messages.map((m) => ({ id: m.id, subject: m.subject ?? "" }));
   },
+  { readOnly: true },
+);
+
+export default workflow("finance.inbox", async (input) => readInbox(input.host, input.user), {
+  input: z.object({ host: z.string(), user: z.string() }),
 });
 ```
 
 ::: warning These credentials are not masked
-Email helpers take the password itself, so your flow reads it from the environment, outside `ctx.secrets`. Ottie does not know it is a secret: never return it from a step, put it in an input or log it. Return only the fields you need from messages, since step results are journaled.
+Email helpers take the password itself, so your flow reads it from the environment, outside Ottie's secrets (`secret()`). Ottie does not know it is a secret: never return it from a step, put it in an input or log it. Return only the fields you need from messages, since step results are journaled.
 :::
 
 ## Typed API calls from OpenAPI
@@ -91,7 +89,7 @@ Activities are run through the runtime's kernel, so today you use them from a pr
 
 ```ts
 import { createOpenApiPlugin, loadOpenApiSpec } from "@ottie-ai/pack-openapi";
-import { createLocalRuntime, newRunId, workflow, z } from "@ottie-ai/sdk";
+import { createLocalRuntime, newRunId, step, workflow, z } from "@ottie-ai/sdk";
 
 const runtime = await createLocalRuntime({
   plugins: [
@@ -104,21 +102,19 @@ const runtime = await createLocalRuntime({
   ],
 });
 
-const createInvoice = workflow({
-  id: "billing.create-invoice",
-  input: z.object({ number: z.string(), amount: z.number() }),
-  async run(ctx, input) {
-    return ctx.step(
-      "create",
-      async () => {
-        const response = await runtime.kernel.activities.run<{ status: number }>("billing.create-invoice", {
-          body: input,
-        });
-        return response.status;
-      },
-      { retry: "never" },
-    );
+const createInvoiceViaApi = step(
+  "create-invoice",
+  async (invoice: { number: string; amount: number }) => {
+    const response = await runtime.kernel.activities.run<{ status: number }>("billing.create-invoice", {
+      body: invoice,
+    });
+    return response.status;
   },
+  { retry: "never" },
+);
+
+const createInvoice = workflow("billing.create-invoice", async (input) => createInvoiceViaApi(input), {
+  input: z.object({ number: z.string(), amount: z.number() }),
 });
 
 try {

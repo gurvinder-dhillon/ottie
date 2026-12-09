@@ -11,25 +11,25 @@ Screens change. This guide makes a flow heal a broken selector, without a model 
 A heal is used only in a step that can check its own outcome:
 
 ```ts
-import { workflow, z } from "@ottie-ai/sdk";
+import { step, web, workflow, z } from "@ottie-ai/sdk";
+import type { WebPage } from "@ottie-ai/sdk";
 
-export default workflow({
-  id: "crm.save-contact",
-  input: z.object({ portal: z.string().url(), name: z.string() }),
-  async run(ctx, input) {
-    const page = await ctx.web.open(input.portal);
-    return ctx.step(
-      "save",
-      async () => {
-        await page.locator("id=contact-name").fill(input.name);
-        await page.locator("role=button[name='Save']").click();
-        return page.locator("id=saved").textContent();
-      },
-      { retry: "never", postCondition: (saved) => saved.includes(input.name) },
-    );
+const saveContact = step(
+  "save-contact",
+  async (page: WebPage, name: string) => {
+    await page.locator("id=contact-name").fill(name);
+    await page.locator("role=button[name='Save']").click();
+    return page.locator("id=saved").textContent();
   },
+  { retry: "never", postCondition: (saved, _page, name) => saved.includes(name) },
+);
+
+export default workflow("crm.save-contact", async (input) => saveContact(await web.open(input.portal), input.name), {
+  input: z.object({ portal: z.string().url(), name: z.string() }),
 });
 ```
+
+Lockfile entries and heals are keyed by the step's name, so keep it stable once the flow has run.
 
 ## 2. Record fingerprints
 
