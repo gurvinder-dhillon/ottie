@@ -95,3 +95,14 @@ def kernel_error(message: str, code: str | None) -> KernelError:
     """The SDK error for a kernel error code."""
     cls = _BY_CODE.get(code or "", KernelError)
     return cls(message, code or "ACTION_FAILED")
+
+
+class NotInWorkflowError(OttieError):
+    """A flow-only call (a ``@step`` function, ``flow_context()``) was made outside a running workflow."""
+
+    def __init__(self, what: str) -> None:
+        super().__init__(
+            f"{what} was called outside a running workflow. Call it from a workflow's function (run with "
+            "`Runtime().run(flow, input, run_id=...)` or `ottie run`), or test its logic as a plain function."
+        )
+        self.what = what

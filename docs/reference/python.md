@@ -10,22 +10,81 @@ Every name `import ottie` exports. For how to use them, see [Write flows in Pyth
 
 ## Functions
 
-### workflow
+### flow_context
 
 ```python
-def workflow(*, id: str, version: str = '0.0.0', input: Any = None, description: str | None = None) -> Callable[[Callable[..., Any]], Workflow[Any]]
+def flow_context() -> FlowContext
 ```
 
-Declares a flow. `input` may be a Pydantic model class (the input is validated and journaled as JSON):
+The running workflow's context: its `run_id`, `ai` and the rest of today's `ctx`. Most flows never
+need it. Raises `NotInWorkflowError` outside a run.
+
+### secret
 
 ```python
-@workflow(id="finance.submit-invoice", version="1.0.0", input=Invoice)
-def submit_invoice(ctx, invoice):
-    page = ctx.web.open(invoice["portal"])
+def secret(name: str) -> SecretRef
+```
+
+A reference to the secret `name`, to pass to `fill` or `type`. The driver resolves it as it types; this
+process never sees the value. The same in a run and in library mode (`secrets.ref` is the same function).
+
+### step
+
+```python
+def step(name: str, *, read_only: bool = False, retry: str | None = None, idempotency_key: str | Callable[..., str] | None = None, check: Callable[..., Any] | None = None, post_condition: Callable[..., Any] | None = None, key: Callable[..., str] | None = None) -> Callable[[F], F]
+```
+
+Declares a durable step. Each call of the decorated function is one journaled step (ADR-004): its result is
+recorded, and on resume a completed call returns the recorded result without running:
+
+```python
+@step("post-to-erp", idempotency_key=lambda invoice: f"erp-{invoice}")
+def post_to_erp(invoice):
     ...
 ```
 
-For `AsyncRuntime`, write `async def` flows and step bodies, and await actions.
+The options are those of `ctx.step`, and every option that is a function receives the step's arguments:
+`check(*args)`, `idempotency_key(*args)`, `post_condition(result, *args)`. State-changing steps should
+declare `check`, `idempotency_key` or `retry="never"`; without them an interrupted call pauses the run.
+
+`key(*args)` tells repeated calls of one step in a run apart: the call is journaled as `<name>:<key>`. A step
+called more than once in a run (in a loop, say) needs one, and it must be the same on every resume.
+
+The arguments are not journaled: on resume, a completed call returns its recorded result whatever it is passed.
+Under `AsyncRuntime` a call returns an awaitable (`await submit(page, invoice)`), and the function may be
+`async def`. Called outside a running workflow, a step raises `NotInWorkflowError`.
+
+### step_context
+
+```python
+def step_context() -> StepContext
+```
+
+The running step's journal context (its `attempt` and `idempotency_key`), for code inside a step body.
+Raises `RuntimeError` outside a step.
+
+### workflow
+
+```python
+def workflow(flow_id: str | None = None, /, *, id: str | None = None, version: str = '0.0.0', input: Any = None, description: str | None = None) -> Callable[[Callable[..., Any]], Workflow[Any]]
+```
+
+Declares a flow. Give the id first, and the function takes only the input; `@step` functions,
+`web.open`, `desktop.launch` and `secret()` inside it find the run on their own:
+
+```python
+@workflow("finance.submit-invoice", version="1.0.0", input=Invoice)
+def submit_invoice(invoice):
+    page = web.open(invoice["portal"])
+    return submit(page, invoice)
+```
+
+The keyword form, `@workflow(id=...)`, still works: its function receives the run's context first
+(`def submit_invoice(ctx, invoice)`), and the two styles mix in one flow.
+
+`input` may be a Pydantic model class (the input is validated and journaled as JSON). Without one, any JSON input
+is accepted; the function form receives `None` when the run has no input, the keyword form `{}`. For
+`AsyncRuntime`, write `async def` flows and steps, and await steps and actions.
 
 ## Classes
 
@@ -501,10 +560,13 @@ def close(self) -> Any
 ### Workflow
 
 ```python
-class Workflow(id: str, fn: Callable[..., Any], version: str = '0.0.0', input: Any = None, description: str | None = None) -> None
+class Workflow(id: str, fn: Callable[..., Any], version: str = '0.0.0', input: Any = None, description: str | None = None, takes_ctx: bool = True) -> None
 ```
 
 A flow, made by `@workflow`. Run it with `Runtime.run` (or `AsyncRuntime.run` for an async flow).
+
+`takes_ctx` is True for the keyword form (`def flow(ctx, data)`) and False for the function form
+(`def flow(data)`).
 
 ## Errors
 
@@ -574,6 +636,12 @@ Exception, a `KernelError`.
 
 The run has made as many model calls as its `modelCallBudget` allows; the step did not call the model.
 
+### NotInWorkflowError
+
+Exception, a `OttieError`.
+
+A flow-only call (a `@step` function, `flow_context()`) was made outside a running workflow.
+
 ### OttieError
 
 Exception, a `Exception`.
@@ -597,18 +665,21 @@ The selector matched more than one element; narrow it or use `.nth(i)`.
 ### desktop
 
 ```python
-def desktop.launch(app: str, *, args: list[str] | None = None, env: dict[str, str] | None = None, cwd: str | None = None, timeout_ms: int | None = None, driver_id: str | None = None, driver_options: dict[str, Any] | None = None) -> LibraryApp
+def desktop.launch(app: str, *, args: list[str] | None = None, env: dict[str, str] | None = None, cwd: str | None = None, timeout_ms: int | None = None, driver_id: str | None = None, driver_options: dict[str, Any] | None = None) -> Any
 ```
 
 Launches `app` (a bundle id, name or path), never attaching to an instance already open (AGENTS.md
 §7). Close it, or use `with`, to quit it. `driver_id` picks another desktop driver (for example
 `"provider-java"`), with `driver_options` for that driver.
 
+Inside a running workflow it launches the app in the run instead, like `ctx.desktop.launch`, and the run
+closes it when it ends; under `AsyncRuntime` that returns an awaitable.
+
 ```python
-async def desktop.launch_async(app: str, *, args: list[str] | None = None, env: dict[str, str] | None = None, cwd: str | None = None, timeout_ms: int | None = None, driver_id: str | None = None, driver_options: dict[str, Any] | None = None) -> AsyncLibraryApp
+async def desktop.launch_async(app: str, *, args: list[str] | None = None, env: dict[str, str] | None = None, cwd: str | None = None, timeout_ms: int | None = None, driver_id: str | None = None, driver_options: dict[str, Any] | None = None) -> AsyncLibraryApp | DesktopApp
 ```
 
-The asyncio version of `launch`.
+The asyncio version of `launch`. Inside a running workflow it launches the app in the run.
 
 ### PROTOCOL_VERSION
 
@@ -635,13 +706,16 @@ A reference to the secret `name`. The driver resolves it as it types; this proce
 ### web
 
 ```python
-def web.open(url: str, *, cwd: str | os.PathLike[str] | None = None) -> LibraryPage
+def web.open(url: str, *, cwd: str | os.PathLike[str] | None = None) -> Any
 ```
 
-Opens `url` in a new browser page, with no runtime or configuration.
+Opens `url` in a new browser page, with no runtime or configuration (a `LibraryPage`).
+
+Inside a running workflow it opens the page in the run instead, like `ctx.web.open`: under `AsyncRuntime`
+that returns an awaitable (`page = await web.open(url)`).
 
 ```python
-async def web.open_async(url: str, *, cwd: str | os.PathLike[str] | None = None) -> AsyncLibraryPage
+async def web.open_async(url: str, *, cwd: str | os.PathLike[str] | None = None) -> AsyncLibraryPage | WebPage
 ```
 
-The asyncio version of `open`.
+The asyncio version of `open`. Inside a running workflow it opens the page in the run.

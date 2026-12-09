@@ -16,6 +16,7 @@ from __future__ import annotations
 import inspect
 import json
 import os
+import re
 import socket
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
@@ -34,6 +35,7 @@ from ._protocol import (
     RunEvent,
     RunIdentity,
 )
+from ._steps import _enter_run
 from ._targets import DesktopApp, SecretRef, WebPage, _RunScope
 
 T = TypeVar("T")
@@ -122,9 +124,12 @@ def _canonical(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 
-def _validate(schema: Any, value: Any, flow_id: str) -> Any:
-    """Validates and normalises a flow's input: a Pydantic model class, a callable, or None (any JSON)."""
+def _validate(schema: Any, value: Any, flow_id: str, none_is_null: bool = False) -> Any:
+    """Validates and normalises a flow's input: a Pydantic model class, a callable, or None (any JSON). Without a
+    schema, no input is ``{}`` in the keyword form and ``None`` in the function form (``none_is_null``)."""
     if schema is None:
+        if value is None and none_is_null:
+            return None
         return _json(value if value is not None else {}, f'the input of workflow "{flow_id}"')
     validate = getattr(schema, "model_validate", None)
     try:
@@ -137,41 +142,76 @@ def _validate(schema: Any, value: Any, flow_id: str) -> Any:
 
 @dataclass(frozen=True)
 class Workflow(Generic[T]):
-    """A flow, made by ``@workflow``. Run it with ``Runtime.run`` (or ``AsyncRuntime.run`` for an async flow)."""
+    """A flow, made by ``@workflow``. Run it with ``Runtime.run`` (or ``AsyncRuntime.run`` for an async flow).
+
+    ``takes_ctx`` is True for the keyword form (``def flow(ctx, data)``) and False for the function form
+    (``def flow(data)``)."""
 
     id: str
     fn: Callable[..., Any]
     version: str = "0.0.0"
     input: Any = None
     description: str | None = None
+    takes_ctx: bool = True
+
+
+_WORKFLOW_ID = re.compile(r"^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$")
 
 
 def workflow(
-    *, id: str, version: str = "0.0.0", input: Any = None, description: str | None = None
+    flow_id: str | None = None,
+    /,
+    *,
+    id: str | None = None,
+    version: str = "0.0.0",
+    input: Any = None,
+    description: str | None = None,
 ) -> Callable[[Callable[..., Any]], Workflow[Any]]:
-    """Declares a flow. ``input`` may be a Pydantic model class (the input is validated and journaled as JSON)::
+    """Declares a flow. Give the id first, and the function takes only the input; ``@step`` functions,
+    ``web.open``, ``desktop.launch`` and ``secret()`` inside it find the run on their own::
 
-        @workflow(id="finance.submit-invoice", version="1.0.0", input=Invoice)
-        def submit_invoice(ctx, invoice):
-            page = ctx.web.open(invoice["portal"])
-            ...
+        @workflow("finance.submit-invoice", version="1.0.0", input=Invoice)
+        def submit_invoice(invoice):
+            page = web.open(invoice["portal"])
+            return submit(page, invoice)
 
-    For ``AsyncRuntime``, write ``async def`` flows and step bodies, and await actions.
+    The keyword form, ``@workflow(id=...)``, still works: its function receives the run's context first
+    (``def submit_invoice(ctx, invoice)``), and the two styles mix in one flow.
+
+    ``input`` may be a Pydantic model class (the input is validated and journaled as JSON). Without one, any JSON input
+    is accepted; the function form receives ``None`` when the run has no input, the keyword form ``{}``. For
+    ``AsyncRuntime``, write ``async def`` flows and steps, and await steps and actions.
     """
+    if flow_id is not None and id is not None:
+        raise TypeError('give the workflow id once: @workflow("my.flow") or @workflow(id="my.flow")')
+    chosen = flow_id if flow_id is not None else id
+    if chosen is None:
+        raise TypeError('a workflow needs an id: @workflow("my.flow")')
+    if not isinstance(chosen, str) or not _WORKFLOW_ID.match(chosen):
+        raise ValueError(f'workflow id "{chosen}" must be lowercase words separated by dots or dashes')
+    takes_ctx = flow_id is None
 
     def decorate(fn: Callable[..., Any]) -> Workflow[Any]:
-        return Workflow(id=id, fn=fn, version=version, input=input, description=description)
+        if not callable(fn):
+            raise TypeError(f'workflow "{chosen}" needs a function')
+        return Workflow(id=chosen, fn=fn, version=version, input=input, description=description, takes_ctx=takes_ctx)
 
     return decorate
+
+
+def secret(name: str) -> SecretRef:
+    """A reference to the secret ``name``, to pass to ``fill`` or ``type``. The driver resolves it as it types; this
+    process never sees the value. The same in a run and in library mode (``secrets.ref`` is the same function)."""
+    if not name:
+        raise ValueError("a secret name must not be empty")
+    return {"$secret": name}
 
 
 class _Secrets:
     @staticmethod
     def ref(name: str) -> SecretRef:
         """A reference to the secret ``name``. The driver resolves it as it types; this process never sees it."""
-        if not name:
-            raise ValueError("a secret name must not be empty")
-        return {"$secret": name}
+        return secret(name)
 
 
 secrets = _Secrets()
@@ -402,7 +442,7 @@ class _RunCore:
         trigger_id: str | None,
         lockfile: Lockfile | bool | None = None,
     ) -> RunOutcome:
-        data = _validate(flow.input, input, flow.id)
+        data = _validate(flow.input, input, flow.id, none_is_null=not flow.takes_ctx)
         identity = RunIdentity.model_validate(
             {
                 "project": self.project,
@@ -434,7 +474,9 @@ class _RunCore:
                 raise InputMismatchError(
                     f'run "{run_id}" was started with a different input; it cannot change when it resumes'
                 )
-            value = await ctx._user(flow.fn(ctx, data), f'workflow "{flow.id}"')
+            with _enter_run(ctx):
+                called = flow.fn(ctx, data) if flow.takes_ctx else flow.fn(data)
+                value = await ctx._user(called, f'workflow "{flow.id}"')
             result = _json(value, f'the result of run "{run_id}"')
         except _PauseRun as pause:
             await ctx._close_targets()
