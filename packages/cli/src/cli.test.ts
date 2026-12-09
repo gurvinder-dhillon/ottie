@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { RunEventSchema } from "@ottie-ai/protocol";
 import { runCli, startDevServer } from "./index.js";
+import { cliVersion } from "./version.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cliBin = resolve(here, "../dist/bin.js");
@@ -40,17 +41,15 @@ afterEach(() => {
 
 describe("ottie (PH0-T12)", () => {
   it("--version prints the package's version, not a placeholder (#222)", async () => {
-    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
-    const original = pkg.version;
-    const file = fileURLToPath(new URL("../package.json", import.meta.url));
-    const raw = readFileSync(file, "utf8");
-    writeFileSync(file, raw.replace(`"version": "${original}"`, '"version": "9.8.7-alpha.6"'));
-    try {
-      const result = await captureCli(["--version"], tempDir());
-      expect(result.stdout.trim()).toBe("9.8.7-alpha.6");
-    } finally {
-      writeFileSync(file, raw);
-    }
+    // The version comes from whichever package.json it is given: never a constant. (A temp file, not the CLI's own
+    // package.json: other test files read that one in parallel.)
+    const file = join(tempDir(), "package.json");
+    writeFileSync(file, JSON.stringify({ name: "ottie", version: "9.8.7-alpha.6" }));
+    expect(cliVersion(file)).toBe("9.8.7-alpha.6");
+    // And `ottie --version` prints the CLI's own.
+    const own = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+    const result = await captureCli(["--version"], tempDir());
+    expect(result.stdout.trim()).toBe(own.version);
   });
 
   it("every command answers --help with its own usage, and a usage error shows the same (#222)", async () => {
