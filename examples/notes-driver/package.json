@@ -25,7 +25,7 @@
     "@ottie-ai/core": "workspace:*",
     "@types/node": "22.20.7",
     "typescript": "5.8.3",
-    "vitest": "3.2.2"
+    "vitest": "4.1.12"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
