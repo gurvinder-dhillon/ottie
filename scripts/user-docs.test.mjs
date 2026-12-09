@@ -34,7 +34,10 @@ function workspacePackages() {
     readdirSync(join(ROOT, folder))
       .map((name) => join(ROOT, folder, name))
       .filter((dir) => existsSync(join(dir, "package.json")))
-      .map((dir) => ({ dir, name: JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).name })),
+      .map((dir) => {
+        const { name, exports } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+        return { dir, name, exports };
+      }),
   );
 }
 
@@ -71,10 +74,13 @@ test("every TypeScript example with imports in the user docs typechecks, and the
       }
     }
     assert.ok(files.length >= 12, `expected the guides to have examples, found ${files.length}`);
+    // Each package's entry points, subpaths such as "@ottie-ai/pack-excel/steps" included.
     const paths = Object.fromEntries(
-      workspacePackages()
-        .filter((p) => existsSync(join(p.dir, "dist", "index.d.ts")))
-        .map((p) => [p.name, [join(p.dir, "dist", "index.d.ts")]]),
+      workspacePackages().flatMap((p) =>
+        Object.entries(p.exports && typeof p.exports === "object" ? p.exports : { ".": { types: "./dist/index.d.ts" } })
+          .filter(([, target]) => typeof target?.types === "string" && existsSync(join(p.dir, target.types)))
+          .map(([sub, target]) => [sub === "." ? p.name : `${p.name}/${sub.slice(2)}`, [join(p.dir, target.types)]]),
+      ),
     );
     paths.playwright = [join(ROOT, "plugins", "provider-playwright", "node_modules", "playwright", "index.d.ts")];
     writeFileSync(join(dir, "package.json"), JSON.stringify({ type: "module" }));

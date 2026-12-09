@@ -2,6 +2,40 @@
 
 Read and write Excel (`.xlsx`) spreadsheets — sheets, A1 ranges, rows, and formulas — inside Ottie flows (PH1-T13). It is a thin wrapper (ADR-006 §11) around [`exceljs`](https://www.npmjs.com/package/exceljs) (MIT) and ships both direct TypeScript helpers and a typed Ottie activity pack (ADR-006 §4).
 
+## Steps in flows
+
+Every activity of the pack is also a step (ADR-009): `excel.readSheet(input)` runs the `excel.read-sheet` activity as one journaled step of the running workflow. Reads are read-only, so they run again after an interruption; an interrupted write pauses the run, so nothing is written twice.
+
+```ts
+import { excel, excelSteps } from "@ottie-ai/pack-excel/steps";
+import { workflow, z } from "@ottie-ai/sdk";
+
+// A step that runs more than once in a run needs a key; the journal names the calls excel.append-rows:<key>.
+const { appendRows } = excelSteps({ appendRows: { key: (input) => String(input.rows[0]?.[0]) } });
+
+export default workflow(
+  "finance.reconcile-invoices",
+  async (input) => {
+    const { sheets } = await excel.listSheets({ filePath: input.source });
+    const { rows } = await excel.readRange({ filePath: input.source, sheet: "Invoices", range: "A2:D4" });
+    for (const row of rows) await appendRows({ filePath: input.report, sheet: "Summary", rows: [row] });
+    return sheets.length;
+  },
+  { input: z.object({ source: z.string(), report: z.string() }) },
+);
+```
+
+| Step                                     | Activity               | Default              |
+| ---------------------------------------- | ---------------------- | -------------------- |
+| `listSheets`, `readSheet`, `readRange`   | `excel.list-sheets`, … | `readOnly`           |
+| `readFormulas`                           | `excel.read-formulas`  | `readOnly`           |
+| `writeSheet`, `writeRange`, `appendRows` | `excel.write-sheet`, … | pause if interrupted |
+| `setFormula`                             | `excel.set-formula`    | pause if interrupted |
+
+`excelSteps(options)` sets any step's journal `name`, `key`, `check`, `idempotencyKey`, `retry` or `postCondition` over these defaults, and `activityStep(activity, options)` makes a single activity a step. A step journals the activity's whole result; to keep only part of it, call a direct helper inside your own `step()`.
+
+The steps need `@ottie-ai/sdk` (an optional peer dependency). They call the activity directly, with the same input and output validation as the kernel, so no plugin has to be registered. `ctx.step` with the direct helpers or `kernel.activities.run` keeps working, and the two styles mix in one flow.
+
 ## Direct helpers in flows
 
 ```ts
