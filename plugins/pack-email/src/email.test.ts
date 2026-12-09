@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { simpleParser } from "mailparser";
 import { SMTPServer } from "smtp-server";
 import { OttieKernel } from "@ottie-ai/core";
-import { getExecutor, journalExecutorPlugin } from "@ottie-ai/journal";
-import { createRuntime, workflow, z } from "@ottie-ai/sdk";
+import { Journal, getExecutor, journalExecutorPlugin } from "@ottie-ai/journal";
+import { NotInWorkflowError, createRuntime, workflow, z } from "@ottie-ai/sdk";
 import {
   createPlugin,
   markGraphRead,
@@ -20,6 +20,7 @@ import {
   sendSmtpEmail,
 } from "./index.js";
 import type { EmailMessage } from "./index.js";
+import { email, emailSteps } from "./steps.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -555,6 +556,116 @@ describe("@ottie-ai/pack-email (PH1-T15)", () => {
       await kernel.dispose();
       await smtp.close();
       await graph.close();
+    }
+  });
+});
+
+// #233 (ADR-009 §7): the pack's activities as function-style steps journal exactly as `ctx.step` wrapping
+// `kernel.activities.run` does.
+describe("email steps (function style)", () => {
+  /** What the journal holds for a run's steps, without timestamps. */
+  function journalOf(db: string, runId: string) {
+    const journal = new Journal(db);
+    try {
+      return journal.steps(runId).map((s) => ({
+        name: s.name,
+        status: s.status,
+        attempts: s.attempts,
+        result: s.name === "$input" ? "(input)" : journal.stepResult(runId, s.name),
+      }));
+    } finally {
+      journal.close();
+    }
+  }
+
+  it("journal exactly as ctx.step around kernel.activities.run, with mark-read keyed by message", async () => {
+    const dir = makeDir();
+    const db = join(dir, "journal.db");
+    const kernel = new OttieKernel();
+    const mocks: Array<Awaited<ReturnType<typeof startLocalGraphMock>>> = [];
+    try {
+      await kernel.registerPlugin(journalExecutorPlugin({ path: db }));
+      await kernel.registerPlugin(createPlugin());
+      const runtime = createRuntime({ kernel, project: "finance", environment: "test" });
+      const Input = z.object({ baseUrl: z.string() });
+      // A type literal, not the EmailMessage interface: ctx.step's result must be assignable to Json.
+      type Read = { messages: Array<{ id: string; subject: string; from: Array<{ address: string }> }> };
+      const ack = (m: { subject: string; from: ReadonlyArray<{ address: string }> }) => ({
+        to: m.from[0]?.address ?? "billing@acme.test",
+        subject: `Re: ${m.subject}`,
+        text: "Received and queued.",
+      });
+
+      const ctxFlow = workflow({
+        id: "finance.triage-inbox",
+        input: Input,
+        async run(ctx, input) {
+          const config = { accessToken: "graph-tok", baseUrl: input.baseUrl };
+          const { messages } = await ctx.step(
+            "email.graph-read",
+            () =>
+              kernel.activities.run<Read>("email.graph-read", {
+                config,
+                filter: { unseenOnly: true, limit: 5 },
+              }),
+            { readOnly: true },
+          );
+          for (const m of messages) {
+            const message = ack(m);
+            await ctx.step(`email.graph-send:${message.subject}`, () =>
+              kernel.activities.run<{ accepted?: string[] }>("email.graph-send", { config, message }),
+            );
+            await ctx.step(`email.graph-mark-read:${m.id}`, () =>
+              kernel.activities.run<{ ok: true }>("email.graph-mark-read", { config, messageId: m.id }),
+            );
+          }
+          return messages.length;
+        },
+      });
+
+      const steps = emailSteps({ graphSend: { key: (input) => input.message.subject } });
+      const fnFlow = workflow(
+        "finance.triage-inbox",
+        async (input) => {
+          const config = { accessToken: "graph-tok", baseUrl: input.baseUrl };
+          const { messages } = await email.graphRead({ config, filter: { unseenOnly: true, limit: 5 } });
+          for (const m of messages) {
+            await steps.graphSend({ config, message: ack(m) });
+            await email.graphMarkRead({ config, messageId: m.id });
+          }
+          return messages.length;
+        },
+        { input: Input },
+      );
+
+      for (const [runId, flow] of [
+        ["ctx", ctxFlow],
+        ["fn", fnFlow],
+      ] as const) {
+        const graph = await startLocalGraphMock("graph-tok");
+        mocks.push(graph);
+        expect(await runtime.run(flow, { baseUrl: graph.baseUrl }, { runId })).toMatchObject({
+          status: "completed",
+          result: 1,
+        });
+        expect(graph.sentPayloads).toHaveLength(1);
+        expect(graph.storedMessages[0]?.isRead).toBe(true);
+      }
+
+      expect(journalOf(db, "fn").map((s) => s.name)).toEqual([
+        "$input",
+        "email.graph-read",
+        "email.graph-send:Re: Invoice #1042 Ready",
+        "email.graph-mark-read:graph-msg-1",
+      ]);
+      expect(journalOf(db, "fn")).toEqual(journalOf(db, "ctx"));
+      // Credentials are step arguments, never journaled.
+      expect(JSON.stringify(journalOf(db, "fn"))).not.toContain("graph-tok");
+
+      await expect(email.graphRead({ config: { accessToken: "x" } })).rejects.toThrow(NotInWorkflowError);
+    } finally {
+      await kernel.dispose();
+      for (const graph of mocks) await graph.close();
     }
   });
 });

@@ -2,7 +2,47 @@
 
 Send and read email inside Ottie flows over **SMTP/IMAP** (wrapping [`nodemailer`](https://www.npmjs.com/package/nodemailer), [`imapflow`](https://www.npmjs.com/package/imapflow), and [`mailparser`](https://www.npmjs.com/package/mailparser)) or **Microsoft Graph** (using Node's built-in `fetch`) (PH1-T15).
 
-Every returned message and result is plain JSON so it can be journaled directly inside `ctx.step(...)` (ADR-004). Credentials are never echoed in errors or return values (Threat Model T1).
+Every returned message and result is plain JSON so it can be journaled directly inside a step (ADR-004). Credentials are never echoed in errors or return values (Threat Model T1).
+
+## Steps in flows
+
+Every activity of the pack is also a step (ADR-009): `email.graphRead(input)` runs the `email.graph-read` activity as one journaled step of the running workflow.
+
+```ts
+import { email, emailSteps } from "@ottie-ai/pack-email/steps";
+import { workflow, z } from "@ottie-ai/sdk";
+
+// A send in a loop needs a key; the journal names the calls email.graph-send:<key>.
+const { graphSend } = emailSteps({ graphSend: { key: (input) => input.message.subject } });
+
+export default workflow(
+  "finance.triage-inbox",
+  async (input) => {
+    const config = { accessToken: process.env.GRAPH_TOKEN ?? "" };
+    const { messages } = await email.graphRead({ config, filter: { folder: input.folder, unseenOnly: true } });
+    for (const m of messages) {
+      await graphSend({
+        config,
+        message: { to: m.from[0]?.address ?? "ops@example.com", subject: `Re: ${m.subject}` },
+      });
+      await email.graphMarkRead({ config, messageId: m.id }); // journaled as email.graph-mark-read:<id>
+    }
+    return messages.length;
+  },
+  { input: z.object({ folder: z.string() }) },
+);
+```
+
+| Step                    | Activity                              | Default                                 |
+| ----------------------- | ------------------------------------- | --------------------------------------- |
+| `imapRead`, `graphRead` | `email.imap-read`, `email.graph-read` | `readOnly`                              |
+| `smtpSend`, `graphSend` | `email.smtp-send`, `email.graph-send` | pause if interrupted (never sent twice) |
+| `imapMarkRead`          | `email.imap-mark-read`                | key: `<folder>/<uid>` or `<uid>`        |
+| `graphMarkRead`         | `email.graph-mark-read`               | key: the message id                     |
+
+`emailSteps(options)` sets any step's journal `name`, `key`, `check`, `idempotencyKey`, `retry` or `postCondition` over these defaults, and `activityStep(activity, options)` makes a single activity a step. Step arguments (the config, with its credentials) are not journaled, but results are: a read step journals whole messages, attachments included when asked for. To keep only some fields, call a direct helper inside your own `step()`.
+
+The steps need `@ottie-ai/sdk` (an optional peer dependency). They call the activity directly, with the same validation as the kernel, so no plugin has to be registered. `ctx.step` with the direct helpers or `kernel.activities.run` keeps working, and the two styles mix in one flow.
 
 ## Direct helpers in flows
 

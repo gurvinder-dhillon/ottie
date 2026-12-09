@@ -28,19 +28,23 @@ export default workflow(
 - **A resumed run must have the same input:** a run's input is part of its journal.
 - **The result** must be plain JSON: it is journaled too.
 
-Python flows look the same, with Pydantic for the input (the function-style form for Python is not written yet):
+Python flows look the same, with `@step` and `@workflow` decorators and Pydantic for the input (see [Python](../guides/python.md)):
 
 ```python
 from pydantic import BaseModel
-from ottie import workflow
+from ottie import step, workflow
 
 class Invoice(BaseModel):
     invoice: str
     amount: float
 
-@workflow(id="finance.reconcile-invoice", input=Invoice)
-def reconcile(ctx, data):
+@step("reconcile-invoice", read_only=True)
+def reconcile_invoice(data):
     ...
+
+@workflow("finance.reconcile-invoice", input=Invoice)
+def reconcile(data):
+    return reconcile_invoice(data)
 ```
 
 ## Durable steps

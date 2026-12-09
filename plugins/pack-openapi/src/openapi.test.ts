@@ -1,13 +1,17 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { OttieKernel } from "@ottie-ai/core";
-import { getExecutor, journalExecutorPlugin } from "@ottie-ai/journal";
+import { Journal, getExecutor, journalExecutorPlugin } from "@ottie-ai/journal";
 import { definePlugin, defineService } from "@ottie-ai/protocol";
 import { createRuntime, workflow, z } from "@ottie-ai/sdk";
+import type { FlowContext } from "@ottie-ai/sdk";
 import { createOpenApiPlugin, generateOpenApiStepsCode, generateOpenApiStepsFile, parseOpenApiSpec } from "./index.js";
 
 const BILLING_SPEC = {
@@ -380,6 +384,8 @@ describe("@ottie-ai/pack-openapi (PH1-T12)", () => {
     expect(code).toContain("export function getInvoiceStep(");
     expect(code).toContain("{ readOnly: true, ...stepOpts }");
     expect(code).toContain('"billing.create-invoice"');
+    expect(code).toContain("export function billingSteps(");
+    expect(code).toContain('getInvoice: apiStep(activities, "billing.get-invoice", true, options.getInvoice)');
 
     const dir = makeDir();
     const specFile = join(dir, "billing.openapi.json");
@@ -387,5 +393,170 @@ describe("@ottie-ai/pack-openapi (PH1-T12)", () => {
     writeFileSync(specFile, JSON.stringify(BILLING_SPEC));
     generateOpenApiStepsFile(specFile, outFile, { namespace: "billing" });
     expect(readFileSync(outFile, "utf8")).toBe(code);
+  });
+
+  // #233 (ADR-009 §7): the generated module type-checks, and its function-style steps journal exactly as the
+  // generated ctx helpers do.
+  it("generated function-style steps type-check and journal exactly as the generated ctx helpers", async () => {
+    const dir = makeDir();
+    // The generated module imports @ottie-ai/sdk, as it would in a flow project.
+    const here = dirname(fileURLToPath(import.meta.url));
+    mkdirSync(join(dir, "node_modules", "@ottie-ai"), { recursive: true });
+    symlinkSync(
+      realpathSync(join(here, "..", "node_modules", "@ottie-ai", "sdk")),
+      join(dir, "node_modules", "@ottie-ai", "sdk"),
+    );
+    const outFile = join(dir, "billing-steps.ts");
+    writeFileSync(outFile, generateOpenApiStepsCode(BILLING_SPEC, { namespace: "billing" }));
+
+    const ts = createRequire(import.meta.url)("typescript") as typeof import("typescript");
+    const program = ts.createProgram([outFile], {
+      strict: true,
+      exactOptionalPropertyTypes: true,
+      noEmit: true,
+      skipLibCheck: true,
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    });
+    const diagnostics = ts
+      .getPreEmitDiagnostics(program)
+      .map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
+    expect(diagnostics).toEqual([]);
+
+    type Created = { status: number; data: StoredInvoice; headers: Record<string, string> };
+    type Generated = {
+      createInvoiceStep(
+        ctx: FlowContext,
+        activities: unknown,
+        input: unknown,
+        stepName?: string,
+        stepOpts?: object,
+      ): Promise<Created>;
+      getInvoiceStep(ctx: FlowContext, activities: unknown, input: unknown): Promise<Created>;
+      billingSteps(
+        activities: unknown,
+        options?: object,
+      ): {
+        createInvoice(input: unknown): Promise<Created>;
+        getInvoice(input: unknown): Promise<Created>;
+      };
+    };
+    const generated = (await import(pathToFileURL(outFile).href)) as Generated;
+
+    const db = join(dir, "journal.db");
+    const kernel = new OttieKernel();
+    try {
+      await kernel.registerPlugin(journalExecutorPlugin({ path: db }));
+      await kernel.registerPlugin(
+        definePlugin({
+          id: "test-secrets",
+          provides: { services: [defineService("secrets", "1.0.0", { resolve: async () => VALID_TOKEN })] },
+        }),
+      );
+      await kernel.registerPlugin(
+        createOpenApiPlugin({
+          namespace: "billing",
+          spec: BILLING_SPEC,
+          baseUrl,
+          auth: { type: "bearer", secret: "T" },
+        }),
+      );
+      const runtime = createRuntime({ kernel });
+      const Input = z.object({ invoiceNumber: z.string() });
+      const body = (invoiceNumber: string) => ({ body: { invoiceNumber, amount: 99, currency: "USD" } });
+
+      const ctxFlow = workflow({
+        id: "billing.sync",
+        input: Input,
+        async run(ctx, input) {
+          const created = await generated.createInvoiceStep(
+            ctx,
+            kernel.activities,
+            body(input.invoiceNumber),
+            undefined,
+            {
+              idempotencyKey: input.invoiceNumber,
+            },
+          );
+          const fetched = await generated.getInvoiceStep(ctx, kernel.activities, { path: { id: created.data.id } });
+          return fetched.data.id;
+        },
+      });
+      const billing = generated.billingSteps(kernel.activities, {
+        createInvoice: { idempotencyKey: (input: { body: { invoiceNumber: string } }) => input.body.invoiceNumber },
+      });
+      const fnFlow = workflow(
+        "billing.sync",
+        async (input) => {
+          const created = await billing.createInvoice(body(input.invoiceNumber));
+          const fetched = await billing.getInvoice({ path: { id: created.data.id } });
+          return fetched.data.id;
+        },
+        { input: Input },
+      );
+
+      // Leaves the journal as a crash inside step `name` would: that step started, later steps gone, the owner dead.
+      const interruptAt = (runId: string, name: string) => {
+        const sqlite = new DatabaseSync(db);
+        try {
+          const row = sqlite.prepare("SELECT seq FROM steps WHERE run_id = ? AND name = ?").get(runId, name) as {
+            seq: number;
+          };
+          sqlite.prepare("DELETE FROM steps WHERE run_id = ? AND seq > ?").run(runId, row.seq);
+          sqlite
+            .prepare(
+              "UPDATE steps SET status = 'started', result = NULL, finished_at = NULL WHERE run_id = ? AND seq = ?",
+            )
+            .run(runId, row.seq);
+          sqlite
+            .prepare(
+              "UPDATE runs SET status = 'running', result = NULL, owner_id = NULL, lease_until = NULL WHERE id = ?",
+            )
+            .run(runId);
+        } finally {
+          sqlite.close();
+        }
+      };
+
+      for (const [runId, flow] of [
+        ["ctx", ctxFlow],
+        ["fn", fnFlow],
+      ] as const) {
+        invoices.clear();
+        const completed = { status: "completed", result: "inv-1" };
+        expect(await runtime.run(flow, { invoiceNumber: "INV-233" }, { runId })).toMatchObject(completed);
+        // An interrupted GET runs again (readOnly); an interrupted POST with an idempotencyKey runs again too.
+        interruptAt(runId, "billing.get-invoice");
+        expect(await runtime.run(flow, { invoiceNumber: "INV-233" }, { runId })).toMatchObject(completed);
+        invoices.clear();
+        interruptAt(runId, "billing.create-invoice");
+        expect(await runtime.run(flow, { invoiceNumber: "INV-233" }, { runId })).toMatchObject(completed);
+      }
+
+      // The journal, without the response's Date header (it differs between the two runs).
+      const journalOf = (runId: string) => {
+        const journal = new Journal(db);
+        try {
+          return journal.steps(runId).map((s) => {
+            const result = journal.stepResult(runId, s.name) as { headers?: Record<string, string> } | null;
+            if (result?.headers) delete result.headers["date"];
+            return {
+              name: s.name,
+              status: s.status,
+              attempts: s.attempts,
+              result: s.name === "$input" ? null : result,
+            };
+          });
+        } finally {
+          journal.close();
+        }
+      };
+      expect(journalOf("fn").map((s) => s.name)).toEqual(["$input", "billing.create-invoice", "billing.get-invoice"]);
+      expect(journalOf("fn")).toEqual(journalOf("ctx"));
+      expect(JSON.stringify(journalOf("fn"))).not.toContain(VALID_TOKEN);
+    } finally {
+      await kernel.dispose();
+    }
   });
 });

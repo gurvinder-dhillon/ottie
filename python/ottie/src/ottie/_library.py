@@ -13,14 +13,20 @@
 Each page or app gets a private kernel in library mode: environment secrets, the driver loaded on first use, and no
 files left behind. Closing it (or leaving the ``with`` block) closes the page or app and stops that kernel. Nothing is
 journaled, so an interrupted call starts over: use ``workflow`` and ``Runtime`` when you need that.
+
+Inside a running workflow (ADR-009), ``web.open`` and ``desktop.launch`` use the run's kernel instead: the page or app
+is traced, its actions are recorded against the current step, and it is closed when the run ends. Library-only options
+(``cwd`` of ``web.open``) are refused there, because the runtime has already chosen them.
 """
 
 from __future__ import annotations
 
+import inspect
 import os
 from typing import Any
 
 from ._kernel import AsyncKernelProcess, KernelProcess
+from ._steps import _active_flow_context
 from ._targets import DesktopApp, WebPage, _RunScope
 
 _NO_RUN = _RunScope(None, lambda: None)
@@ -115,10 +121,26 @@ class AsyncLibraryApp(DesktopApp):
             await self._kernel.close()
 
 
+def _refuse_in_run(what: str, **options: Any) -> None:
+    given = [name for name, value in options.items() if value is not None]
+    if given:
+        raise ValueError(
+            f"{what} inside a workflow uses the runtime's driver and secrets; {', '.join(given)} "
+            "only applies in library mode"
+        )
+
+
 class _Web:
     @staticmethod
-    def open(url: str, *, cwd: str | os.PathLike[str] | None = None) -> LibraryPage:
-        """Opens ``url`` in a new browser page, with no runtime or configuration."""
+    def open(url: str, *, cwd: str | os.PathLike[str] | None = None) -> Any:
+        """Opens ``url`` in a new browser page, with no runtime or configuration (a ``LibraryPage``).
+
+        Inside a running workflow it opens the page in the run instead, like ``ctx.web.open``: under ``AsyncRuntime``
+        that returns an awaitable (``page = await web.open(url)``)."""
+        ctx = _active_flow_context()
+        if ctx is not None:
+            _refuse_in_run("web.open", cwd=cwd)
+            return ctx.web.open(url)
         kernel = KernelProcess(cwd=cwd, library=True)
         try:
             reply = kernel.request("target/openWeb", {"url": url})
@@ -128,8 +150,13 @@ class _Web:
         return LibraryPage(kernel, reply["targetId"], reply["kind"], _NO_RUN)
 
     @staticmethod
-    async def open_async(url: str, *, cwd: str | os.PathLike[str] | None = None) -> AsyncLibraryPage:
-        """The asyncio version of ``open``."""
+    async def open_async(url: str, *, cwd: str | os.PathLike[str] | None = None) -> AsyncLibraryPage | WebPage:
+        """The asyncio version of ``open``. Inside a running workflow it opens the page in the run."""
+        ctx = _active_flow_context()
+        if ctx is not None:
+            _refuse_in_run("web.open_async", cwd=cwd)
+            page = ctx.web.open(url)
+            return await page if inspect.isawaitable(page) else page  # type: ignore[no-any-return]
         kernel = await AsyncKernelProcess.start(cwd=cwd, library=True)
         try:
             reply = await kernel.request("target/openWeb", {"url": url})
@@ -150,10 +177,24 @@ class _Desktop:
         timeout_ms: int | None = None,
         driver_id: str | None = None,
         driver_options: dict[str, Any] | None = None,
-    ) -> LibraryApp:
+    ) -> Any:
         """Launches ``app`` (a bundle id, name or path), never attaching to an instance already open (AGENTS.md
         §7). Close it, or use ``with``, to quit it. ``driver_id`` picks another desktop driver (for example
-        ``"provider-java"``), with ``driver_options`` for that driver."""
+        ``"provider-java"``), with ``driver_options`` for that driver.
+
+        Inside a running workflow it launches the app in the run instead, like ``ctx.desktop.launch``, and the run
+        closes it when it ends; under ``AsyncRuntime`` that returns an awaitable."""
+        ctx = _active_flow_context()
+        if ctx is not None:
+            return ctx.desktop.launch(
+                app,
+                args=args,
+                env=env,
+                cwd=cwd,
+                timeout_ms=timeout_ms,
+                driver_id=driver_id,
+                driver_options=driver_options,
+            )
         kernel = KernelProcess(library=True)
         try:
             reply = kernel.request(
@@ -174,8 +215,20 @@ class _Desktop:
         timeout_ms: int | None = None,
         driver_id: str | None = None,
         driver_options: dict[str, Any] | None = None,
-    ) -> AsyncLibraryApp:
-        """The asyncio version of ``launch``."""
+    ) -> AsyncLibraryApp | DesktopApp:
+        """The asyncio version of ``launch``. Inside a running workflow it launches the app in the run."""
+        ctx = _active_flow_context()
+        if ctx is not None:
+            handle = ctx.desktop.launch(
+                app,
+                args=args,
+                env=env,
+                cwd=cwd,
+                timeout_ms=timeout_ms,
+                driver_id=driver_id,
+                driver_options=driver_options,
+            )
+            return await handle if inspect.isawaitable(handle) else handle  # type: ignore[no-any-return]
         kernel = await AsyncKernelProcess.start(library=True)
         try:
             reply = await kernel.request(
