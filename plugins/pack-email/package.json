@@ -28,6 +28,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./steps": {
+      "types": "./dist/steps.d.ts",
+      "import": "./dist/steps.js"
     }
   },
   "files": [
@@ -40,6 +44,14 @@
     "imapflow": "2.12.2",
     "mailparser": "3.15.2",
     "nodemailer": "10.6.3"
+  },
+  "peerDependencies": {
+    "@ottie-ai/sdk": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@ottie-ai/sdk": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@ottie-ai/core": "workspace:*",

@@ -27,6 +27,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./steps": {
+      "types": "./dist/steps.d.ts",
+      "import": "./dist/steps.js"
     }
   },
   "files": [
@@ -37,6 +41,14 @@
   "dependencies": {
     "@ottie-ai/protocol": "workspace:*",
     "exceljs": "4.4.0"
+  },
+  "peerDependencies": {
+    "@ottie-ai/sdk": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@ottie-ai/sdk": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@ottie-ai/core": "workspace:*",
