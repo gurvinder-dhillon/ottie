@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // `workflow()`: the public way to write an Ottie flow (CAP-01, ADR-004).
 
-import type { MouseButton, KeyModifier, Rect, SecretRef, TargetDescriptor, TextOrSecret, z } from "@ottie-ai/protocol";
+import { z } from "@ottie-ai/protocol";
+import type { MouseButton, KeyModifier, Rect, SecretRef, TargetDescriptor, TextOrSecret } from "@ottie-ai/protocol";
 import type { Json, StepContext } from "@ottie-ai/journal";
 import type { Locator, LocatorOptions } from "./locator.js";
 import type { FlowAi } from "./ai.js";
@@ -171,10 +172,62 @@ export interface WorkflowDefinition<I extends z.ZodType, O extends Json> {
   readonly run: (ctx: FlowContext, input: z.output<I>) => Promise<O>;
 }
 
+/** Options for the function form, `workflow(id, fn, options)` (#228). All optional. */
+export interface WorkflowOptions<I extends z.ZodType = z.ZodType> {
+  /** The flow's version, recorded on every run (default `0.0.0`). */
+  readonly version?: string;
+  readonly description?: string;
+  /** Zod schema for the input, validated before the run starts. Without one, any JSON input is accepted as is. */
+  readonly input?: I;
+}
+
 const WORKFLOW_ID = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)*$/;
 
+/**
+ * The function form's default input schema: any input as is (the runtime still requires JSON), and no input at all
+ * (`undefined`) as `null`, so a flow that takes nothing can be run with nothing.
+ */
+const anyInput = (): z.ZodType => z.unknown().transform((value) => (value === undefined ? null : value));
+
 /** Defines a flow with a Zod-typed input. */
-export function workflow<I extends z.ZodType, O extends Json>(definition: WorkflowDefinition<I, O>): Workflow<I, O> {
+export function workflow<I extends z.ZodType, O extends Json>(definition: WorkflowDefinition<I, O>): Workflow<I, O>;
+/**
+ * Defines a flow as a function of its input (#228). Steps (`step()`), `web.open`, `desktop.launch` and `secret()`
+ * inside it find the run on their own, so the function takes no `ctx`.
+ *
+ * @example
+ * export const greet = workflow("demo.greet", async (input: { name: string }) => {
+ *   return await sayHello(input.name);
+ * });
+ */
+export function workflow<I extends z.ZodType, O extends Json>(
+  id: string,
+  fn: (input: z.output<I>) => O | Promise<O>,
+  options: WorkflowOptions<I> & { readonly input: I },
+): Workflow<I, O>;
+export function workflow<In = Json, O extends Json = Json>(
+  id: string,
+  fn: (input: In) => O | Promise<O>,
+  options?: Omit<WorkflowOptions, "input">,
+): Workflow<z.ZodType<In>, O>;
+export function workflow(
+  idOrDefinition: string | WorkflowDefinition<z.ZodType, Json>,
+  fn?: (input: unknown) => Json | Promise<Json>,
+  options: WorkflowOptions = {},
+): Workflow {
+  const definition: WorkflowDefinition<z.ZodType, Json> =
+    typeof idOrDefinition === "string"
+      ? {
+          id: idOrDefinition,
+          ...(options.version !== undefined ? { version: options.version } : {}),
+          ...(options.description !== undefined ? { description: options.description } : {}),
+          input: options.input ?? anyInput(),
+          run:
+            typeof fn === "function"
+              ? async (_ctx, input) => fn(input)
+              : (undefined as unknown as WorkflowDefinition<z.ZodType, Json>["run"]),
+        }
+      : idOrDefinition;
   if (!WORKFLOW_ID.test(definition.id)) {
     throw new Error(`workflow id "${definition.id}" must be lowercase words separated by dots or dashes`);
   }

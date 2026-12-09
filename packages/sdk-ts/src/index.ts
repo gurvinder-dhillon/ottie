@@ -23,6 +23,7 @@ export type {
 export type { PauseResolution, RunFilter, RunInfo, RunOutcome } from "@ottie-ai/journal";
 export { journalExecutorPlugin } from "@ottie-ai/journal";
 export * from "./workflow.js";
+export * from "./steps.js";
 export * from "./ai.js";
 export * from "./locator.js";
 export * from "./runtime.js";

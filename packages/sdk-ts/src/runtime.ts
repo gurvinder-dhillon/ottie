@@ -32,6 +32,7 @@ import { maskError } from "./locator.js";
 import { launchDesktopApp, openWebPage } from "./targets.js";
 import { callerLocation, markInternal, relativeLocation } from "./location.js";
 import { RunTracer } from "./tracing.js";
+import { enterRun } from "./steps.js";
 import { RunHealer } from "./healing.js";
 import { DEFAULT_MODEL_CALL_BUDGET, createAi } from "./ai.js";
 import type { ActiveStep, LockfileOptions } from "./healing.js";
@@ -424,7 +425,8 @@ export function createRuntime(options: RuntimeOptions): Runtime {
                 }),
               };
               try {
-                return await flow.run(ctx, data);
+                // Function-style steps and `web.open` find this run through AsyncLocalStorage (#228).
+                return await enterRun(ctx, () => flow.run(ctx, data));
               } catch (error) {
                 throw maskError(error, mask);
               }

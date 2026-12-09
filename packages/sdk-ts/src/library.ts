@@ -9,6 +9,7 @@ import type { DriverProvider, SecretRef, SecretStoreProvider } from "@ottie-ai/p
 import { createEnvSecretStore } from "@ottie-ai/secrets-env";
 import { maskError } from "./locator.js";
 import { launchDesktopApp, openWebPage } from "./targets.js";
+import { activeFlowContext } from "./steps.js";
 import type { DesktopApp, LaunchOptions, WebPage } from "./workflow.js";
 
 export interface LibraryOptions {
@@ -143,6 +144,12 @@ export const web = {
    * await page.locator("role=textbox[name='Password']").fill(secrets.ref("PORTAL_PASSWORD"));
    */
   async open(url: string, options: WebOpenOptions = {}): Promise<LibraryPage> {
+    const run = activeFlowContext();
+    if (run) {
+      // Inside a workflow (#228): the run's page, journaled and traced, closed when the run ends.
+      refuseLibraryOptions("web.open", options, ["headless", "browser", "driver", "secrets"]);
+      return inRun(await run.web.open(url));
+    }
     const driverOptions = {
       ...(options.headless !== undefined ? { headless: options.headless } : {}),
       ...(options.browser !== undefined ? { browser: options.browser } : {}),
@@ -176,6 +183,12 @@ export const desktop = {
       ...(timeoutMs !== undefined ? { timeoutMs } : {}),
       ...(driverOptions !== undefined ? { driverOptions } : {}),
     };
+    const run = activeFlowContext();
+    if (run) {
+      // Inside a workflow (#228): launched by the run's driver, closed when the run ends (AGENTS.md §7).
+      refuseLibraryOptions("desktop.launch", options, ["driver", "secrets"]);
+      return inRun(await run.desktop.launch(app, { ...launchOptions, ...(driverId ? { driverId } : {}) }));
+    }
     const { kernel, driver } = await privateKernel("desktop", options, {}, driverId);
     const mask = (text: string) => kernel.masker.maskString(text);
     try {
@@ -191,6 +204,30 @@ export const secrets = {
   /** A reference to the secret `name`. The driver resolves it as it types; your code never sees the value. */
   ref(name: string): SecretRef {
     if (name.length === 0) throw new Error("a secret name must not be empty");
-    return { $secret: name };
+    return activeFlowContext()?.secrets.ref(name) ?? { $secret: name };
   },
 };
+
+/**
+ * A reference to the secret `name`, inside a workflow or in library mode: `secrets.ref(name)`, shorter (#228). The
+ * driver resolves it as it types; your code never sees the value.
+ */
+export function secret(name: string): SecretRef {
+  return secrets.ref(name);
+}
+
+/** Library-only options make no sense inside a run, whose runtime already chose the driver and secrets. */
+function refuseLibraryOptions(call: string, options: object, libraryOnly: readonly string[]): void {
+  const given = libraryOnly.filter((name) => (options as Record<string, unknown>)[name] !== undefined);
+  if (given.length > 0) {
+    throw new Error(
+      `${call} inside a workflow uses the runtime's driver and secrets; ${given.join(", ")} only apply in library mode`,
+    );
+  }
+}
+
+/** A run's page or app, also disposable; the run closes it when it ends either way. */
+function inRun<T extends { close(): Promise<void> }>(handle: T): T & AsyncDisposable {
+  return Object.assign(Object.create(null) as object, handle, { [Symbol.asyncDispose]: () => handle.close() }) as T &
+    AsyncDisposable;
+}

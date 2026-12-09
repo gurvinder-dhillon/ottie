@@ -262,6 +262,9 @@ importers:
       '@ottie-ai/provider-tck':
         specifier: workspace:*
         version: link:../../packages/provider-tck
+      '@ottie-ai/trace':
+        specifier: workspace:*
+        version: link:../../packages/trace
       ottie:
         specifier: workspace:*
         version: link:../../packages/cli

@@ -100,6 +100,7 @@ const projectSidebar = [
       { text: "ADR-006: Replaceable Services", link: "/architecture/adr/ADR-006-replaceable-services" },
       { text: "ADR-007: Scale-Out & Operations", link: "/architecture/adr/ADR-007-scale-out-and-operations" },
       { text: "ADR-008: Rename to Ottie", link: "/architecture/adr/ADR-008-rename-to-ottie" },
+      { text: "ADR-009: Function-Style Steps", link: "/architecture/adr/ADR-009-function-style-steps" },
     ],
   },
   {
