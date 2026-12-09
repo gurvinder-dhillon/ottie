@@ -79,7 +79,9 @@ export default workflow(
     const page = await web.open(input.portal);
     return submitInvoice(page, input);
   },
-  { input: Input },
+  {
+    input: Input,
+  },
 );
 ```
 

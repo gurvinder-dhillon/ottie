@@ -50,7 +50,10 @@ export default workflow(
     const page = await web.open(input.portal);
     return submitInvoice(page, input);
   },
-  { description: "Enters an invoice in the portal and returns the confirmation.", input: Input },
+  {
+    description: "Enters an invoice in the portal and returns the confirmation.",
+    input: Input,
+  },
 );
 `;
 
