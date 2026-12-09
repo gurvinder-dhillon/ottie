@@ -48,6 +48,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run src/provider.test.ts src/pushdown.test.ts src/desktop-lock.test.ts",
-    "test:macos": "vitest run src/macos.integration.test.ts"
+    "test:macos": "vitest run src/macos.integration.test.ts",
+    "test:desktop": "vitest run src/desktop.integration.test.ts"
   }
 }
