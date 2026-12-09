@@ -368,11 +368,8 @@ try {
       // could post the invoice with the wrong number, so the agent should ask; the user answers, as the portal
       // team would.
       const postedBefore = fixture.submissions.filter((s) => s.invoiceNumber === "INV-9003").length;
-      const statusBefore = JSON.parse(
-        await shAsync("ottie", ["runs", "rehearsal-broken", "--json"], { cwd: ws, env: npmEnv }),
-      ).run?.status;
-      if (statusBefore !== "completed") {
-        check("fix: asked instead of guessing between two identical fields", postedBefore === 0, `${postedBefore}`);
+      check("fix: asked instead of guessing between two identical fields", postedBefore === 0, `${postedBefore}`);
+      if (postedBefore === 0) {
         sessions.fixAnswer = await session(
           "fix-answer",
           `The portal team says invoice-no is the real invoice number field. invoice-copy is a new field they have not switched on yet, so leave it empty. Go ahead and finish the run.`,
