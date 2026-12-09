@@ -1,7 +1,7 @@
 {
   "name": "@ottie-ai/mcp",
   "version": "0.0.0",
-  "description": "Ottie authoring MCP server (stdio) with compact snapshots, try_step, run, and session target allow-lists",
+  "description": "Ottie MCP server: lets Claude Code, Codex, Cursor and other coding agents build, run and repair RPA bots on allow-listed web and desktop apps.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -12,7 +12,10 @@
     "ottie",
     "mcp",
     "rpa",
-    "automation"
+    "automation",
+    "model-context-protocol",
+    "claude-code",
+    "ai-agent"
   ],
   "engines": {
     "node": ">=22.13.0"

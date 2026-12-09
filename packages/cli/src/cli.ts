@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { formatRunEventsJsonl } from "@ottie-ai/protocol";
+import type { Json } from "@ottie-ai/journal";
 import { startDevServer } from "./commands/dev.js";
 import { initProject } from "./commands/init.js";
 import { createLocalKernel, executeFlow, traceDirFor } from "./commands/run.js";
@@ -14,12 +15,13 @@ import {
   listRunDetails,
   listRuns,
 } from "./commands/runs.js";
-import { applyHeals, diagnoseRun, runInput } from "./commands/fix.js";
+import { applyHeals, diagnoseRun, resolvePausedRun, runInput } from "./commands/fix.js";
 import { runFlowSnapshotTest, runVitestTarget } from "./commands/test.js";
 import { runKernelServer } from "./commands/kernel.js";
 import { formatDoctor, machineProbes, runDoctor } from "./commands/doctor.js";
 import { tmpdir } from "node:os";
 import { safeName, writeTraceViewer } from "@ottie-ai/trace";
+import { cliVersion } from "./version.js";
 
 export interface CliIo {
   readonly cwd?: string;
@@ -37,13 +39,26 @@ Usage:
   ottie runs [run-id] [--project <name>] [--env <name>] [--flow <id>] [--status <status>] [--parent <run-id>] [--since <iso>] [--until <iso>] [--limit <n>] [--db <path>] [--json | --csv] [--steps | --events]
   ottie trace <run-id> [--open] [--db <path>]
   ottie kernel --stdio [--db <path>] [--library]   (SDK clients in other languages: JSON-RPC on stdin/stdout)
-  ottie fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]
+  ottie fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--confirm-not-done | --confirm-done <json>] [--db <path>] [--json]
   ottie test <flow-file> --snapshot <path> [--input <json> | --input-file <path>] [--export <name>] [--expect <json>] [--json]
   ottie test [test-file-or-dir ...] [--json]
   ottie doctor [--json] [--offline]   (checks Node.js and its security releases, drivers, browsers, permissions
                                            and the Python SDK; --offline skips the one network check)
   ottie dev [--port <port>] [--host <host>] [--env <name>] [--db <path>]
 `;
+
+/** The usage lines of one command, from HELP_TEXT, so `ottie <command> --help` and usage errors never drift (#222). */
+export function commandUsage(command: string): string {
+  const lines = HELP_TEXT.split("\n");
+  const picked: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (!line.startsWith(`  ottie ${command} `) && line !== `  ottie ${command}`) continue;
+    picked.push(line.trim());
+    while ((lines[i + 1] ?? "").startsWith("     ")) picked.push((lines[++i] ?? "").trim());
+  }
+  return picked.length > 0 ? `Usage:\n  ${picked.join("\n  ")}` : HELP_TEXT.trimEnd();
+}
 
 export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<number> {
   const cwd = io.cwd ?? process.cwd();
@@ -57,7 +72,12 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
   }
 
   if (command === "-v" || command === "--version") {
-    out("0.0.0");
+    out(cliVersion()); // was hardcoded to 0.0.0 (#222)
+    return 0;
+  }
+
+  if (rest.includes("--help") || rest.includes("-h")) {
+    out(commandUsage(command));
     return 0;
   }
 
@@ -104,7 +124,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
 
         const flowFile = parsed.positionals[0];
         if (!flowFile) {
-          err("Usage: ottie run <flow-file> [--input <json>] [--run-id <id>] [--db <path>] [--json] [--events]");
+          err(commandUsage("run"));
           return 1;
         }
 
@@ -214,7 +234,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
           },
         });
         if (!parsed.values.stdio) {
-          err("Usage: ottie kernel --stdio [--db <path>]");
+          err(commandUsage("kernel"));
           return 1;
         }
         // stdout carries protocol messages only: anything else (plugins included) logs to stderr.
@@ -238,7 +258,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         });
         const runId = parsed.positionals[0];
         if (!runId) {
-          err("Usage: ottie trace <run-id> [--open] [--db <path>]");
+          err(commandUsage("trace"));
           return 1;
         }
         const dir = join(traceDirFor(cwd, parsed.values.db), safeName(runId));
@@ -261,12 +281,19 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
             db: { type: "string" },
             "apply-heals": { type: "boolean", default: false },
             retry: { type: "boolean", default: false },
+            "confirm-not-done": { type: "boolean", default: false },
+            "confirm-done": { type: "string" },
             json: { type: "boolean", default: false },
           },
         });
         const runId = parsed.positionals[0];
         if (!runId) {
-          err("Usage: ottie fix <run-id> [--flow <file>] [--apply-heals] [--retry] [--db <path>] [--json]");
+          err(commandUsage("fix"));
+          return 1;
+        }
+        const confirmDone = parsed.values["confirm-done"];
+        if (parsed.values["confirm-not-done"] && confirmDone !== undefined) {
+          err("--confirm-not-done and --confirm-done contradict each other: pick what the person found");
           return 1;
         }
         const flowFile = parsed.values.flow;
@@ -285,6 +312,33 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
             out("Review the change with git diff before committing it.");
           }
           return 0;
+        }
+
+        // A paused run, resolved after a person checked the target system (ADR-004); --retry then continues it.
+        if (parsed.values["confirm-not-done"] || confirmDone !== undefined) {
+          let done: Json = null;
+          if (confirmDone !== undefined) {
+            try {
+              done = JSON.parse(confirmDone) as Json;
+            } catch {
+              err(`--confirm-done needs the step's result as JSON (got ${confirmDone})`);
+              return 1;
+            }
+          }
+          const { step } = resolvePausedRun({
+            cwd,
+            runId,
+            ...db,
+            resolution: confirmDone !== undefined ? { done } : "not-done",
+          });
+          const note =
+            confirmDone !== undefined
+              ? `step "${step}" recorded as done; it will not run again`
+              : `step "${step}" may run again`;
+          if (parsed.values.json && !parsed.values.retry)
+            out(JSON.stringify({ runId, step, resolved: confirmDone !== undefined ? "done" : "not-done" }));
+          else if (!parsed.values.json) out(`resolved: ${note}`);
+          if (!parsed.values.retry) return 0;
         }
 
         if (parsed.values.retry && flowFile) {
@@ -547,9 +601,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         if (parsed.values.snapshot !== undefined) {
           const flowFile = parsed.positionals[0];
           if (!flowFile) {
-            err(
-              "Usage: ottie test <flow-file> --snapshot <path> [--input <json> | --input-file <path>] [--expect <json>] [--json]",
-            );
+            err(commandUsage("test"));
             return 1;
           }
           const input = parsed.values.input !== undefined ? (JSON.parse(parsed.values.input) as unknown) : {};

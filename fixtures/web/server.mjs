@@ -6,13 +6,15 @@ import { createServer } from "node:http";
  */
 export async function startWebFixtureServer() {
   const submissions = [];
+  // The variant served when the URL names none: the page changes in place, as a real site does (#222).
+  let currentVariant = "";
 
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
 
     if (req.method === "GET" && url.pathname === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      res.end(invoicePage(url.searchParams.get("variant") ?? ""));
+      res.end(invoicePage(url.searchParams.get("variant") ?? currentVariant));
       return;
     }
 
@@ -96,6 +98,10 @@ export async function startWebFixtureServer() {
   return {
     url: `http://127.0.0.1:${port}`,
     submissions,
+    /** Serves `variant` (see invoicePage) at `/` from now on; `""` restores the original page. */
+    setVariant: (variant) => {
+      currentVariant = variant;
+    },
     close: () => new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve()))),
   };
 }

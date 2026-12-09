@@ -164,6 +164,8 @@ function buildFiles(projectName: string): Record<string, string> {
           "@ottie-ai/provider-playwright": range,
           "@ottie-ai/secrets-env": range,
         },
+        // The CLI in the project, at the SDK's version: `npm start` and `npx ottie` use it, never a second copy (#222).
+        devDependencies: { ottie: range },
       },
       null,
       2,

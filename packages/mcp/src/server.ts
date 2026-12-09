@@ -547,7 +547,7 @@ export function createAuthoringMcpServer(options: AuthoringMcpOptions): Authorin
     "try_step",
     {
       description:
-        "Test a single UI action (click, fill, type, press, select, check, hover, focus, read) on an allow-listed target by short ref or selector. Does NOT journal.",
+        "Test a single UI action (click, fill, type, press, select, check, hover, focus, read) on an allow-listed target by short ref or selector. Does NOT journal, but it really acts: never use it to click a control that submits, saves, sends, pays or deletes. Check that such a control exists with `read` or `hover`, write the step into the flow, and let `run` perform it once, journaled, after the user has agreed that the target may be changed.",
       inputSchema: TRY_STEP_INPUT_SHAPE,
     },
     async (args) => {

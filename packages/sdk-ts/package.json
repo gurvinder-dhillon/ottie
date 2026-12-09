@@ -1,7 +1,7 @@
 {
   "name": "@ottie-ai/sdk",
   "version": "0.0.0",
-  "description": "The Ottie TypeScript SDK: write durable automation flows with workflow() and ctx.step(), with web, desktop and secrets built in",
+  "description": "Ottie TypeScript SDK: write durable RPA bots for web, desktop and APIs with workflow() and ctx.step(); an open-source, code-first alternative to UiPath.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -13,7 +13,11 @@
     "rpa",
     "automation",
     "workflow",
-    "sdk"
+    "sdk",
+    "robotic-process-automation",
+    "uipath-alternative",
+    "playwright",
+    "desktop-automation"
   ],
   "engines": {
     "node": ">=22.13.0"

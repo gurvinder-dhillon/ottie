@@ -121,7 +121,7 @@ const projectSidebar = [
 export default withMermaid({
   title: "Ottie",
   description:
-    "Open-source, code-first automation: your coding agent writes it, a durable runtime runs it across web, desktop and APIs.",
+    "Open-source RPA your coding agent builds and maintains: a code-first alternative to UiPath, Automation Anywhere and Power Automate, for web, desktop, APIs, documents, Excel and email.",
   ignoreDeadLinks: false,
   // llms.txt, llms-full.txt and the Markdown of each user page, for coding agents (PH1-T46).
   buildEnd: (site) => writeLlmsFiles(site.srcDir, site.outDir),

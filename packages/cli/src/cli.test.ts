@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { RunEventSchema } from "@ottie-ai/protocol";
 import { runCli, startDevServer } from "./index.js";
+import { cliVersion } from "./version.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cliBin = resolve(here, "../dist/bin.js");
@@ -39,6 +40,35 @@ afterEach(() => {
 });
 
 describe("ottie (PH0-T12)", () => {
+  it("--version prints the package's version, not a placeholder (#222)", async () => {
+    // The version comes from whichever package.json it is given: never a constant. (A temp file, not the CLI's own
+    // package.json: other test files read that one in parallel.)
+    const file = join(tempDir(), "package.json");
+    writeFileSync(file, JSON.stringify({ name: "ottie", version: "9.8.7-alpha.6" }));
+    expect(cliVersion(file)).toBe("9.8.7-alpha.6");
+    // And `ottie --version` prints the CLI's own.
+    const own = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+    const result = await captureCli(["--version"], tempDir());
+    expect(result.stdout.trim()).toBe(own.version);
+  });
+
+  it("every command answers --help with its own usage, and a usage error shows the same (#222)", async () => {
+    const dir = tempDir();
+    const help = await captureCli(["run", "--help"], dir);
+    expect(help.code).toBe(0);
+    for (const flag of ["--input-file", "--trace", "--update-lockfile", "--run-id"])
+      expect(help.stdout).toContain(flag);
+    expect(help.stdout).not.toContain("ottie runs");
+    const missing = await captureCli(["run"], dir);
+    expect(missing.code).toBe(1);
+    expect(missing.stderr).toContain("--update-lockfile");
+    for (const command of ["init", "runs", "trace", "fix", "test", "doctor", "dev", "kernel"]) {
+      const out = await captureCli([command, "--help"], dir);
+      expect(out.code, command).toBe(0);
+      expect(out.stdout, command).toContain(`ottie ${command}`);
+    }
+  });
+
   it("init scaffolds a project whose example test passes, and refuses overwrite without --force", async () => {
     const root = tempDir();
     const projectDir = join(root, "my-demo");
@@ -62,7 +92,9 @@ describe("ottie (PH0-T12)", () => {
     }
     const pkg = JSON.parse(readFileSync(join(projectDir, "package.json"), "utf8")) as {
       dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
     };
+    expect(Object.keys(pkg.devDependencies)).toEqual(["ottie"]); // the CLI at the SDK's version (#222)
     expect(Object.keys(pkg.dependencies)).toEqual([
       "@ottie-ai/sdk",
       "@ottie-ai/provider-playwright",
@@ -174,6 +206,70 @@ describe("ottie (PH0-T12)", () => {
     expect(listed.code).toBe(0);
     const runs = JSON.parse(listed.stdout) as Array<{ runId: string; status: string }>;
     expect(runs).toEqual([expect.objectContaining({ runId: "fail-1", status: "failed" })]);
+  });
+
+  it("fix resolves a paused run only when told what a person found, then --retry finishes it (#222)", async () => {
+    const dir = tempDir();
+    // A step that must not repeat. The first attempt fails mid-step, so resuming it pauses: Ottie cannot know
+    // whether the submission went through.
+    writeFileSync(
+      join(dir, "submit-flow.mjs"),
+      `import { existsSync, readFileSync, writeFileSync } from "node:fs";
+      export default {
+        id: "example.submit",
+        input: { safeParse: (v) => ({ success: true, data: v ?? {} }) },
+        async run(ctx, input) {
+          return ctx.step("submit", () => {
+            const log = existsSync(${JSON.stringify(join(dir, "submitted.txt"))}) ? readFileSync(${JSON.stringify(join(dir, "submitted.txt"))}, "utf8") : "";
+            if (!existsSync(${JSON.stringify(join(dir, "fixed.txt"))})) throw new Error("the portal changed");
+            writeFileSync(${JSON.stringify(join(dir, "submitted.txt"))}, log + input.invoice + "\\n");
+            return "submitted " + input.invoice;
+          }, { retry: "never" });
+        },
+      };\n`,
+      "utf8",
+    );
+    const flow = ["--flow", "submit-flow.mjs"];
+    expect(
+      (await captureCli(["run", "submit-flow.mjs", "--run-id", "p-1", "--input", '{"invoice":"INV-1"}'], dir)).code,
+    ).toBe(1);
+    writeFileSync(join(dir, "fixed.txt"), "", "utf8");
+    const paused = await captureCli(["fix", "p-1", ...flow, "--retry"], dir);
+    expect(paused.code).toBe(2);
+    expect(paused.stdout).toContain("status: paused");
+
+    const diagnosis = JSON.parse((await captureCli(["fix", "p-1", "--json"], dir)).stdout) as {
+      pausedStep?: string;
+      input?: unknown;
+      hints: string[];
+    };
+    expect(diagnosis.pausedStep).toBe("submit");
+    expect(diagnosis.input).toEqual({ invoice: "INV-1" });
+    expect(diagnosis.hints.join(" ")).toContain("--confirm-not-done");
+
+    const both = await captureCli(["fix", "p-1", "--confirm-not-done", "--confirm-done", '"x"'], dir);
+    expect(both.code).toBe(1);
+    const resolved = await captureCli(["fix", "p-1", ...flow, "--confirm-not-done", "--retry"], dir);
+    expect(resolved.stdout).toContain('resolved: step "submit" may run again');
+    expect(resolved.stdout).toContain("status: completed");
+    expect(resolved.code).toBe(0);
+    expect(readFileSync(join(dir, "submitted.txt"), "utf8")).toBe("INV-1\n");
+    const again = await captureCli(["fix", "p-1", "--confirm-not-done"], dir);
+    expect(again.code).toBe(1);
+    expect(again.stderr).toContain("is completed, not paused");
+
+    // It did happen: the result is recorded and the step does not run again.
+    rmSync(join(dir, "fixed.txt"));
+    expect(
+      (await captureCli(["run", "submit-flow.mjs", "--run-id", "p-2", "--input", '{"invoice":"INV-2"}'], dir)).code,
+    ).toBe(1);
+    expect((await captureCli(["fix", "p-2", ...flow, "--retry"], dir)).code).toBe(2);
+    const done = await captureCli(
+      ["fix", "p-2", ...flow, "--confirm-done", '"submitted INV-2"', "--retry", "--json"],
+      dir,
+    );
+    expect(JSON.parse(done.stdout)).toEqual({ runId: "p-2", status: "completed", result: "submitted INV-2" });
+    expect(readFileSync(join(dir, "submitted.txt"), "utf8")).toBe("INV-1\n");
   });
 
   it("dev starts everything in one process with no external services and serves /health, POST /runs, GET /runs", async () => {

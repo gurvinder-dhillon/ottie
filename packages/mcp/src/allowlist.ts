@@ -65,7 +65,8 @@ export class TargetAllowList {
     if (!this.origins.has(origin)) {
       throw new TargetNotAllowedError(
         `Origin "${origin}" is not in the MCP session allow-list (Threat Model T2). ` +
-          `Allow it explicitly via --allow-origin or allowedOrigins.`,
+          `Allow it explicitly via --allow-origin or allowedOrigins. ` +
+          `Ask the user before adding it to the server's args; the server reads the list when it starts (#222).`,
       );
     }
   }
@@ -79,7 +80,8 @@ export class TargetAllowList {
     if (!allowed) {
       throw new TargetNotAllowedError(
         `Desktop app "${app}" is not in the MCP session allow-list (Threat Model T2). ` +
-          `Allow it explicitly via --allow-app or allowedApps.`,
+          `Allow it explicitly via --allow-app or allowedApps. ` +
+          `Ask the user before adding it to the server's args; the server reads the list when it starts (#222).`,
       );
     }
   }
