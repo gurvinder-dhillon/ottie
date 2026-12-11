@@ -17,6 +17,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review] # drafts run nothing (#220)
     paths:
       - "plugins/provider-agent-desktop/**"
+      - "packages/mcp/src/**"
       - "fixtures/linux-app/**"
       - "fixtures/windows-app/**"
       - "packages/protocol/src/**"
@@ -45,7 +46,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - name: Install and build the driver and what it depends on
-        run: pnpm install --frozen-lockfile && pnpm --filter "@ottie-ai/provider-agent-desktop..." build
+        run: pnpm install --frozen-lockfile && pnpm --filter "@ottie-ai/provider-agent-desktop..." --filter "@ottie-ai/mcp..." build
       - name: Desktop session packages (Xvfb, openbox, D-Bus, AT-SPI, GTK 3 for the fixture)
         run: |
           sudo apt-get update
@@ -59,6 +60,14 @@ jobs:
         run: |
           export AGENT_DESKTOP_HOME="$(mktemp -d)"
           dbus-run-session -- scripts/linux-session.sh pnpm test:desktop
+      - name: MCP snapshot and try_step against the GTK fixture (#226)
+        if: always()
+        working-directory: plugins/provider-agent-desktop
+        env:
+          OTTIE_DESKTOP_INTEGRATION: "1"
+        run: |
+          export AGENT_DESKTOP_HOME="$(mktemp -d)"
+          dbus-run-session -- scripts/linux-session.sh pnpm --dir ../../packages/mcp test:desktop
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -80,7 +89,7 @@ jobs:
         with:
           node-version: 22
       - name: Install and build the driver
-        run: pnpm install --frozen-lockfile && pnpm --filter "@ottie-ai/provider-agent-desktop..." build
+        run: pnpm install --frozen-lockfile && pnpm --filter "@ottie-ai/provider-agent-desktop..." --filter "@ottie-ai/mcp..." build
       - name: Driver TCK and integration checks against the WinForms fixture
         working-directory: plugins/provider-agent-desktop
         env:
@@ -88,6 +97,14 @@ jobs:
           OTTIE_DESKTOP_REPORT_PATH: ${{ github.workspace }}/plugins/provider-agent-desktop/results/windows.json
         run: |
           export AGENT_DESKTOP_HOME="$RUNNER_TEMP/agent-desktop"
+          pnpm test:desktop
+      - name: MCP snapshot and try_step against the WinForms fixture (#226)
+        if: always()
+        working-directory: packages/mcp
+        env:
+          OTTIE_DESKTOP_INTEGRATION: "1"
+        run: |
+          export AGENT_DESKTOP_HOME="$RUNNER_TEMP/agent-desktop-mcp"
           pnpm test:desktop
       - uses: actions/upload-artifact@v4
         if: always()
