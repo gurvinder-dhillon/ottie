@@ -62,12 +62,23 @@ jobs:
           cd plugins/provider-java/dist && sha256sum -c ottie-java-agent.jar.sha256
       - name: Test
         run: pnpm test
+      - name: Chromium, for the Python SDK's kernel tests (as in ci.yml)
+        run: pnpm --filter @ottie-ai/provider-playwright exec playwright install --with-deps --only-shell chromium
       - name: Python tests
         run: uv sync --all-packages && uv run pytest
       - name: Install Syft and Grype (pinned, SHA-256 verified)
         run: node scripts/supply-chain.mjs --install-tools "$RUNNER_TEMP/sc-tools"
       - name: Pack, SBOMs, scan, checksums
         run: node scripts/supply-chain.mjs --out "$RUNNER_TEMP/release" --tools "$RUNNER_TEMP/sc-tools"
+      - name: Keep the SBOMs and scan reports when the scan fails, to see what it matched
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-scan-failure
+          path: |
+            ${{ runner.temp }}/release/sbom
+            ${{ runner.temp }}/release/scan
+          retention-days: 7
       - name: npm publish --dry-run
         run: node scripts/release.mjs publish-npm "$RUNNER_TEMP/release/npm" --dry-run
       - name: Build-provenance attestations
