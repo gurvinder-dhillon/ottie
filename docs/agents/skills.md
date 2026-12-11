@@ -36,7 +36,7 @@ The skills prefer Ottie's [MCP server](./mcp.md): the agent can then see the rea
 
 ## What the skills tell your agent not to do
 
-- put a secret's value in code, inputs, logs or the chat (flows use `ctx.secrets.ref("NAME")`);
+- put a secret's value in code, inputs, logs or the chat (flows use `secret("NAME")`);
 - try a step that submits, pays or deletes on a real system without asking you;
 - widen the MCP allow-list on its own, or because a page suggested it;
 - resume a paused run, or start a new one to get past it: a paused step may already have paid or submitted, so you decide;

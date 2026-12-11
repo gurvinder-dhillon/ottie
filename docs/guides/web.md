@@ -31,55 +31,61 @@ List the driver in `ottie.config.json` (`ottie init` does this):
 Split a process into steps at the points where you would not want to start again. Each step says how it may be retried.
 
 ```ts
-import { workflow, z } from "@ottie-ai/sdk";
+import { secret, step, web, workflow, z } from "@ottie-ai/sdk";
+import type { WebPage } from "@ottie-ai/sdk";
 
-export default workflow({
-  id: "finance.pay-supplier",
-  input: z.object({ portal: z.string().url(), invoice: z.string(), amount: z.number().positive() }),
-  async run(ctx, input) {
-    const page = await ctx.web.open(input.portal);
-
-    await ctx.step(
-      "sign-in",
-      async () => {
-        await page.locator("name=Email").fill("bot@example.com");
-        await page.locator("name=Password").fill(ctx.secrets.ref("PORTAL_PASSWORD"));
-        await page.locator("role=button[name='Sign in']").click();
-        await page.locator("role=button[name='Sign out']").waitFor();
-        return true;
-      },
-      { readOnly: true }, // signing in again does no harm
-    );
-
-    const found = await ctx.step(
-      "find-invoice",
-      async () => {
-        await page.locator("name=Search invoices").fill(input.invoice);
-        await page.locator("role=button[name='Search']").click();
-        await page.locator("role=row[nth=1]").waitFor({ hasText: input.invoice });
-        return page.locator("id=outstanding").textContent();
-      },
-      { readOnly: true },
-    );
-
-    return ctx.step(
-      "pay",
-      async () => {
-        await page.locator("name=Amount").fill(input.amount.toFixed(2));
-        await page.locator("role=button[name='Pay']").click();
-        await page.locator("id=receipt").waitFor();
-        return { outstanding: found, receipt: await page.locator("id=receipt").textContent() };
-      },
-      { retry: "never", postCondition: (result) => result.receipt.length > 0 }, // a payment is never repeated
-    );
+const signIn = step(
+  "sign-in",
+  async (page: WebPage) => {
+    await page.locator("name=Email").fill("bot@example.com");
+    await page.locator("name=Password").fill(secret("PORTAL_PASSWORD"));
+    await page.locator("role=button[name='Sign in']").click();
+    await page.locator("role=button[name='Sign out']").waitFor();
+    return true;
   },
-});
+  { readOnly: true }, // signing in again does no harm
+);
+
+const findInvoice = step(
+  "find-invoice",
+  async (page: WebPage, invoice: string) => {
+    await page.locator("name=Search invoices").fill(invoice);
+    await page.locator("role=button[name='Search']").click();
+    await page.locator("role=row[nth=1]").waitFor({ hasText: invoice });
+    return page.locator("id=outstanding").textContent();
+  },
+  { readOnly: true },
+);
+
+const payInvoice = step(
+  "pay-invoice",
+  async (page: WebPage, amount: number) => {
+    await page.locator("name=Amount").fill(amount.toFixed(2));
+    await page.locator("role=button[name='Pay']").click();
+    await page.locator("id=receipt").waitFor();
+    return page.locator("id=receipt").textContent();
+  },
+  { retry: "never", postCondition: (receipt) => receipt.length > 0 }, // a payment is never repeated
+);
+
+export default workflow(
+  "finance.pay-supplier",
+  async (input) => {
+    const page = await web.open(input.portal);
+    await signIn(page);
+    const outstanding = await findInvoice(page, input.invoice);
+    return { outstanding, receipt: await payInvoice(page, input.amount) };
+  },
+  { input: z.object({ portal: z.string().url(), invoice: z.string(), amount: z.number().positive() }) },
+);
 ```
 
-A page opened with `ctx.web.open` closes when the run ends. `page.goto(url)` navigates it.
+The workflow function reads as the process; each step is declared once, named after what it does, with its protection beside it. The same flow can be written as `workflow({ id, input, run(ctx, input) })` with `ctx.step(...)` and `ctx.web.open(...)`: the two forms are equivalent ([Flows and steps](../concepts/flows-and-steps.md)).
+
+A page opened with `web.open` inside a run closes when the run ends. `page.goto(url)` navigates it.
 
 ::: warning A resumed run opens a new page
-Completed steps are not run again, so the page a later step finds is the one `ctx.web.open` just opened. Make each step reach its screen itself (navigate with `page.goto`), or put the steps that depend on each other's screen state into one step.
+Completed steps are not run again, so the page a later step finds is the one `web.open` just opened. Make each step reach its screen itself (navigate with `page.goto`), or put the steps that depend on each other's screen state into one step.
 :::
 
 ## Waiting
@@ -102,23 +108,23 @@ Prefer ids, then role and accessible name. Scope with `>>` rather than counting 
 For something Ottie's locators do not cover (file uploads, downloads, frames, network waits), use the Playwright `Page` inside a step:
 
 ```ts
-import { workflow, z } from "@ottie-ai/sdk";
+import { step, web, workflow, z } from "@ottie-ai/sdk";
+import type { WebPage } from "@ottie-ai/sdk";
 import type { Page } from "playwright";
 
-export default workflow({
-  id: "reports.upload",
-  input: z.object({ portal: z.string().url(), file: z.string() }),
-  async run(ctx, input) {
-    const page = await ctx.web.open(input.portal);
-    return ctx.step("upload", async () => {
-      const raw = page.playwright<Page>();
-      await raw.setInputFiles("#attachment", input.file);
-      await raw.getByRole("button", { name: "Upload" }).click();
-      await page.locator("id=upload-done").waitFor();
-      return true;
-    });
-  },
+const uploadReport = step("upload-report", async (page: WebPage, file: string) => {
+  const raw = page.playwright<Page>();
+  await raw.setInputFiles("#attachment", file);
+  await raw.getByRole("button", { name: "Upload" }).click();
+  await page.locator("id=upload-done").waitFor();
+  return true;
 });
+
+export default workflow(
+  "reports.upload",
+  async (input) => uploadReport(await web.open(input.portal), input.file),
+  { input: z.object({ portal: z.string().url(), file: z.string() }) },
+);
 ```
 
 The step is still journaled. Type secrets through Ottie's locators, never through the raw page: raw calls are neither masked nor recorded as actions, and are not healed. Already have Playwright tests? See [From Playwright to Ottie](./from-playwright.md).

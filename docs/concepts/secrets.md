@@ -7,7 +7,7 @@ title: "Secrets"
 A flow never holds a secret's value. It holds a **reference**, and the driver resolves and types the value at the moment of use.
 
 ```ts
-await page.locator("id=api-key").fill(ctx.secrets.ref("PORTAL_API_KEY"));
+await page.locator("id=api-key").fill(secret("PORTAL_API_KEY")); // or ctx.secrets.ref("PORTAL_API_KEY")
 ```
 
 ```python
@@ -19,7 +19,7 @@ page.locator("id=api-key").fill(secrets.ref("PORTAL_API_KEY"))
 - **Not in your code:** the flow only names the secret.
 - **Not in anything recorded:** every value a secret resolved to is masked in errors, logs, the journal, run events, traces and screenshots (a field that received a secret is painted over).
 - **Not in the Python process:** with the Python SDK, the kernel resolves and types secrets; the value never crosses into Python.
-- **Not in AI steps:** inputs to `ctx.ai.*` are masked before they reach a model.
+- **Not in AI steps:** inputs to AI steps (`ai.extract`, `ai.classify`) are masked before they reach a model.
 - **Not on the command line:** drivers pass secrets to helper processes on stdin, never as arguments other users of the machine could see.
 
 ## Where secrets come from

@@ -8,24 +8,26 @@ Generated from the SDK's type declarations by `scripts/gen-api-reference.mjs`. D
 if this page is out of date. To change it, edit the doc comments in `packages/sdk-ts/src` and run
 `pnpm build && pnpm docs:api`.
 
-Write a flow with `workflow()` and run it with `createRuntime()`. Each step is durable (ADR-004):
+Write a flow as named, durable steps (`step()`, ADR-004 semantics) called from `workflow()`, and run it with
+`createLocalRuntime()` or `ottie run`. The explicit form, `workflow({ id, input, run(ctx, input) })` with
+`ctx.step`, is equivalent (ADR-009):
 
 ```ts
-import { createRuntime, journalExecutorPlugin, workflow, z } from "@ottie-ai/sdk";
+import { secret, step, web, workflow, z } from "@ottie-ai/sdk";
+import type { WebPage } from "@ottie-ai/sdk";
 
-export const submitInvoice = workflow({
-  id: "finance.submit-invoice",
-  input: z.object({ portal: z.string().url(), invoice: z.string() }),
-  async run(ctx, input) {
-    const page = await ctx.web.open(input.portal);
-    return ctx.step("submit-invoice", async () => {
-      await page.locator("id=invoice-number").fill(input.invoice);
-      await page.locator("id=api-secret").fill(ctx.secrets.ref("PORTAL_API_SECRET"));
-      await page.locator("role=button[name='Submit Invoice']").click();
-      return input.invoice;
-    });
-  },
+const submitToPortal = step("submit-invoice", async (page: WebPage, invoice: string) => {
+  await page.locator("id=invoice-number").fill(invoice);
+  await page.locator("id=api-secret").fill(secret("PORTAL_API_SECRET"));
+  await page.locator("role=button[name='Submit Invoice']").click();
+  return invoice;
 });
+
+export const submitInvoice = workflow(
+  "finance.submit-invoice",
+  async (input) => submitToPortal(await web.open(input.portal), input.invoice),
+  { input: z.object({ portal: z.string().url(), invoice: z.string() }) },
+);
 ```
 
 ## Functions
@@ -375,7 +377,7 @@ class Locator {
    */
   waitFor(options?: WaitForOptions): Promise<void>;
   click(options?: LocatorOptions): Promise<void>;
-  /** Replaces the element's value. Pass `ctx.secrets.ref(name)` for secrets: the driver injects the value. */
+  /** Replaces the element's value. Pass `secret(name)` (or `ctx.secrets.ref(name)`) for secrets: the driver injects the value. */
   fill(value: TextOrSecret, options?: LocatorOptions): Promise<void>;
   type(text: TextOrSecret, options?: LocatorOptions): Promise<void>;
   press(key: string, options?: LocatorOptions): Promise<void>;
@@ -562,7 +564,7 @@ interface CoordinateApi {
 
 ### DesktopApp
 
-An app launched by `ctx.desktop.launch`. Ottie only acts on apps it launched; it closes when the run ends.
+An app launched by `desktop.launch` (or `ctx.desktop.launch`) in a run. Ottie only acts on apps it launched; it closes when the run ends.
 
 ```ts
 interface DesktopApp extends CoordinateApi {
@@ -1005,7 +1007,7 @@ interface WebOpenOptions extends LibraryOptions {
 
 ### WebPage
 
-A page opened by `ctx.web.open`. It closes when the run ends.
+A page opened by `web.open` (or `ctx.web.open`) in a run. It closes when the run ends.
 
 ```ts
 interface WebPage extends CoordinateApi {
@@ -1014,8 +1016,8 @@ interface WebPage extends CoordinateApi {
   goto(url: string): Promise<void>;
   close(): Promise<void>;
   /**
-   * The raw Playwright `Page` behind this target, for existing Playwright code (PH1-T33). Use it inside `ctx.step`,
-   * so the step is journaled and replays on resume. Secrets still go through `locator(...).fill(ctx.secrets.ref(...))`:
+   * The raw Playwright `Page` behind this target, for existing Playwright code (PH1-T33). Use it inside a step,
+   * so the step is journaled and replays on resume. Secrets still go through `locator(...).fill(secret(...))`:
    * the raw page never sees them. Example: `const pw = page.playwright<import("playwright").Page>()`.
    * Throws if the web driver is not Playwright.
    */

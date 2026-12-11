@@ -31,7 +31,7 @@ ottie fix <run-id> --flow flows/my-flow.ts --json
 
 Both return the same diagnosis:
 
-- **step and action:** which `ctx.step` failed, and which action in it (`click role=button[name='Submit']`);
+- **step and action:** which step (`step("name", …)` or `ctx.step`) failed, and which action in it (`click role=button[name='Submit']`);
 - **location:** the flow's `file:line:column` for that action;
 - **the failing screen:** from the run's trace, when one was recorded;
 - **candidate selectors:** ranked from the recorded fingerprint and the failing screen, each with its strategy, score and whether it could heal;
@@ -59,7 +59,7 @@ If you are unsure, take a fresh look before changing code: MCP `snapshot` on the
 
 ## 4. Patch and resume
 
-1. Change the flow at the reported `file:line`. Keep the step's name, options and post-condition. They are what make a resume safe.
+1. Change the flow at the reported `file:line`. In a flow written with `step("name", fn, options)`, that line is usually inside the step's function, which may sit in a file the flow imports. Keep the step's name, `key`, options and post-condition. They are what make a resume safe: the journal finds a completed step by its name (`<name>:<key>` for a keyed step), so a renamed step runs again.
 2. Resume the same run: MCP `retry_run` with `run_id` and `flow`, or
 
    ```bash

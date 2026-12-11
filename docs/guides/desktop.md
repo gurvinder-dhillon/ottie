@@ -31,27 +31,35 @@ Add the driver to `ottie.config.json`:
 ## A desktop flow
 
 ```ts
-import { workflow, z } from "@ottie-ai/sdk";
+import { desktop, step, workflow, z } from "@ottie-ai/sdk";
+import type { DesktopApp } from "@ottie-ai/sdk";
 
-export default workflow({
-  id: "erp.enter-order",
-  input: z.object({ customer: z.string(), total: z.number() }),
-  async run(ctx, input) {
-    const app = await ctx.desktop.launch("com.example.ERP"); // an app name or a bundle id
-    return ctx.step(
-      "enter-order",
-      async () => {
-        await app.locator("role=textbox[name='Customer']").fill(input.customer);
-        await app.locator("role=textbox[name='Total']").fill(input.total.toFixed(2));
-        await app.locator("role=button[name='Save']").click();
-        await app.locator("id=order-number").waitFor();
-        return app.locator("id=order-number").textContent();
-      },
-      { retry: "never" },
-    );
+const Order = z.object({ customer: z.string(), total: z.number() });
+type Order = z.output<typeof Order>;
+
+const enterOrder = step(
+  "enter-order",
+  async (app: DesktopApp, order: Order) => {
+    await app.locator("role=textbox[name='Customer']").fill(order.customer);
+    await app.locator("role=textbox[name='Total']").fill(order.total.toFixed(2));
+    await app.locator("role=button[name='Save']").click();
+    await app.locator("id=order-number").waitFor();
+    return app.locator("id=order-number").textContent();
   },
-});
+  { retry: "never" },
+);
+
+export default workflow(
+  "erp.enter-order",
+  async (input) => {
+    const app = await desktop.launch("com.example.ERP"); // an app name or a bundle id
+    return enterOrder(app, input);
+  },
+  { input: Order },
+);
 ```
+
+`desktop.launch` inside a run uses the run's desktop driver (`ctx.desktop.launch` in the `workflow({ run(ctx) })` form is the same call).
 
 To find roles and names, snapshot the app through the [MCP server](../agents/mcp.md) (`snapshot` with `app`), which your coding agent does for you.
 
@@ -64,7 +72,7 @@ To find roles and names, snapshot the app through the [MCP server](../agents/mcp
 
 ## Hybrid flows
 
-One flow can use both: read an order from a web portal with `ctx.web.open`, then type it into the desktop ERP with `ctx.desktop.launch`. Each step is journaled, so a crash between them does not enter the order twice.
+One flow can use both: read an order from a web portal with `web.open`, then type it into the desktop ERP with `desktop.launch`. Each step is journaled, so a crash between them does not enter the order twice.
 
 ## Next
 

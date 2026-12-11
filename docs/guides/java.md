@@ -32,34 +32,40 @@ Add the driver to `ottie.config.json`:
 
 ## A Java flow
 
-Pass `driverId: "provider-java"` to `ctx.desktop.launch`. Anything only the Java driver understands goes in `driverOptions`.
+Pass `driverId: "provider-java"` to `desktop.launch` (`ctx.desktop.launch` in the `workflow({ run(ctx) })` form). Anything only the Java driver understands goes in `driverOptions`.
 
 ```ts
-import { workflow, z } from "@ottie-ai/sdk";
+import { desktop, secret, step, workflow, z } from "@ottie-ai/sdk";
+import type { DesktopApp } from "@ottie-ai/sdk";
 
-export default workflow({
-  id: "billing.submit-invoice",
-  input: z.object({ invoice: z.string(), amount: z.string() }),
-  async run(ctx, input) {
-    const app = await ctx.desktop.launch("/opt/billing/billing.jar", {
+const Invoice = z.object({ invoice: z.string(), amount: z.string() });
+type Invoice = z.output<typeof Invoice>;
+
+const submitInvoice = step(
+  "submit-invoice",
+  async (app: DesktopApp, input: Invoice) => {
+    await app.locator("id=invoiceNumber").fill(input.invoice); // the Swing component's name
+    await app.locator("role=textbox[name='Amount']").fill(input.amount); // its label
+    await app.locator("id=apiSecret").fill(secret("BILLING_API_SECRET"));
+    await app.locator("role=combobox[name='Currency']").select("USD");
+    await app.locator("role=checkbox[name='Urgent']").check();
+    await app.locator("role=button[name='Submit Invoice']").click();
+    return app.locator("id=status").textContent();
+  },
+  { retry: "never" },
+);
+
+export default workflow(
+  "billing.submit-invoice",
+  async (input) => {
+    const app = await desktop.launch("/opt/billing/billing.jar", {
       driverId: "provider-java",
       driverOptions: { javaHome: "/usr/lib/jvm/temurin-8", jvmArgs: ["-Xmx512m"] },
     });
-    return ctx.step(
-      "submit-invoice",
-      async () => {
-        await app.locator("id=invoiceNumber").fill(input.invoice); // the Swing component's name
-        await app.locator("role=textbox[name='Amount']").fill(input.amount); // its label
-        await app.locator("id=apiSecret").fill(ctx.secrets.ref("BILLING_API_SECRET"));
-        await app.locator("role=combobox[name='Currency']").select("USD");
-        await app.locator("role=checkbox[name='Urgent']").check();
-        await app.locator("role=button[name='Submit Invoice']").click();
-        return app.locator("id=status").textContent();
-      },
-      { retry: "never" },
-    );
+    return submitInvoice(app, input);
   },
-});
+  { input: Invoice },
+);
 ```
 
 - `id=` matches a component's Swing name (`setName`), which survives label and layout changes.
