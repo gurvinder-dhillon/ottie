@@ -22,6 +22,10 @@ import { formatDoctor, machineProbes, runDoctor } from "./commands/doctor.js";
 import { tmpdir } from "node:os";
 import { safeName, writeTraceViewer } from "@ottie-ai/trace";
 import { cliVersion } from "./version.js";
+import { SESSION_DAEMON_COMMAND, callSession, runSessionDaemon } from "./authoring/daemon.js";
+import type { SessionResponse, SessionStatus } from "./authoring/daemon.js";
+import { READ_PROPERTIES, TRY_ACTIONS } from "./authoring/session.js";
+import type { ReadProperty, SnapshotOutput, TryAction, TryStepOutput } from "./authoring/session.js";
 
 export interface CliIo {
   readonly cwd?: string;
@@ -45,6 +49,13 @@ Usage:
   ottie doctor [--json] [--offline]   (checks Node.js and its security releases, drivers, browsers, permissions
                                            and the Python SDK; --offline skips the one network check)
   ottie dev [--port <port>] [--host <host>] [--env <name>] [--db <path>]
+  ottie snapshot [--url <url> | --app <app> [--app-name <name>] | --target <id>] [--skeleton] [--root-ref <ref>]
+       [--max-depth <n>] [--max-nodes <n>] [--json]   (look at an allow-listed page or app: authoring.allowOrigins
+       and authoring.allowApps in ottie.config.json; the page stays open for the next command)
+  ottie try [target] --action <action> (--ref <ref> | --selector <selector>) [--value <text> | --secret <name>]
+       [--key <key>] [--checked <true|false>] [--property <text|value|name|checked>] [--timeout <ms>] [--json]
+       (try one step, not journaled; never click a control that submits, saves, sends, pays or deletes)
+  ottie close [--json]   (close the pages and apps the session opened)
 `;
 
 /** The usage lines of one command, from HELP_TEXT, so `ottie <command> --help` and usage errors never drift (#222). */
@@ -74,6 +85,12 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
   if (command === "-v" || command === "--version") {
     out(cliVersion()); // was hardcoded to 0.0.0 (#222)
     return 0;
+  }
+
+  if (command === SESSION_DAEMON_COMMAND) {
+    // The background session behind `ottie snapshot` and `ottie try`, started by them (#225).
+    await runSessionDaemon({ cwd });
+    process.exit(0);
   }
 
   if (rest.includes("--help") || rest.includes("-h")) {
@@ -639,6 +656,129 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
         return suiteRes.ok ? 0 : 1;
       }
 
+      case "snapshot": {
+        const parsed = parseArgs({
+          args: rest,
+          allowPositionals: false,
+          options: {
+            url: { type: "string" },
+            app: { type: "string" },
+            "app-name": { type: "string" },
+            target: { type: "string" },
+            skeleton: { type: "boolean", default: false },
+            "root-ref": { type: "string" },
+            "max-depth": { type: "string" },
+            "max-nodes": { type: "string" },
+            json: { type: "boolean", default: false },
+          },
+        });
+        const v = parsed.values;
+        if (v.url !== undefined && v.app !== undefined) {
+          err("--url and --app cannot be used together: one target at a time");
+          return 1;
+        }
+        const maxDepth = v["max-depth"] !== undefined ? nonNegativeInt("--max-depth", v["max-depth"]) : undefined;
+        const maxNodes = v["max-nodes"] !== undefined ? nonNegativeInt("--max-nodes", v["max-nodes"]) : undefined;
+        const response = await callSession(cwd, "snapshot", {
+          ...(v.url !== undefined ? { url: v.url } : {}),
+          ...(v.app !== undefined ? { app: v.app } : {}),
+          ...(v["app-name"] !== undefined ? { appName: v["app-name"] } : {}),
+          ...(v.target !== undefined ? { targetId: v.target } : {}),
+          ...(v.skeleton ? { skeleton: true } : {}),
+          ...(v["root-ref"] !== undefined ? { rootRef: v["root-ref"] } : {}),
+          ...(maxDepth !== undefined ? { maxDepth } : {}),
+          ...(maxNodes !== undefined && maxNodes > 0 ? { maxNodes } : {}),
+        });
+        if (!response.ok) return sessionError(response, v.json, out, err);
+        const snap = response.result as SnapshotOutput;
+        if (v.json) out(JSON.stringify(snap));
+        else out(snap.snapshot);
+        return 0;
+      }
+
+      case "try": {
+        const parsed = parseArgs({
+          args: rest,
+          allowPositionals: true,
+          options: {
+            action: { type: "string", short: "a" },
+            ref: { type: "string" },
+            selector: { type: "string" },
+            value: { type: "string" },
+            secret: { type: "string" },
+            key: { type: "string" },
+            checked: { type: "string" },
+            property: { type: "string" },
+            timeout: { type: "string" },
+            json: { type: "boolean", default: false },
+          },
+        });
+        const v = parsed.values;
+        const action = v.action;
+        if (!action || (!v.ref && !v.selector) || parsed.positionals.length > 1) {
+          err(commandUsage("try"));
+          return 1;
+        }
+        if (!(TRY_ACTIONS as readonly string[]).includes(action)) {
+          err(`--action must be one of ${TRY_ACTIONS.join(", ")} (got "${action}")`);
+          return 1;
+        }
+        if (v.ref !== undefined && v.selector !== undefined) {
+          err("--ref and --selector cannot be used together");
+          return 1;
+        }
+        if (v.value !== undefined && v.secret !== undefined) {
+          err("--value and --secret cannot be used together");
+          return 1;
+        }
+        if (v.checked !== undefined && v.checked !== "true" && v.checked !== "false") {
+          err(`--checked must be true or false (got "${v.checked}")`);
+          return 1;
+        }
+        if (v.property !== undefined && !(READ_PROPERTIES as readonly string[]).includes(v.property)) {
+          err(`--property must be one of ${READ_PROPERTIES.join(", ")} (got "${v.property}")`);
+          return 1;
+        }
+        const timeoutMs = v.timeout !== undefined ? nonNegativeInt("--timeout", v.timeout) : undefined;
+        const target = parsed.positionals[0];
+        const response = await callSession(cwd, "try", {
+          ...(target !== undefined ? { targetId: target } : {}),
+          action: action as TryAction,
+          ...(v.ref !== undefined ? { ref: v.ref } : {}),
+          ...(v.selector !== undefined ? { selector: v.selector } : {}),
+          ...(v.value !== undefined ? { value: v.value } : {}),
+          // A secret is passed by name: only the driver sees its value (Threat Model T1).
+          ...(v.secret !== undefined ? { value: { $secret: v.secret } } : {}),
+          ...(v.key !== undefined ? { key: v.key } : {}),
+          ...(v.checked !== undefined ? { checked: v.checked === "true" } : {}),
+          ...(v.property !== undefined ? { property: v.property as ReadProperty } : {}),
+          ...(timeoutMs !== undefined && timeoutMs > 0 ? { timeoutMs } : {}),
+        });
+        if (!response.ok) return sessionError(response, v.json, out, err);
+        const tried = response.result as TryStepOutput;
+        if (v.json) out(JSON.stringify(tried));
+        else {
+          out(`ok: ${tried.ok}`);
+          out(`target: ${tried.targetId}`);
+          out(`action: ${tried.action} (not journaled)`);
+          if (tried.value !== undefined) out(`value: ${JSON.stringify(tried.value)}`);
+          if (tried.error) out(`error: ${tried.error.code ? `${tried.error.code}: ` : ""}${tried.error.message}`);
+        }
+        return tried.ok ? 0 : 1;
+      }
+
+      case "close": {
+        const parsed = parseArgs({ args: rest, options: { json: { type: "boolean", default: false } } });
+        const response = await callSession(cwd, "close");
+        const closed = response.ok ? (response.result as { targets?: SessionStatus["targets"] }) : undefined;
+        if (parsed.values.json) out(JSON.stringify(closed ? { closed: true, ...closed } : { closed: false }));
+        else if (closed) {
+          const count = (closed.targets?.web.length ?? 0) + (closed.targets?.desktop.length ?? 0);
+          out(`Closed the Ottie session (${count} page${count === 1 ? "" : "s"} or app${count === 1 ? "" : "s"}).`);
+        } else out("No Ottie session is running.");
+        return 0;
+      }
+
       default:
         err(`Unknown command: ${command}\n\n${HELP_TEXT.trimEnd()}`);
         return 1;
@@ -647,6 +787,23 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<n
     err(error instanceof Error ? error.message : String(error));
     return 1;
   }
+}
+
+function nonNegativeInt(flag: string, raw: string): number {
+  if (!/^\d+$/.test(raw)) throw new Error(`${flag} must be a non-negative integer (got "${raw}")`);
+  return Number.parseInt(raw, 10);
+}
+
+/** A refused or failed session request: the reason on stderr, or as JSON on stdout with --json. Exit code 1. */
+function sessionError(
+  response: Extract<SessionResponse, { ok: false }>,
+  json: boolean | undefined,
+  out: (line: string) => void,
+  err: (line: string) => void,
+): number {
+  if (json) out(JSON.stringify({ error: response.error, ...(response.code ? { code: response.code } : {}) }));
+  else err(response.code ? `${response.code}: ${response.error}` : response.error);
+  return 1;
 }
 
 /** Opens a local file in the default browser, without a shell (the path is data, never a command). */

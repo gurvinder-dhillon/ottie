@@ -17,6 +17,7 @@ export {
   resolveRunScope,
 } from "@ottie-ai/sdk";
 export type {
+  AuthoringConfig,
   EnvironmentProfile,
   PackagePluginConfigEntry,
   ResolvedEnvironmentConfig,

@@ -7,6 +7,7 @@
 // - the TypeScript flows in the skills typecheck against the SDK, and the Python ones parse;
 // - every MCP config in the skill is on the docs page too, word for word;
 // - every MCP config really starts Ottie's server, with its five tools and the allow-list it declares.
+// - every `ottie` command and flag a skill shows is in the CLI (#225).
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -138,6 +139,51 @@ test("the TypeScript in the skills runs on Node.js 22: no `using` declarations",
       assert.doesNotMatch(code, /^\s*(await\s+)?using\s+\w+\s*=/m, file.slice(ROOT.length + 1));
     }
   }
+});
+
+test("every ottie command and flag the skills show exists in the CLI (#225)", () => {
+  const usage = new Map();
+  const help = (command) => {
+    if (!usage.has(command)) {
+      usage.set(
+        command,
+        execFileSync(process.execPath, [join(ROOT, "packages", "cli", "dist", "bin.js"), command, "--help"], {
+          encoding: "utf8",
+        }),
+      );
+    }
+    return usage.get(command);
+  };
+  let seen = 0;
+  for (const file of markdownFiles(SKILLS)) {
+    const text = readFileSync(file, "utf8");
+    // Shell lines in fenced blocks, and inline `ottie …` code.
+    const lines = [
+      ...codeBlocks(text)
+        .filter((b) => ["bash", "sh", ""].includes(b.lang))
+        .flatMap((b) => b.code.split("\n")),
+      ...[...text.matchAll(/`(ottie [^`]+)`/g)].map((m) => m[1]),
+    ];
+    for (const line of lines) {
+      for (const m of line.matchAll(/(?:^|[\s;&|(])ottie\s+([a-z]+)([^#|;&]*)/g)) {
+        const [, command, rest] = m;
+        const usageText = help(command);
+        assert.match(
+          usageText,
+          new RegExp(`ottie ${command}\\b`),
+          `${file.slice(ROOT.length + 1)}: no "ottie ${command}"`,
+        );
+        for (const [flag] of rest.matchAll(/--[a-z][a-z-]*/g)) {
+          assert.ok(
+            new RegExp(`${flag}(?![a-z-])`).test(usageText),
+            `${file.slice(ROOT.length + 1)}: "ottie ${command}" has no ${flag}`,
+          );
+        }
+        seen++;
+      }
+    }
+  }
+  assert.ok(seen >= 10, `expected ottie commands in the skills, found ${seen}`);
 });
 
 /** The MCP configs in the skill's reference: `{ title, lang, code }`, one per fenced block. */

@@ -489,4 +489,29 @@ describe("@ottie-ai/mcp authoring server (PH0-T14)", () => {
       await client.close();
     }
   });
+
+  it("also allows what the project's ottie.config.json lists under authoring, the list `ottie snapshot` uses (#225)", async () => {
+    const dir = tempDir();
+    writeFileSync(
+      join(dir, "ottie.config.json"),
+      JSON.stringify({ plugins: [], authoring: { allowOrigins: ["http://127.0.0.1:9"] } }),
+    );
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [binPath, "--cwd", dir, "--db", join(dir, "journal.db"), "--allow-origin", "http://127.0.0.1:4100"],
+      stderr: "pipe",
+    });
+    const client = new Client({ name: "ottie-mcp-config-test", version: "0.0.1" });
+    try {
+      await client.connect(transport);
+      // On the config's list: it passes the allow-list, and fails only because this project loads no web driver.
+      const listed = await client.callTool({ name: "snapshot", arguments: { url: "http://127.0.0.1:9/" } });
+      expect(structured(listed)["code"]).toBeUndefined();
+      expect(String(structured(listed)["error"])).toMatch(/Web driver "playwright" with openPage\(\) is not loaded/);
+      const denied = await client.callTool({ name: "snapshot", arguments: { url: "https://disallowed.example" } });
+      expect(structured(denied)["code"]).toBe("TARGET_NOT_ALLOWED");
+    } finally {
+      await client.close();
+    }
+  });
 });

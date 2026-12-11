@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
-import { createLocalKernel, resolveJournalPath } from "ottie";
+import { createLocalKernel, loadProjectConfig, resolveJournalPath } from "ottie";
 import { createAuthoringMcpServer, serveAuthoringMcp } from "./server.js";
 
 const parsed = parseArgs({
@@ -16,6 +16,8 @@ const parsed = parseArgs({
 
 const cwd = parsed.values.cwd ?? process.cwd();
 const dbPath = resolveJournalPath(cwd, parsed.values.db);
+// The allow-list: the server's flags, plus the project's `authoring` list (the one `ottie snapshot` uses, #225).
+const authoring = loadProjectConfig(cwd).authoring;
 const kernel = await createLocalKernel(dbPath, cwd); // plugins come from <cwd>/ottie.config.json
 
 try {
@@ -23,8 +25,8 @@ try {
     kernel,
     cwd,
     dbPath,
-    allowedOrigins: parsed.values["allow-origin"] ?? [],
-    allowedApps: parsed.values["allow-app"] ?? [],
+    allowedOrigins: [...(parsed.values["allow-origin"] ?? []), ...(authoring?.allowOrigins ?? [])],
+    allowedApps: [...(parsed.values["allow-app"] ?? []), ...(authoring?.allowApps ?? [])],
   });
   await serveAuthoringMcp(server, process.stdin, process.stdout);
 } finally {

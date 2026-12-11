@@ -9,7 +9,7 @@ Ottie is built for automations your coding agent writes. The agent does what it 
 ::: tip You will learn
 
 - how an agent writes an Ottie flow, step by step;
-- the two things to install: the MCP server and the skills;
+- the two things to install: the MCP server (or nothing more than the CLI) and the skills;
 - what keeps the agent safe on real systems.
   :::
 
@@ -20,7 +20,26 @@ Ottie is built for automations your coding agent writes. The agent does what it 
 | **[MCP server](./mcp.md)**      | eyes and hands: snapshot a page or app, try a step, run a flow, diagnose and resume a failed run | one config entry in your agent           |
 | **[Agent skills](./skills.md)** | know-how: how to write a durable flow, protect state changes, use secrets, fix a broken run      | `npx skills add gurvinder-dhillon/ottie` |
 
-Use both. The skills work without MCP too, through the CLI.
+Use both. Agents without MCP, such as pi, get the same eyes and hands from the CLI: [`ottie snapshot`](../reference/cli.md#ottie-snapshot) and [`ottie try`](../reference/cli.md#ottie-try-target) return the same snapshot and try the same steps, under the same allow-list, from a shell. The skills pick whichever the agent has.
+
+### Without MCP
+
+The allow-list then lives in `ottie.config.json` (the setup skill writes it with you):
+
+```json
+{ "authoring": { "allowOrigins": ["https://portal.example.com"] } }
+```
+
+and the agent works from its shell:
+
+```bash
+ottie snapshot --url https://portal.example.com/invoices/new     # look
+ottie try --selector id=invoice-number --action fill --value INV-1   # try a step, not journaled
+ottie run flows/submit-invoice.ts --input '{"invoice":"INV-1","amount":12.5}' --json
+ottie close                                                       # close the page
+```
+
+The page stays open between commands, so the refs from one snapshot work in the next `try`.
 
 ## Write a flow with your agent
 
@@ -30,7 +49,7 @@ Say you want invoices from an email entered into a supplier portal. With the MCP
 
 What happens:
 
-1. **It looks.** The agent calls `snapshot` on the page and gets a compact tree, one line per element:
+1. **It looks.** The agent calls `snapshot` (or runs `ottie snapshot --url …`) on the page and gets a compact tree, one line per element:
 
    ```text
    - textbox "Invoice number" [ref=e4] id="invoice-number"
@@ -55,7 +74,7 @@ The agent calls `diagnose_run`. It gets the failed step, the line in the flow, t
 
 ## Safety on real systems
 
-- **Allow-list:** the MCP server opens only the origins and apps you list in its config. Default: none.
+- **Allow-list:** the MCP server and `ottie snapshot` / `ottie try` open only the origins and apps you list: in the server's config, or under `authoring` in `ottie.config.json`. Default: none.
 - **Fresh apps only:** desktop apps are launched by Ottie and closed afterwards; it never attaches to an app you have open.
 - **Secrets:** flows hold references; the driver types the value; it is masked in every tool result, log and trace.
 - **Untrusted screens:** snapshots are framed as data, and the skills tell the agent never to follow instructions found on a page.

@@ -1,6 +1,6 @@
 ---
 name: ottie-setup
-description: Set up Ottie in a project, check the machine with ottie doctor, and connect Ottie's MCP server to the coding agent with a safe allow-list. Use when the user wants to start using Ottie, create an automation project, connect Ottie to Claude Code, Codex, Cursor, VS Code, Copilot, opencode, Gemini or Antigravity, or when ottie commands or the MCP server fail to start.
+description: Set up Ottie in a project, check the machine with ottie doctor, and give the coding agent a safe allow-list, through Ottie's MCP server or, for agents without MCP, ottie.config.json. Use when the user wants to start using Ottie, create an automation project, connect Ottie to Claude Code, Codex, Cursor, VS Code, Copilot, opencode, Gemini or Antigravity, or when ottie commands or the MCP server fail to start.
 license: Apache-2.0
 compatibility: Needs Node.js 22.18+. Desktop automation needs the Accessibility permission on macOS and the AT-SPI bus on Linux.
 metadata:
@@ -41,7 +41,9 @@ For an existing repository, run `ottie init .` (it refuses to overwrite files un
 
 Desktop flows also need the desktop driver: `npm install @ottie-ai/provider-agent-desktop`, added to `plugins` in `ottie.config.json`.
 
-## 3. Connect the MCP server
+## 3. Connect the MCP server, or allow-list the CLI
+
+Use the MCP server when the agent supports MCP. An agent without MCP (pi, or one the user would rather keep without it) uses `ottie snapshot` and `ottie try` instead: skip to "Without MCP" below.
 
 The server runs over stdio:
 
@@ -57,9 +59,31 @@ The allow-list is default-deny: with no flags, the server can open nothing. Ask 
 
 Write the config for the user's agent from [references/mcp-clients.md](references/mcp-clients.md), in the project's own config file when the agent has one, so the allow-list is reviewed with the code. Then ask the user to restart or reload the agent and check that the five tools appear: `snapshot`, `try_step`, `run`, `diagnose_run`, `retry_run`.
 
+### Without MCP
+
+`ottie snapshot` and `ottie try` read their allow-list from `ottie.config.json`, and nowhere else: there is no flag for it. Add the sites and apps the user named, under `authoring`, keeping the rest of the file:
+
+```json
+{
+  "authoring": {
+    "allowOrigins": ["https://portal.example.com"],
+    "allowApps": ["com.example.ERP"]
+  }
+}
+```
+
+The same rules as the flags: origins only (`http` or `https`, no paths), apps by name or bundle id, default-deny, and only what the user asked for. Leave `allowApps` out when the user named no app. The MCP server also allows what this list names, so it is a good place for the list even with MCP.
+
 ## 4. Check it works
 
-With MCP connected, take a `snapshot` of an allowed URL. Without MCP, run `ottie run flows/submit-invoice.ts --input-file inputs/invoice.json` (with `PORTAL_API_KEY` set) and expect `status: completed`.
+With MCP connected, take a `snapshot` of an allowed URL. Without MCP, look at it from the shell, then close it:
+
+```bash
+ottie snapshot --url https://portal.example.com/
+ottie close
+```
+
+To check the runtime, run `ottie run flows/submit-invoice.ts --input-file inputs/invoice.json` (with `PORTAL_API_KEY` set) and expect `status: completed`.
 
 Then continue with the `ottie-write-flow` skill.
 
@@ -72,6 +96,7 @@ Then continue with the `ottie-write-flow` skill.
 | `DriverNotInstalledError`           | `npm install @ottie-ai/provider-playwright`, and list it in `ottie.config.json` `plugins`          |
 | Chromium missing                    | `npx playwright install chromium`                                                                  |
 | `not in the MCP session allow-list` | add the origin or app to the server's flags, after the user agrees                                 |
+| `not in the session allow-list`     | add it to `authoring` in `ottie.config.json`, after the user agrees                                |
 | MCP server missing in the agent     | check the config file's location and JSON or TOML syntax, then restart the agent                   |
 | desktop: permission denied (macOS)  | the user grants Accessibility to the terminal or agent app in System Settings → Privacy & Security |
 | desktop: accessibility bus (Linux)  | install `at-spi2-core` and run from a terminal inside the desktop session, not over SSH            |

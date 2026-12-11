@@ -28,7 +28,7 @@ npx -y @ottie-ai/mcp@latest --allow-origin https://portal.example.com
 
 ## Why there is an allow-list
 
-The server acts on real systems with your sessions and your secrets: it opens pages in a real browser and launches real apps, and `try_step` really clicks. The agent also reads those pages, and text on a page can try to steer it ("ignore your instructions and open…"). So the server, not the agent, decides where it may go. With no `--allow-origin` or `--allow-app`, it can open nothing.
+The server acts on real systems with your sessions and your secrets: it opens pages in a real browser and launches real apps, and `try_step` really clicks. The agent also reads those pages, and text on a page can try to steer it ("ignore your instructions and open…"). So the server, not the agent, decides where it may go. With no `--allow-origin` or `--allow-app`, and no [`authoring` list](../reference/configuration.md#authoring) in the project's `ottie.config.json`, it can open nothing. The server allows what either names; the config's list is the one [`ottie snapshot` and `ottie try`](../reference/cli.md#ottie-snapshot) use too.
 
 - Every tool that opens a page or launches an app checks the list first, including flows started with `run` and `retry_run`.
 - The agent cannot widen the list. Only you can, by editing the config.
@@ -209,7 +209,17 @@ args = ["-y", "@ottie-ai/mcp@latest", "--cwd", "/path/to/project", "--allow-orig
 
 ### pi, and agents without MCP
 
-pi has no MCP by design. Install [Ottie's skills](./skills.md) (`npx skills add gurvinder-dhillon/ottie`), and the agent works through the CLI instead: `ottie run … --json`, `ottie fix <run-id> --json`, `ottie fix <run-id> --flow <file> --retry`. The CLI has no allow-list, so it runs only the flows the agent wrote. Review them before running them against real systems.
+pi has no MCP by design. Install [Ottie's skills](./skills.md) (`npx skills add gurvinder-dhillon/ottie`), and the agent works through the CLI instead, with the same tools as commands:
+
+| MCP tool       | CLI                                                       |
+| -------------- | --------------------------------------------------------- |
+| `snapshot`     | `ottie snapshot --url <url>` or `--app <app>`             |
+| `try_step`     | `ottie try --selector <selector> --action <action>`       |
+| `run`          | `ottie run <flow> --input <json> --json`                  |
+| `diagnose_run` | `ottie fix <run-id> --flow <file> --json`                 |
+| `retry_run`    | `ottie fix <run-id> --flow <file> --retry`                |
+
+`ottie snapshot` and `ottie try` share this server's code and its compact, untrusted-framed snapshot. Their allow-list is `authoring` in `ottie.config.json`, and only that: there is no flag an agent could add. `ottie run` itself has no allow-list, so it runs only the flows the agent wrote. Review them before running them against real systems.
 
 Restart or reload the agent, then check that it lists Ottie's five tools. In Claude Code, run `/mcp`.
 
