@@ -53,9 +53,10 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --exclude 'src/**/*.browser.test.ts' --exclude 'src/**/*.macos.test.ts'",
+    "test": "vitest run --exclude 'src/**/*.browser.test.ts' --exclude 'src/**/*.macos.test.ts' --exclude 'src/**/*.desktop.test.ts'",
     "test:browser": "vitest run src/mcp.browser.test.ts",
     "test:macos": "vitest run src/mcp.macos.test.ts",
-    "sample:snapshots": "tsc -p tsconfig.json && node scripts/sample-snapshots.mjs"
+    "sample:snapshots": "tsc -p tsconfig.json && node scripts/sample-snapshots.mjs",
+    "test:desktop": "vitest run src/mcp.desktop.test.ts"
   }
 }
