@@ -7,7 +7,7 @@ A GTK 3 window (`invoice_fixture.py`, Python and PyGObject) with the same contro
 - "Switch View" takes the form out of the window, which makes old refs stale.
 - The app quits by itself after `OTTIE_FIXTURE_TTL_SECONDS` (default 300).
 
-CI starts a `zenity` dialog first to hold the focus in its otherwise empty Xvfb desktop: agent-desktop will not launch an app while it cannot read the focused window. It is not a Python program, because agent-desktop names a Python script's app after its interpreter (`python3.x`), and `wait --text` is scoped by app name.
+CI (`plugins/provider-agent-desktop/scripts/linux-session.sh`) starts a `zenity` dialog first to hold the focus in its otherwise empty Xvfb desktop: agent-desktop will not launch an app while it cannot read the focused window. It is not a Python program, because agent-desktop names a Python script's app after its interpreter (`python3.x`), and `wait --text` is scoped by app name.
 
 ## Run
 

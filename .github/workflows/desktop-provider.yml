@@ -58,25 +58,7 @@ jobs:
           OTTIE_DESKTOP_REPORT_PATH: ${{ github.workspace }}/plugins/provider-agent-desktop/results/linux.json
         run: |
           export AGENT_DESKTOP_HOME="$(mktemp -d)"
-          dbus-run-session -- bash -euo pipefail -c '
-            export DISPLAY=:99
-            Xvfb :99 -screen 0 1280x800x24 -nolisten tcp &
-            for i in $(seq 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.2; done
-            openbox >/dev/null 2>&1 &
-            /usr/libexec/at-spi-bus-launcher --launch-immediately &
-            sleep 1
-            # A desktop always has a focused window; Xvfb has none, and agent-desktop will not launch without one.
-            # Not a Python program: agent-desktop names a Python script's app after the interpreter, and `wait --text`
-            # is scoped by app name, so a second python3 app would take the fixture's text waits.
-            zenity --info --title "Ottie focus holder" --text "Holds the focus while the desktop tests run." --timeout 900 &
-            holder=$!
-            trap "kill $holder 2>/dev/null || true" EXIT
-            for i in $(seq 50); do xdotool search --name "Ottie focus holder" >/dev/null 2>&1 && break; sleep 0.2; done
-            xdotool search --name "Ottie focus holder" windowactivate --sync || true
-            node --input-type=module -e "const {resolveAgentDesktopBinary:r}=await import(\"./dist/index.js\");console.log(r())" \
-              | xargs -I{} {} status || true
-            pnpm test:desktop
-          '
+          dbus-run-session -- scripts/linux-session.sh pnpm test:desktop
       - uses: actions/upload-artifact@v4
         if: always()
         with:
