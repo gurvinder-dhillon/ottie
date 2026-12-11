@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SnapshotResult, UiNode } from "@ottie-ai/protocol";
-import { formatCompactSnapshot, resolveShortRef } from "./index.js";
+import { formatCompactSnapshot, resolveShortRef } from "./snapshot.js";
 
 function node(ref: string, role: UiNode["role"], extra: Partial<UiNode> = {}): UiNode {
   const children = extra.children;

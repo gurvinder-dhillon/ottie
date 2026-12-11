@@ -513,6 +513,20 @@ interface AiDeps extends ModelCallDeps {
 }
 ```
 
+### AuthoringConfig
+
+The authoring allow-list (Threat Model T2): what `ottie snapshot` and `ottie try` may open, and what the MCP server
+allows on top of its `--allow-origin` / `--allow-app` flags (#225). Default-deny: absent, nothing.
+
+```ts
+interface AuthoringConfig {
+  /** Web origins the authoring tools may open, `http` or `https` (`https://portal.example.com`). */
+  readonly allowOrigins?: readonly string[];
+  /** Desktop apps they may launch, by name, bundle id, program or AppUserModelID. */
+  readonly allowApps?: readonly string[];
+}
+```
+
 ### Classified
 
 ```ts
@@ -845,6 +859,8 @@ interface OttieConfig {
   readonly settings?: Readonly<Record<string, unknown>>;
   /** Named environment profiles (`dev`, `staging`, `prod`, …) (ADR-007 §2.5, PH1-T25). */
   readonly environments?: Readonly<Record<string, EnvironmentProfile>>;
+  /** The authoring allow-list for `ottie snapshot`, `ottie try` and the MCP server (#225). */
+  readonly authoring?: AuthoringConfig;
 }
 ```
 

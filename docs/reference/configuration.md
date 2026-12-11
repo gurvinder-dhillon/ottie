@@ -36,6 +36,7 @@ A project is a folder with `ottie.config.json`. The CLI, `createLocalRuntime`, t
 | `plugins`      | array  | the plugins to load                                           |
 | `settings`     | object | non-secret settings                                           |
 | `environments` | object | named profiles                                                |
+| `authoring`    | object | what coding agents may open: the [allow-list](#authoring)     |
 
 ## Environment profiles
 
@@ -45,6 +46,26 @@ A project is a folder with `ottie.config.json`. The CLI, `createLocalRuntime`, t
 | `plugins`  | replaces the top-level `plugins`                                          |
 | `secrets`  | the secrets plugin for this environment, instead of environment variables |
 | `settings` | merged over the top-level `settings`                                      |
+
+## Authoring
+
+What `ottie snapshot` and `ottie try` may open while a coding agent writes a flow, and what the [MCP server](../agents/mcp.md) allows on top of its own flags (Threat Model T2). Default-deny: with no `authoring`, they open nothing.
+
+```json
+{
+  "authoring": {
+    "allowOrigins": ["https://portal.example.com"],
+    "allowApps": ["TextEdit"]
+  }
+}
+```
+
+| Field          | Meaning                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------- |
+| `allowOrigins` | web origins, `http` or `https`; the path is ignored                                                           |
+| `allowApps`    | desktop apps to launch, by name, bundle id, program or AppUserModelID; never attached to when already open |
+
+The list is in the project so it is reviewed with the code. An agent should ask before adding to it. A change takes effect at the next command: the [CLI session](./cli.md#the-session) starts again.
 
 ## Plugin entries
 

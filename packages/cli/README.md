@@ -129,6 +129,19 @@ Endpoints:
 - `GET /runs/:id` — run details, steps, summary, and structured events
 - `POST /runs` — run a flow (`{ "flow": "flows/hello.mjs", "input": {}, "runId": "..." }`)
 
+### `ottie snapshot`, `ottie try`, `ottie close`
+
+The MCP server's `snapshot` and `try_step`, as commands, for coding agents without MCP (#225). They share the MCP server's code: the same compact, untrusted-framed snapshot with short refs, and the same default-deny allow-list, read only from `authoring` in `ottie.config.json`.
+
+```bash
+ottie snapshot --url https://portal.example.com/invoices/new
+ottie try --selector id=invoice-number --action fill --value INV-1
+ottie try --ref e7 --action read
+ottie close
+```
+
+The page stays open between commands in a per-project background session (a Unix socket in a private folder, or a named pipe, with a per-session token; never a port). It restarts when `ottie.config.json` changes and ends after 15 minutes idle (`OTTIE_SESSION_IDLE_MS`). `ottie try` is not journaled and really acts: never use it on a control that submits, saves, sends, pays or deletes.
+
 ## Environment profiles (`ottie.config.json`)
 
 Define named environments in `ottie.config.json` (ADR-007 §2.5, PH1-T25) so the same flow runs on a laptop with `.env` secrets and in production with a vault, without code changes:

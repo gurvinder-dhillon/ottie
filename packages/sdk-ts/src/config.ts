@@ -36,6 +36,17 @@ export interface EnvironmentProfile {
   readonly settings?: Readonly<Record<string, unknown>>;
 }
 
+/**
+ * The authoring allow-list (Threat Model T2): what `ottie snapshot` and `ottie try` may open, and what the MCP server
+ * allows on top of its `--allow-origin` / `--allow-app` flags (#225). Default-deny: absent, nothing.
+ */
+export interface AuthoringConfig {
+  /** Web origins the authoring tools may open, `http` or `https` (`https://portal.example.com`). */
+  readonly allowOrigins?: readonly string[];
+  /** Desktop apps they may launch, by name, bundle id, program or AppUserModelID. */
+  readonly allowApps?: readonly string[];
+}
+
 export interface OttieConfig {
   /** The project name, recorded on every run (ADR-007 §2.4). */
   readonly name?: string;
@@ -48,6 +59,8 @@ export interface OttieConfig {
   readonly settings?: Readonly<Record<string, unknown>>;
   /** Named environment profiles (`dev`, `staging`, `prod`, …) (ADR-007 §2.5, PH1-T25). */
   readonly environments?: Readonly<Record<string, EnvironmentProfile>>;
+  /** The authoring allow-list for `ottie snapshot`, `ottie try` and the MCP server (#225). */
+  readonly authoring?: AuthoringConfig;
 }
 
 export interface ResolvedEnvironmentConfig {
@@ -189,6 +202,8 @@ export function loadProjectConfig(cwd: string): OttieConfig {
     }
   }
 
+  const authoring = parseAuthoring(raw["authoring"], configPath);
+
   return {
     ...(typeof raw["name"] === "string" ? { name: raw["name"] } : {}),
     ...(typeof raw["journal"] === "string" ? { journal: raw["journal"] } : {}),
@@ -196,6 +211,28 @@ export function loadProjectConfig(cwd: string): OttieConfig {
     ...(plugins !== undefined ? { plugins } : {}),
     ...(settings !== undefined ? { settings } : {}),
     ...(environments !== undefined ? { environments } : {}),
+    ...(authoring !== undefined ? { authoring } : {}),
+  };
+}
+
+function parseAuthoring(raw: unknown, configPath: string): AuthoringConfig | undefined {
+  if (raw === undefined) return undefined;
+  if (!isPlainRecord(raw)) {
+    throw new Error(`Invalid "authoring" in ${configPath}: expected an object with "allowOrigins" and "allowApps"`);
+  }
+  const list = (key: "allowOrigins" | "allowApps"): string[] | undefined => {
+    const value = raw[key];
+    if (value === undefined) return undefined;
+    if (!Array.isArray(value) || !value.every((v) => typeof v === "string" && v.trim().length > 0)) {
+      throw new Error(`Invalid "authoring.${key}" in ${configPath}: expected an array of non-empty strings`);
+    }
+    return value as string[];
+  };
+  const allowOrigins = list("allowOrigins");
+  const allowApps = list("allowApps");
+  return {
+    ...(allowOrigins !== undefined ? { allowOrigins } : {}),
+    ...(allowApps !== undefined ? { allowApps } : {}),
   };
 }
 

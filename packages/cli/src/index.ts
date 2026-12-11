@@ -7,3 +7,4 @@ export * from "./commands/fix.js";
 export * from "./commands/test.js";
 export * from "./commands/dev.js";
 export * from "./cli.js";
+export * from "./authoring/index.js";

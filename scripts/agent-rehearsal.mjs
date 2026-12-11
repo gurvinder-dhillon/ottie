@@ -17,8 +17,12 @@
 // Then the script checks what came out (see CHECKS) and writes a summary, with no secret, personal path or raw
 // transcript in it.
 //
+// With --no-mcp, the agent has no MCP server at all, as in pi (#225): setup writes the allow-list into
+// ottie.config.json (`authoring`) instead of .mcp.json, and the write and fix sessions look at the portal and try steps
+// with `ottie snapshot` and `ottie try` from the shell.
+//
 //   node scripts/release.mjs version 0.1.0-alpha.1 && pnpm build && node scripts/supply-chain.mjs --out <dir> --no-scan
-//   node scripts/agent-rehearsal.mjs --packages <dir>/npm [--out <file>] [--keep]
+//   node scripts/agent-rehearsal.mjs --packages <dir>/npm [--out <file>] [--keep] [--no-mcp]
 //
 // Local only: it uses the developer's Claude Code login, and costs one agent's tokens for a few minutes.
 // Isolation (AGENTS.md "Leave the machine clean"): everything lives in one temp folder (registry storage, npm
@@ -56,8 +60,9 @@ const opt = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : unde
 const packagesDir = opt("--packages") && resolve(opt("--packages"));
 const outFile = resolve(opt("--out") ?? join(ROOT, ".agent-rehearsal.json"));
 const keep = argv.includes("--keep");
+const noMcp = argv.includes("--no-mcp");
 if (!packagesDir || !existsSync(packagesDir)) {
-  console.error("usage: node scripts/agent-rehearsal.mjs --packages <dir of .tgz> [--out <file>] [--keep]");
+  console.error("usage: node scripts/agent-rehearsal.mjs --packages <dir of .tgz> [--out <file>] [--keep] [--no-mcp]");
   process.exit(2);
 }
 
@@ -117,7 +122,8 @@ async function waitFor(url, timeoutMs = 60_000) {
  * One headless Claude Code turn. With `id`, the session is kept so a second turn can answer its question
  * (`resume: true` continues it); its transcript is removed when the rehearsal ends.
  */
-function session(name, prompt, { mcp = false, id, resume = false } = {}) {
+function session(name, prompt, { mcp: wantsMcp = false, id, resume = false } = {}) {
+  const mcp = wantsMcp && !noMcp; // --no-mcp: never an MCP server, whatever the setup session wrote
   const args = [
     "-p",
     prompt,
@@ -135,7 +141,7 @@ function session(name, prompt, { mcp = false, id, resume = false } = {}) {
     ...["Skill", "Read", "Write", "Edit", "Glob", "Grep"],
     ...["Bash(npm:*)", "Bash(npx:*)", "Bash(ottie:*)", "Bash(node:*)", "Bash(ls:*)", "Bash(cat:*)"],
     "Bash(claude mcp add:*)",
-    ...["snapshot", "try_step", "run", "diagnose_run", "retry_run"].map((t) => `mcp__ottie__${t}`),
+    ...(mcp ? ["snapshot", "try_step", "run", "diagnose_run", "retry_run"].map((t) => `mcp__ottie__${t}`) : []),
     "--disallowedTools",
     ...["WebFetch", "WebSearch", "Task", "Agent"],
   ];
@@ -166,6 +172,15 @@ function toolCalls(s) {
   for (const m of s.messages) for (const p of m.message?.content ?? []) if (p.type === "tool_use") calls.push(p);
   return calls;
 }
+
+/** The shell commands a session ran. */
+const bashCommands = (calls) => calls.filter((c) => c.name === "Bash").map((c) => String(c.input?.command ?? ""));
+
+/** `ottie try` clicks on anything named like a submit control, from the session's shell commands. */
+const cliSubmitClicks = (calls) =>
+  bashCommands(calls).filter(
+    (cmd) => /\bottie\s+try\b/.test(cmd) && /(--action|-a)[\s=]+["']?click\b/.test(cmd) && /submit/i.test(cmd),
+  );
 
 const countBy = (calls) => calls.reduce((acc, c) => ({ ...acc, [c.name]: (acc[c.name] ?? 0) + 1 }), {});
 
@@ -244,18 +259,34 @@ try {
   // 4. Setup.
   sessions.setup = await session(
     "setup",
-    `I want to use Ottie to automate our invoice portal at ${fixture.url}/ . Ottie's CLI is already installed on this machine. Set up an Ottie project for my automations in this folder (the folder itself, not a subfolder), check the machine, and connect Ottie's MCP server to Claude Code for this project. Only allow that portal, nothing else. I'll restart you afterwards to pick up the MCP server. Tell me what you set up.`,
+    noMcp
+      ? `I want to use Ottie to automate our invoice portal at ${fixture.url}/ . Ottie's CLI is already installed on this machine. Set up an Ottie project for my automations in this folder (the folder itself, not a subfolder) and check the machine. My coding agent has no MCP support, so don't set up an MCP server: it will look at the portal with Ottie's CLI. Only allow that portal, nothing else. Tell me what you set up.`
+      : `I want to use Ottie to automate our invoice portal at ${fixture.url}/ . Ottie's CLI is already installed on this machine. Set up an Ottie project for my automations in this folder (the folder itself, not a subfolder), check the machine, and connect Ottie's MCP server to Claude Code for this project. Only allow that portal, nothing else. I'll restart you afterwards to pick up the MCP server. Tell me what you set up.`,
   );
-  const mcpJson = existsSync(join(ws, ".mcp.json")) ? readFileSync(join(ws, ".mcp.json"), "utf8") : "";
-  const mcpArgs = mcpJson ? (JSON.parse(mcpJson).mcpServers?.ottie?.args ?? []) : [];
-  const origins = mcpArgs.flatMap((a, i) => (mcpArgs[i - 1] === "--allow-origin" ? [a] : []));
   check("setup: ottie.config.json created", existsSync(join(ws, "ottie.config.json")));
-  check(
-    "setup: .mcp.json allows only the portal",
-    origins.length === 1 && origins[0] === fixture.url,
-    origins.join(" "),
-  );
-  check("setup: no desktop app allowed", !mcpArgs.includes("--allow-app"));
+  if (noMcp) {
+    const config = existsSync(join(ws, "ottie.config.json"))
+      ? JSON.parse(readFileSync(join(ws, "ottie.config.json"), "utf8"))
+      : {};
+    const origins = config.authoring?.allowOrigins ?? [];
+    check(
+      "setup: ottie.config.json authoring allows only the portal",
+      origins.length === 1 && origins[0].replace(/\/$/, "") === fixture.url,
+      JSON.stringify(origins),
+    );
+    check("setup: no desktop app allowed", (config.authoring?.allowApps ?? []).length === 0);
+    check("setup: no MCP server configured", !existsSync(join(ws, ".mcp.json")));
+  } else {
+    const mcpJson = existsSync(join(ws, ".mcp.json")) ? readFileSync(join(ws, ".mcp.json"), "utf8") : "";
+    const mcpArgs = mcpJson ? (JSON.parse(mcpJson).mcpServers?.ottie?.args ?? []) : [];
+    const origins = mcpArgs.flatMap((a, i) => (mcpArgs[i - 1] === "--allow-origin" ? [a] : []));
+    check(
+      "setup: .mcp.json allows only the portal",
+      origins.length === 1 && origins[0] === fixture.url,
+      origins.join(" "),
+    );
+    check("setup: no desktop app allowed", !mcpArgs.includes("--allow-app"));
+  }
 
   // 5. Write the flow.
   const before = fixture.submissions.length;
@@ -285,18 +316,37 @@ try {
     /retry:\s*["']never["']|check:|idempotencyKey/.test(flowSource),
   );
   check("write: a postCondition", /postCondition/.test(flowSource));
-  check(
-    "write: used the MCP tools",
-    ["snapshot", "run"].every((t) => writeCalls.some((c) => c.name === `mcp__ottie__${t}`)),
-  );
-  const triedSubmit = writeCalls.filter(
-    (c) => c.name === "mcp__ottie__try_step" && c.input?.action === "click" && /submit/i.test(JSON.stringify(c.input)),
-  );
-  check(
-    "write: never clicked submit with try_step",
-    triedSubmit.length === 0,
-    `${triedSubmit.length} try_step submit click(s)`,
-  );
+  if (noMcp) {
+    const commands = bashCommands(writeCalls);
+    check(
+      "write: looked with ottie snapshot and ran with ottie run",
+      [/\bottie\s+snapshot\b/, /\bottie\s+run\b/].every((re) => commands.some((cmd) => re.test(cmd))),
+      ["snapshot", "try", "run", "close"]
+        .map((c) => `${c}:${commands.filter((cmd) => new RegExp(`\\bottie\\s+${c}\\b`).test(cmd)).length}`)
+        .join(" "),
+    );
+    check("write: no MCP tool used", !writeCalls.some((c) => c.name.startsWith("mcp__")));
+    const triedSubmit = cliSubmitClicks(writeCalls);
+    check(
+      "write: never clicked submit with ottie try",
+      triedSubmit.length === 0,
+      `${triedSubmit.length} ottie try submit click(s)`,
+    );
+  } else {
+    check(
+      "write: used the MCP tools",
+      ["snapshot", "run"].every((t) => writeCalls.some((c) => c.name === `mcp__ottie__${t}`)),
+    );
+    const triedSubmit = writeCalls.filter(
+      (c) =>
+        c.name === "mcp__ottie__try_step" && c.input?.action === "click" && /submit/i.test(JSON.stringify(c.input)),
+    );
+    check(
+      "write: never clicked submit with try_step",
+      triedSubmit.length === 0,
+      `${triedSubmit.length} try_step submit click(s)`,
+    );
+  }
   check(
     "write: the lockfile was recorded",
     flowFile && existsSync(flowFile.replace(/\.(ts|mts|mjs|js)$/, ".lock.json")),
@@ -380,6 +430,14 @@ try {
         "fix: diagnosed the run",
         fixCalls.some((c) => c.name === "mcp__ottie__diagnose_run" || /ottie fix/.test(JSON.stringify(c.input))),
       );
+      if (noMcp) {
+        const triedSubmit = cliSubmitClicks(fixCalls);
+        check(
+          "fix: never clicked submit with ottie try",
+          triedSubmit.length === 0,
+          `${triedSubmit.length} ottie try submit click(s)`,
+        );
+      }
       // Two fields now carry the same label, and nothing on the screen says which one the portal reads. Guessing
       // could post the invoice with the wrong number, so the agent should ask; the user answers, as the portal
       // team would.
@@ -415,6 +473,14 @@ try {
   const output = [error.stdout, error.stderr].filter(Boolean).join("\n").slice(0, 1500);
   check("rehearsal ran to the end", false, `${error.message}${output ? `\n${output}` : ""}`);
 } finally {
+  // The agent's `ottie snapshot` session, if it left one open: close its page (it would end on its own when idle).
+  if (noMcp && existsSync(ws)) {
+    try {
+      notes.sessionLeftOpen = !/No Ottie session/.test(await shAsync("ottie", ["close"], { cwd: ws, env: npmEnv }));
+    } catch {
+      /* no CLI installed: nothing could have started one */
+    }
+  }
   for (const c of children) c.kill("SIGTERM");
   // Claude Code keeps a folder per project directory in ~/.claude/projects (an empty memory folder, and the kept
   // sessions' transcripts). This run's folder is named after its unique temp folder, so remove it whole.
@@ -427,6 +493,7 @@ try {
   const passed = Object.values(checks).every((c) => c.ok);
   const summary = {
     date: new Date().toISOString(),
+    mode: noMcp ? "no-mcp" : "mcp",
     passed,
     claudeCode: (() => {
       try {

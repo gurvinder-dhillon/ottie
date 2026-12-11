@@ -70,7 +70,19 @@ describe("ottie (PH0-T12)", () => {
     const missing = await captureCli(["run"], dir);
     expect(missing.code).toBe(1);
     expect(missing.stderr).toContain("--update-lockfile");
-    for (const command of ["init", "runs", "trace", "fix", "test", "doctor", "dev", "kernel"]) {
+    for (const command of [
+      "init",
+      "runs",
+      "trace",
+      "fix",
+      "test",
+      "doctor",
+      "dev",
+      "kernel",
+      "snapshot",
+      "try",
+      "close",
+    ]) {
       const out = await captureCli([command, "--help"], dir);
       expect(out.code, command).toBe(0);
       expect(out.stdout, command).toContain(`ottie ${command}`);
