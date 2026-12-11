@@ -25,7 +25,7 @@ npx skills add gurvinder-dhillon/ottie      # gives your agent Ottie's skills
 >
 > **You (a month later):** Last night's invoice run failed, run id `inv-0412`. Fix it.
 
-The [skills](docs/agents/skills.md) teach the agent to install Ottie, connect Ottie's [MCP server](docs/agents/mcp.md) with an allow-list of only the apps you named, write a durable flow, and repair a failed run without repeating anything. They work with Claude Code, Codex, Cursor, VS Code, Copilot, opencode, Gemini, Antigravity and any agent that reads [Agent Skills](https://agentskills.io).
+The [skills](docs/agents/skills.md) teach the agent to install Ottie, look at and try steps on only the apps you named (through Ottie's [MCP server](docs/agents/mcp.md), or the [`ottie` CLI](#the-ottie-cli) when the agent has no MCP), write a durable flow, and repair a failed run without repeating anything. They work with Claude Code, Codex, Cursor, VS Code, Copilot, opencode, Gemini, Antigravity and any agent that reads [Agent Skills](https://agentskills.io).
 
 What you review is ordinary code:
 
@@ -92,15 +92,31 @@ See the [roadmap](docs/sdlc/roadmap.md) for what comes next.
 
 > **Pre-alpha.** The first alpha is being prepared and Ottie is not on npm or PyPI yet, so an agent cannot install it until then. To try it today, [install from source](docs/getting-started/installation.md#from-source).
 
-## Without an agent
+## The `ottie` CLI
 
-Everything the agent does is a command you can run yourself:
+Everything the agent does is a command you can run yourself, and an agent without MCP uses the same commands:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/gurvinder-dhillon/ottie/main/scripts/install/install.sh | sh
 ottie init my-first-automation && cd my-first-automation && npm install
 PORTAL_API_KEY=demo-key npm start
 ```
+
+| Command                                      | What it does                                                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `ottie init [dir]`                           | a new project: configuration, an example flow with a demo page, and tests                                   |
+| `ottie snapshot --url <url>` / `--app <app>` | look at an allow-listed page or app: a compact accessibility tree with short refs, framed as untrusted data |
+| `ottie try --action fill --selector <sel>`   | try one step on it, not journaled, to check a selector before it goes into a flow                           |
+| `ottie close`                                | close the pages and apps `snapshot` opened                                                                  |
+| `ottie run <flow>`                           | run a flow, journaled: a crashed run resumes, a completed step is never repeated                            |
+| `ottie test`                                 | replay a flow against recorded screens, or run the project's tests                                          |
+| `ottie runs [run-id]`                        | run history, steps and events                                                                               |
+| `ottie trace <run-id>`                       | write the trace viewer for a run recorded with `--trace`                                                    |
+| `ottie fix <run-id>`                         | diagnose a failed run, apply reviewed heals, and resume it without repeating a step                         |
+| `ottie dev`                                  | a local runtime with an HTTP API, for development                                                           |
+| `ottie doctor`                               | check this machine: Node.js, drivers, browsers, desktop permissions, the Python SDK                         |
+
+`ottie snapshot` and `ottie try` only reach the origins and apps listed under `authoring` in `ottie.config.json`. A Java Swing app is `--app java:dist/app.jar`. Every command and flag is in the [CLI reference](docs/reference/cli.md).
 
 The [Quickstart](docs/getting-started/quickstart.md) walks through it in five minutes: a real bot on a bundled demo page, its run history and its trace.
 
