@@ -54,26 +54,29 @@ Use AI where it is good, at **writing** the automation, and plain code where you
 4. **When the UI changes,** Ottie heals the selector from recorded fingerprints, uses the heal only if the step's post-condition still holds, and `ottie fix` turns it into a change you approve.
 
 ```ts
-import { workflow, z } from "@ottie-ai/sdk";
+import { secret, step, web, workflow, z } from "@ottie-ai/sdk";
+import type { WebPage } from "@ottie-ai/sdk";
 
-export default workflow({
-  id: "finance.submit-invoice",
-  input: z.object({ portal: z.string().url(), invoice: z.string(), amount: z.number() }),
-  async run(ctx, input) {
-    const page = await ctx.web.open(input.portal);
-    return ctx.step(
-      "submit",
-      async () => {
-        await page.locator("id=invoice-number").fill(input.invoice);
-        await page.locator("id=amount").fill(input.amount.toFixed(2));
-        await page.locator("id=api-key").fill(ctx.secrets.ref("PORTAL_API_KEY")); // never in code or logs
-        await page.locator("role=button[name='Submit invoice']").click();
-        return page.locator("id=status").textContent();
-      },
-      { retry: "never", postCondition: (status) => status.includes(input.invoice) }, // never submitted twice
-    );
+const Input = z.object({ portal: z.string().url(), invoice: z.string(), amount: z.number() });
+type Input = z.output<typeof Input>;
+
+const submitInvoice = step(
+  "submit-invoice",
+  async (page: WebPage, input: Input) => {
+    await page.locator("id=invoice-number").fill(input.invoice);
+    await page.locator("id=amount").fill(input.amount.toFixed(2));
+    await page.locator("id=api-key").fill(secret("PORTAL_API_KEY")); // never in code or logs
+    await page.locator("role=button[name='Submit invoice']").click();
+    return page.locator("id=status").textContent();
   },
-});
+  { retry: "never", postCondition: (status, _page, input) => status.includes(input.invoice) }, // never submitted twice
+);
+
+export default workflow(
+  "finance.submit-invoice",
+  async (input) => submitInvoice(await web.open(input.portal), input),
+  { input: Input },
+);
 ```
 
 ```bash

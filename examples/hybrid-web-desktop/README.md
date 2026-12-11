@@ -23,7 +23,7 @@ node examples/hybrid-web-desktop/agent-eval/run-eval.mjs              # the agen
 
 ## The agent eval
 
-`agent-eval/run-eval.mjs` gives a fresh Claude Code session the one-paragraph prompt in `agent-eval/prompt.md`, with Ottie's authoring MCP server as its only MCP server. It is isolated:
+`agent-eval/run-eval.mjs` gives a fresh Claude Code session the one-paragraph prompt in `agent-eval/prompt.md`, with Ottie's authoring MCP server as its only MCP server and the `ottie-write-flow` skill as its only skill (ADR-009 §7: the skill is what teaches the flow's shape). It holds the desktop lock while it runs. It is isolated:
 
 - it runs in a new folder outside this repository, so no CLAUDE.md or AGENTS.md reaches it;
 - its tools are the MCP tools plus reading and writing files; Bash, web access and subagents are denied;

@@ -46,6 +46,8 @@ export default workflow({
 });
 ```
 
+In a flow written with `step()` and `workflow(id, fn)`, take `ai` from the run's context: `const { ai } = flowContext();`, then `ai.classify(…)` and `ai.extract(…)` as above. Call them from the workflow function, not inside another step.
+
 - **`extract(name, { input, schema })`** returns `{ data, confidence }`. `data` is validated against the Zod schema; an answer that does not match fails the step.
 - **`classify(name, { input, labels })`** returns `{ label, confidence }`, and the label is always one of `labels`.
 - **Options for both:** `instructions` (what the fields mean), `model` (another model of the same provider for this step), `minConfidence` and `maxOutputTokens`.

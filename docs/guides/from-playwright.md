@@ -33,26 +33,26 @@ If you already write Playwright scripts or Playwright tests, you can keep that c
 
 ```ts
 import type { Page } from "playwright";
-import { workflow, z } from "@ottie-ai/sdk";
+import { secret, step, web, workflow, z } from "@ottie-ai/sdk";
+import type { WebPage } from "@ottie-ai/sdk";
 
-export const submitInvoice = workflow({
-  id: "finance.submit-invoice",
-  input: z.object({ portal: z.string().url(), invoice: z.string() }),
-  async run(ctx, input) {
-    const page = await ctx.web.open(input.portal);
-    return ctx.step(
-      "submit",
-      async () => {
-        const pw = page.playwright<Page>(); // your existing Playwright code, unchanged
-        await pw.fill("#invoice-number", input.invoice);
-        await page.locator("id=api-secret").fill(ctx.secrets.ref("PORTAL_API_SECRET")); // secrets: by reference
-        await pw.getByRole("button", { name: "Submit Invoice" }).click();
-        return pw.getByTestId("submission-status").textContent();
-      },
-      { retry: "never" }, // a submit that was interrupted pauses for a person instead of repeating
-    );
+const submitToPortal = step(
+  "submit-invoice",
+  async (page: WebPage, invoice: string) => {
+    const pw = page.playwright<Page>(); // your existing Playwright code, unchanged
+    await pw.fill("#invoice-number", invoice);
+    await page.locator("id=api-secret").fill(secret("PORTAL_API_SECRET")); // secrets: by reference
+    await pw.getByRole("button", { name: "Submit Invoice" }).click();
+    return pw.getByTestId("submission-status").textContent();
   },
-});
+  { retry: "never" }, // a submit that was interrupted pauses for a person instead of repeating
+);
+
+export const submitInvoice = workflow(
+  "finance.submit-invoice",
+  async (input) => submitToPortal(await web.open(input.portal), input.invoice),
+  { input: z.object({ portal: z.string().url(), invoice: z.string() }) },
+);
 ```
 
 Use the raw page for anything Playwright does. Type secrets through an Ottie locator, as shown, so the raw page and your code never see them.
@@ -79,11 +79,11 @@ For desktop steps in the same test, load the agent-desktop driver into `ottie.ke
 ## 3. Migrating a script, step by step
 
 1. **Wrap the script in a `workflow()`** with a Zod input, in place of the script's arguments or environment variables.
-2. **Split it into `ctx.step`s** at points where a crash should resume: one step per form submission or other side effect.
+2. **Split it into named `step()`s** at points where a crash should resume: one step per form submission or other side effect, named after what it does. A step that runs once per item in a loop needs a `key` (the item's id).
 3. **Protect state-changing steps:**
    - with `check` if the target can be queried ("is it already submitted?");
    - with an `idempotencyKey` if the target deduplicates;
    - otherwise with `retry: "never"`, so an interrupted step pauses for a person.
-4. **Replace secret values with `ctx.secrets.ref("NAME")`,** typed through an Ottie locator.
+4. **Replace secret values with `secret("NAME")`,** typed through an Ottie locator.
 5. **Keep Playwright code** inside steps through `page.playwright()`. Move it to Ottie locators only where you want desktop parity, self-healing or agent authoring.
 6. **Run it with `ottie run`**, or with `@ottie-ai/playwright-test` from your existing test suite.

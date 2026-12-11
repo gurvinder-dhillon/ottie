@@ -7,29 +7,29 @@ title: "Manage secrets"
 Flows name secrets; plugins provide them. This guide sets up each provider. For what Ottie guarantees, see [Secrets](../concepts/secrets.md).
 
 ```ts
-import { workflow, z } from "@ottie-ai/sdk";
+import { secret, step, web, workflow, z } from "@ottie-ai/sdk";
+import type { WebPage } from "@ottie-ai/sdk";
 
-export default workflow({
-  id: "portal.sign-in",
-  input: z.object({ portal: z.string().url() }),
-  async run(ctx, input) {
-    const page = await ctx.web.open(input.portal);
-    return ctx.step(
-      "sign-in",
-      async () => {
-        await page.locator("name=Password").fill(ctx.secrets.ref("PORTAL_PASSWORD"));
-        await page.locator("role=button[name='Sign in']").click();
-        return true;
-      },
-      { readOnly: true },
-    );
+const signIn = step(
+  "sign-in",
+  async (page: WebPage) => {
+    await page.locator("name=Password").fill(secret("PORTAL_PASSWORD")); // a reference: the driver types the value
+    await page.locator("role=button[name='Sign in']").click();
+    return true;
   },
+  { readOnly: true },
+);
+
+export default workflow("portal.sign-in", async (input) => signIn(await web.open(input.portal)), {
+  input: z.object({ portal: z.string().url() }),
 });
 ```
 
+`secret("NAME")` inside a run is the same reference as `ctx.secrets.ref("NAME")` in the `workflow({ run(ctx) })` form.
+
 ## Environment variables (default)
 
-With `@ottie-ai/secrets-env`, `ctx.secrets.ref("PORTAL_PASSWORD")` reads the variable of that name. A `prefix` keeps environments apart: with `{ "prefix": "DEV_" }` it reads `DEV_PORTAL_PASSWORD`.
+With `@ottie-ai/secrets-env`, `secret("PORTAL_PASSWORD")` reads the variable of that name. A `prefix` keeps environments apart: with `{ "prefix": "DEV_" }` it reads `DEV_PORTAL_PASSWORD`.
 
 ```json
 {

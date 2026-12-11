@@ -168,6 +168,12 @@ For **batch DAG schedulers** (**Airflow**, Dagster, Prefect, Kestra, n8n, GitHub
 One engine, two first-class SDKs, following Playwright's architecture:
 
 - **TypeScript SDK (`@ottie-ai/sdk`):** in-process interface to the kernel.
+  > **Flow code (ADR-009, accepted 2026-12-08):** flows lead with named, function-style steps. `step(name, fn, options)` returns an ordinary async function whose every call is one `ctx.step` (same journal entry, replay, `check`, `idempotencyKey`, `readOnly`, `retry: "never"`, `postCondition`); `workflow(id, fn, options)` takes only the input; and `web.open`, `desktop.launch` and `secret()` find the current run through `AsyncLocalStorage`. No compiler is involved, and plain Node still runs the `.ts` file. `workflow({ id, input, run(ctx, input) })` with `ctx.step` stays supported as the equivalent explicit form, and the two mix in one flow:
+  >
+  > ```ts
+  > const submitInvoice = step("submit-invoice", async (page: WebPage, invoice: string) => { … }, { retry: "never" });
+  > export default workflow("finance.submit-invoice", async (input) => submitInvoice(await web.open(input.portal), input.invoice));
+  > ```
 - **Python SDK (`ottie` on PyPI):** idiomatic sync and async client speaking JSON-RPC over stdio to the kernel, which ships *inside the wheel* as a single executable, so `pip install ottie` needs no separate Node install (proven by spike G-S03).
   > **Amended 2026-12-03 (ADR-001):** the kernel is not bundled. The SDK starts the Ottie CLI installed from npm, which needs Node.js 22.13 or later. `ottie doctor` and the install guide cover setup.
 - **No hand-written drift:** the Python client and Pydantic models are generated from the protocol schemas; a parity test runs the same reference flows through both SDKs.

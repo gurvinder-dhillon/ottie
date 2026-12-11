@@ -70,22 +70,22 @@ export interface CoordinateApi {
   typeAt(x: number, y: number, text: TextOrSecret): Promise<void>;
 }
 
-/** A page opened by `ctx.web.open`. It closes when the run ends. */
+/** A page opened by `web.open` (or `ctx.web.open`) in a run. It closes when the run ends. */
 export interface WebPage extends CoordinateApi {
   readonly target: TargetDescriptor;
   locator(selector: string, options?: LocatorOptions): Locator;
   goto(url: string): Promise<void>;
   close(): Promise<void>;
   /**
-   * The raw Playwright `Page` behind this target, for existing Playwright code (PH1-T33). Use it inside `ctx.step`,
-   * so the step is journaled and replays on resume. Secrets still go through `locator(...).fill(ctx.secrets.ref(...))`:
+   * The raw Playwright `Page` behind this target, for existing Playwright code (PH1-T33). Use it inside a step,
+   * so the step is journaled and replays on resume. Secrets still go through `locator(...).fill(secret(...))`:
    * the raw page never sees them. Example: `const pw = page.playwright<import("playwright").Page>()`.
    * Throws if the web driver is not Playwright.
    */
   playwright<P = unknown>(): P;
 }
 
-/** An app launched by `ctx.desktop.launch`. Ottie only acts on apps it launched; it closes when the run ends. */
+/** An app launched by `desktop.launch` (or `ctx.desktop.launch`) in a run. Ottie only acts on apps it launched; it closes when the run ends. */
 export interface DesktopApp extends CoordinateApi {
   readonly target: TargetDescriptor;
   locator(selector: string, options?: LocatorOptions): Locator;

@@ -13,7 +13,7 @@ Ottie itself reads very few. Everything else is configured in [`ottie.config.jso
 
 ## Your secrets
 
-With `@ottie-ai/secrets-env`, `ctx.secrets.ref("NAME")` reads the variable `NAME`, after the plugin's `prefix` if it has one.
+With `@ottie-ai/secrets-env`, `secret("NAME")` (or `ctx.secrets.ref("NAME")`) reads the variable `NAME`, after the plugin's `prefix` if it has one.
 
 ## Variables you name
 

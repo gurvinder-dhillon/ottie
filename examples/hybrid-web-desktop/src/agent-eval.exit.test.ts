@@ -81,7 +81,7 @@ describe("Phase 0 exit: Claude Code authors the hybrid flow through MCP", () => 
     for (const tool of ["snapshot", "try_step", "run"]) {
       expect(calls(tool)).toBeGreaterThan(0);
     }
-    expect(flow).toMatch(/secrets\.ref\(/);
+    expect(flow).toMatch(/\bsecret\(|secrets\.ref\(/); // `secret("NAME")` in function-style flows (ADR-009)
     expect(flow).toContain("PORTAL_API_SECRET");
     expect(flow).not.toMatch(/tw-agent-eval-secret-/);
   });

@@ -39,7 +39,7 @@ What happens:
    ```
 
 2. **It tries.** It calls `try_step` to fill the invoice number by `id=invoice-number`, and checks the selector matches exactly one field. It does not click Submit, because you said not to.
-3. **It writes** `flows/submit-invoice.ts`: one `ctx.step` with `retry: "never"`, a post-condition on the confirmation text, and `ctx.secrets.ref("PORTAL_API_KEY")` for the key.
+3. **It writes** `flows/submit-invoice.ts`: one named `step("submit-invoice", …)` with `retry: "never"`, a post-condition on the confirmation text, and `secret("PORTAL_API_KEY")` for the key.
 4. **It asks,** then **runs** the flow with `run` against a test invoice, and reports `status: completed`, `model_calls: 0`.
 5. **It finishes:** it records the selectors' fingerprints (`ottie run … --update-lockfile`), adds a test, and you review the pull request.
 

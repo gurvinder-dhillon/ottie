@@ -1,41 +1,45 @@
 # @ottie-ai/sdk
 
-The Ottie TypeScript SDK. You write a flow with `workflow()`, and each `ctx.step` is durable (ADR-004). Web, desktop and secrets are built in.
+The Ottie TypeScript SDK. You write a flow as named steps, `step()`, each durable (ADR-004), called from a `workflow()`. Web, desktop and secrets are built in.
 
 ```ts
-import { createLocalRuntime, newRunId, workflow, z } from "@ottie-ai/sdk";
+import { createLocalRuntime, newRunId, secret, step, web, workflow, z } from "@ottie-ai/sdk";
+import type { WebPage } from "@ottie-ai/sdk";
 
-export const submitInvoice = workflow({
-  id: "finance.submit-invoice",
-  input: z.object({ portal: z.string().url(), invoice: z.string() }),
-  async run(ctx, input) {
-    const page = await ctx.web.open(input.portal);
-    return ctx.step(
-      "submit-invoice",
-      async () => {
-        await page.locator("id=invoice-number").fill(input.invoice);
-        await page.locator("id=api-secret").fill(ctx.secrets.ref("PORTAL_API_SECRET")); // the driver injects it
-        await page.locator("role=button[name='Submit Invoice']").click();
-        return input.invoice;
-      },
-      { postCondition: () => page.locator("role=text[name='Invoice Submitted']").isVisible() },
-    );
+const submitToPortal = step(
+  "submit-invoice",
+  async (page: WebPage, invoice: string) => {
+    await page.locator("id=invoice-number").fill(invoice);
+    await page.locator("id=api-secret").fill(secret("PORTAL_API_SECRET")); // the driver injects it
+    await page.locator("role=button[name='Submit Invoice']").click();
+    return invoice;
   },
-});
+  { postCondition: (_result, page) => page.locator("role=text[name='Invoice Submitted']").isVisible() },
+);
+
+export const submitInvoice = workflow(
+  "finance.submit-invoice",
+  async (input) => submitToPortal(await web.open(input.portal), input.invoice),
+  { input: z.object({ portal: z.string().url(), invoice: z.string() }) },
+);
 
 await using runtime = await createLocalRuntime();
 const outcome = await runtime.run(submitInvoice, { portal, invoice: "INV-1" }, { runId: newRunId() });
 ```
+
+The explicit form, `workflow({ id, input, run(ctx, input) })` with `ctx.step(name, body, options)`, `ctx.web.open` and `ctx.secrets.ref`, is equivalent, and the two mix in one flow (ADR-009).
 
 `createLocalRuntime()` loads `ottie.config.json` (plugins and environment profiles, when present), opens the SQLite journal (default `.ottie/journal.db`), registers environment secrets, and loads web and desktop drivers lazily on first use. For full manual control over a `OttieKernel` (custom hosts, plugins, or executors), use `createRuntime({ kernel })`.
 
 - **One-file plugins:** place a default-exported `definePlugin()` in `.ottie/plugins/`; local runtime and CLI runs discover `.js`, `.mjs` and `.ts` files automatically. They are trusted code. On Node versions where TypeScript stripping is opt-in, `.ts` files need `--experimental-strip-types`. Python stdio plugins still use explicit, checksum-pinned config entries; ADR-006's broader `.py` auto-discovery remains a follow-up.
 - **Action hooks:** plugins can guard or observe actions with `beforeAction`, `afterAction` and `onTargetNotFound`. `setup(ctx)` can also observe or wrap the `action.perform` event; a wrapper calls `next()` to continue the action.
 - **Typed input:** the input is validated with Zod before anything runs or is journaled. A resumed run must have the same input.
-- **Durable steps:** `ctx.step(name, body, options)` takes `check`, `idempotencyKey`, `postCondition`, `retry: "never"` and `readOnly`.
+- **Durable steps:** `step(name, fn, options)` (or `ctx.step(name, body, options)`) takes `check`, `idempotencyKey`, `postCondition`, `retry: "never"` and `readOnly`; with `step()`, each function option receives the step's arguments.
+  - A step called more than once in a run needs `key: (...args) => id`, journaled as `<name>:<key>`.
+  - `flowContext()` returns the run's `ctx` (`runId`, `ai`, `callFlow`); `stepContext()` the running step's journal context.
   - A step's result must be plain JSON, and TypeScript enforces it.
   - A false `postCondition` fails the step without journaling it, so a resume pauses instead of repeating.
-- **Web and desktop:** `ctx.web.open(url)` and `ctx.desktop.launch(app)` return targets with locators that wait automatically.
+- **Web and desktop:** `web.open(url)` and `desktop.launch(app)` (`ctx.web` / `ctx.desktop`) return targets with locators that wait automatically.
   - Locators **throw** `ActionFailedError` when an action fails.
   - Everything the flow opened or launched is closed when the run ends. Desktop flows only act on apps they launched.
 - **Run identity:** every run records the project, environment, flow version, trigger and worker (ADR-007). They come from `createRuntime({ kernel, project, environment })`, `workflow({ version })` and `run(…, { runId, trigger })`. `newRunId()` gives ids unique across machines.
