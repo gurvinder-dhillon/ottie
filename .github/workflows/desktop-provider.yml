@@ -1,0 +1,97 @@
+name: desktop-provider
+
+# PH1-T06 (#52): the desktop driver (@ottie-ai/provider-agent-desktop, on agent-desktop) passes the provider TCK and
+# its integration checks against a GTK 3 fixture on Linux, under Xvfb with openbox, a session bus and the AT-SPI bus.
+# PH1-T05 (#50): the same suite against a WinForms fixture on Windows, by hand with the maintainer's approval for the
+# run. macOS runs locally (AGENTS.md: no hosted macOS jobs). A separate workflow because the Linux job needs apt
+# packages and a desktop session the `ci` job lacks, like java-provider.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: "Also run on Windows (needs the maintainer's approval for the run)"
+        type: boolean
+        default: false
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review] # drafts run nothing (#220)
+    paths:
+      - "plugins/provider-agent-desktop/**"
+      - "fixtures/linux-app/**"
+      - "fixtures/windows-app/**"
+      - "packages/protocol/src/**"
+      - "packages/provider-tck/src/**"
+      - "packages/locators/src/**"
+      - "packages/imaging/src/**"
+      - ".github/workflows/desktop-provider.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-provider-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install and build the driver and what it depends on
+        run: pnpm install --frozen-lockfile && pnpm --filter "@ottie-ai/provider-agent-desktop..." build
+      - name: Desktop session packages (Xvfb, openbox, D-Bus, AT-SPI, GTK 3 for the fixture)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb openbox dbus-x11 x11-utils xdotool zenity at-spi2-core \
+            python3-gi gir1.2-gtk-3.0 gir1.2-atk-1.0
+      - name: Driver TCK and integration checks against the GTK fixture
+        working-directory: plugins/provider-agent-desktop
+        env:
+          OTTIE_DESKTOP_INTEGRATION: "1"
+          OTTIE_DESKTOP_REPORT_PATH: ${{ github.workspace }}/plugins/provider-agent-desktop/results/linux.json
+        run: |
+          export AGENT_DESKTOP_HOME="$(mktemp -d)"
+          dbus-run-session -- scripts/linux-session.sh pnpm test:desktop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-provider-linux
+          path: plugins/provider-agent-desktop/results/
+          retention-days: 14
+
+  windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.windows
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install and build the driver
+        run: pnpm install --frozen-lockfile && pnpm --filter "@ottie-ai/provider-agent-desktop..." build
+      - name: Driver TCK and integration checks against the WinForms fixture
+        working-directory: plugins/provider-agent-desktop
+        env:
+          OTTIE_DESKTOP_INTEGRATION: "1"
+          OTTIE_DESKTOP_REPORT_PATH: ${{ github.workspace }}/plugins/provider-agent-desktop/results/windows.json
+        run: |
+          export AGENT_DESKTOP_HOME="$RUNNER_TEMP/agent-desktop"
+          pnpm test:desktop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-provider-windows
+          path: plugins/provider-agent-desktop/results/
+          retention-days: 14

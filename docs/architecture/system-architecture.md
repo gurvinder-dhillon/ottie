@@ -43,7 +43,7 @@ flowchart TD
 
     subgraph Providers["Driver Plugins"]
       PWeb["Playwright (Web / Electron)"]
-      PDesk["agent-desktop (macOS first, then Windows / Linux)"]
+      PDesk["agent-desktop (macOS, Linux; Windows next)"]
       PShot["Screenshot / Vision"]
       PJab["Java Access Bridge (Phase 2)"]
       PBYO["Community & private plugins (SAP GUI, mainframe, ERP)"]

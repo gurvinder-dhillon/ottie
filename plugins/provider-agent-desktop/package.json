@@ -1,7 +1,7 @@
 {
   "name": "@ottie-ai/provider-agent-desktop",
   "version": "0.0.0",
-  "description": "Default desktop driver plugin for Ottie built on agent-desktop (macOS first)",
+  "description": "Default desktop driver plugin for Ottie built on agent-desktop (macOS, Linux; Windows next)",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -15,6 +15,7 @@
     "agent-desktop",
     "desktop",
     "macos",
+    "linux",
     "rpa",
     "automation"
   ],
@@ -48,6 +49,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run src/provider.test.ts src/pushdown.test.ts src/desktop-lock.test.ts",
-    "test:macos": "vitest run src/macos.integration.test.ts"
+    "test:macos": "vitest run src/macos.integration.test.ts",
+    "test:desktop": "vitest run src/desktop.integration.test.ts"
   }
 }

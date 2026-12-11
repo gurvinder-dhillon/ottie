@@ -5,7 +5,16 @@ Default native desktop driver plugin for Ottie, wrapping [`vercel-labs/agent-des
 ## Platform support
 
 - **macOS (Phase 0 / `PH0-T08`)**: full support via Accessibility (`AXUIElement`).
-- **Windows (Phase 1 / `PH1-T05`)**: planned on the same `agent-desktop` CLI envelope.
+- **Linux (Phase 1 / `PH1-T06`)**: AT-SPI, on Ubuntu 24.04 or later. CI runs the provider TCK and the integration checks against a GTK 3 fixture (`fixtures/linux-app`) under Xvfb with openbox, a D-Bus session and the AT-SPI bus (`.github/workflows/desktop-provider.yml`).
+- **Windows (Phase 1 / `PH1-T05`)**: UI Automation; the same suite against a WinForms fixture (`fixtures/windows-app`) runs by hand in the same workflow.
+
+## Linux setup
+
+Run Node inside the desktop session, so it shares the session's display (`DISPLAY` or `WAYLAND_DISPLAY`) and D-Bus session bus; `at-spi2-core` provides the accessibility bus. `npx agent-desktop status` reports `accessibility: granted` when the bus answers. Qt apps need `QT_ACCESSIBILITY=1` and Chromium needs `--force-renderer-accessibility` at launch. `launch` takes a program on the `PATH`, an absolute path or a desktop id.
+
+```bash
+OTTIE_DESKTOP_INTEGRATION=1 pnpm --filter @ottie-ai/provider-agent-desktop test:desktop   # inside a Linux desktop session
+```
 
 ## macOS permissions
 

@@ -30,7 +30,7 @@ features:
   - title: Durable by default
     details: "Each step is journaled. Kill the process mid-run and run it again: completed steps return their recorded results, and nothing is submitted twice."
   - title: Web, desktop and APIs
-    details: "Web through Playwright, desktop apps through accessibility APIs (macOS today), APIs from OpenAPI specs, plus documents, Excel and email: one flow, one locator syntax."
+    details: "Web through Playwright, desktop apps through accessibility APIs (macOS and Linux; Windows next), APIs from OpenAPI specs, plus documents, Excel and email: one flow, one locator syntax."
   - title: Self-healing, under review
     details: "When a selector breaks, Ottie finds the element again from the fingerprints it recorded, uses the heal only if the step's post-condition passes, and proposes the fix for review."
   - title: Secrets stay secret
@@ -95,5 +95,5 @@ PORTAL_API_KEY=… ottie run flows/submit-invoice.ts --input '{"portal":"https:/
 </div>
 
 ::: warning Pre-alpha
-Ottie is not on npm or PyPI yet: the first alpha is being prepared. Desktop automation runs on macOS today; Windows and Linux are next. Interfaces may still change.
+Ottie is not on npm or PyPI yet: the first alpha is being prepared. Desktop automation runs on macOS and Linux; Windows is next. Interfaces may still change.
 :::

@@ -144,6 +144,19 @@ describe("ottie doctor (PH1-T43)", () => {
     expect(linux.some((c) => c.id.startsWith("macos-"))).toBe(false);
   });
 
+  it("reports the Linux accessibility bus only on Linux (PH1-T06)", async () => {
+    const down = () => Promise.resolve({ accessibility: "denied", screenRecording: "unknown" });
+    const linux = await runDoctor(healthy({ platform: "linux", desktopPermissions: down }));
+    expect(linux.find((c) => c.id === "linux-accessibility-bus")).toMatchObject({
+      status: "warn",
+      fix: expect.stringContaining("at-spi2-core"),
+    });
+    const up = await runDoctor(healthy({ platform: "linux" }));
+    expect(up.find((c) => c.id === "linux-accessibility-bus")).toMatchObject({ status: "ok", detail: "answers" });
+    const mac = await runDoctor(healthy());
+    expect(mac.some((c) => c.id === "linux-accessibility-bus")).toBe(false);
+  });
+
   it("reports Java runtimes from JAVA_HOME and the PATH by reading their release files, never running Java (PH2-T11)", async () => {
     const root = realpathSync(mkdtempSync(join(tmpdir(), "tw-doctor-java-")));
     dirs.push(root);

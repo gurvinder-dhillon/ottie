@@ -27,7 +27,7 @@ await app.locator("role=textbox[name='Invoice Number']").fill("INV-1");
 await app.locator("role=button[name='Post']").click();
 ```
 
-Desktop apps are driven through the operating system's accessibility APIs (macOS today; Windows and Linux are next).
+Desktop apps are driven through the operating system's accessibility APIs (macOS and Linux; Windows is next).
 
 - **Only apps the flow launched:** Ottie never attaches to an app that was already open.
 - **Background by default:** clicks and typing go through accessibility actions, without moving your mouse or taking focus.
