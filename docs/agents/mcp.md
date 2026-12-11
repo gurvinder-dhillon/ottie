@@ -55,7 +55,8 @@ A tool that hits a site that isn't on the list returns `TARGET_NOT_ALLOWED` with
 | ---------------------- | -------------------------------------- | ------------------------------------------------------------------------------------- |
 | Web pages              | `--allow-origin https://app.example.com` | ✅ any site, in Chromium through Playwright                                           |
 | macOS apps             | `--allow-app TextEdit` (or a bundle id) | ✅ through the accessibility APIs; needs the Accessibility permission (`ottie doctor`) |
-| Windows and Linux apps | `--allow-app`                          | 🔜 planned                                                                            |
+| Linux apps             | `--allow-app gnome-calculator` (a program or desktop id) | ✅ through AT-SPI; run the server inside the desktop session (`ottie doctor`) |
+| Windows apps           | `--allow-app`                          | 🔜 next                                                                               |
 | Java Swing and AWT     |                                        | 🔜 not over MCP yet: write and run these flows with the CLI ([Java guide](../guides/java.md)) |
 
 Flows that call APIs, read documents or send email don't open a page or an app, so they need no entry; `run` runs them as they are.

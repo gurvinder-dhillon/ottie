@@ -2,7 +2,7 @@
 name: ottie-setup
 description: Set up Ottie in a project, check the machine with ottie doctor, and connect Ottie's MCP server to the coding agent with a safe allow-list. Use when the user wants to start using Ottie, create an automation project, connect Ottie to Claude Code, Codex, Cursor, VS Code, Copilot, opencode, Gemini or Antigravity, or when ottie commands or the MCP server fail to start.
 license: Apache-2.0
-compatibility: Needs Node.js 22.18+. macOS desktop automation needs the Accessibility permission.
+compatibility: Needs Node.js 22.18+. Desktop automation needs the Accessibility permission on macOS and the AT-SPI bus on Linux.
 metadata:
   project: ottie
   docs: https://github.com/gurvinder-dhillon/ottie/tree/main/docs
@@ -74,3 +74,4 @@ Then continue with the `ottie-write-flow` skill.
 | `not in the MCP session allow-list` | add the origin or app to the server's flags, after the user agrees                                 |
 | MCP server missing in the agent     | check the config file's location and JSON or TOML syntax, then restart the agent                   |
 | desktop: permission denied (macOS)  | the user grants Accessibility to the terminal or agent app in System Settings → Privacy & Security |
+| desktop: accessibility bus (Linux)  | install `at-spi2-core` and run from a terminal inside the desktop session, not over SSH            |

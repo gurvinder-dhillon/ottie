@@ -205,6 +205,24 @@ export async function runDoctor(p: DoctorProbes): Promise<DoctorCheck[]> {
         : { fix: "System Settings > Privacy & Security > Screen Recording: allow it, then restart that app" }),
     });
   }
+  if (desktop && p.platform === "linux") {
+    // agent-desktop reports "granted" when the AT-SPI registry answers on the session's accessibility bus (PH1-T06).
+    const permissions = await p.desktopPermissions();
+    const granted = permissions?.accessibility === "granted";
+    checks.push({
+      id: "linux-accessibility-bus",
+      title: "Linux accessibility bus (AT-SPI)",
+      status: granted ? "ok" : "warn",
+      detail: granted
+        ? "answers"
+        : `${permissions?.accessibility ?? "unknown"} (needed to drive desktop apps; run Ottie inside the desktop session)`,
+      ...(granted
+        ? {}
+        : {
+            fix: "install at-spi2-core and run Ottie from a terminal in your desktop session (it needs DISPLAY or WAYLAND_DISPLAY and the session bus); restart apps opened before the bus",
+          }),
+    });
+  }
 
   const java = p.resolvePackage(JAVA);
   checks.push({

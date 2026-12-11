@@ -111,7 +111,7 @@ await enterCustomer(app, input.customer);
 ```
 
 - Ottie acts only on apps it launched, and closes them when the run ends.
-- macOS today (accessibility APIs). The terminal or agent running Ottie needs the Accessibility permission. `ottie doctor` checks it.
+- macOS and Linux (accessibility APIs); Windows is next. On macOS the terminal or agent running Ottie needs the Accessibility permission; on Linux it must run inside the desktop session with the AT-SPI bus. `ottie doctor` checks both.
 - The same selectors work. Snapshot the app first (MCP `snapshot` with `app`) to see its roles and names.
 
 ## The run's context: `flowContext()`

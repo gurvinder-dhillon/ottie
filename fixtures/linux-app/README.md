@@ -6,9 +6,8 @@ A GTK 3 window (`invoice_fixture.py`, Python and PyGObject) with the same contro
 - The secret field is a password entry, and the app never shows its value.
 - "Switch View" takes the form out of the window, which makes old refs stale.
 - The app quits by itself after `OTTIE_FIXTURE_TTL_SECONDS` (default 300).
-- It registers on the accessibility bus as `ottie-linux-fixture`, not as the Python interpreter.
 
-`focus_holder.py` is a plain window that holds the focus in CI's otherwise empty Xvfb desktop: agent-desktop will not launch an app while it cannot read the focused window.
+CI starts a `zenity` dialog first to hold the focus in its otherwise empty Xvfb desktop: agent-desktop will not launch an app while it cannot read the focused window. It is not a Python program, because agent-desktop names a Python script's app after its interpreter (`python3.x`), and `wait --text` is scoped by app name.
 
 ## Run
 

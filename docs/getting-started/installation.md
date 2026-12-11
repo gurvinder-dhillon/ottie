@@ -18,7 +18,7 @@ Ottie is pre-alpha. Its packages are not on npm or PyPI yet: they come with the 
 | --- | --- |
 | Run flows written in TypeScript or JavaScript | Node.js 22.18 or later, and the CLI |
 | Automate web pages | the web driver, and Playwright's Chromium |
-| Automate desktop apps (macOS first) | the desktop driver; on macOS, the Accessibility permission |
+| Automate desktop apps (macOS, Linux) | the desktop driver; on macOS, the Accessibility permission; on Linux, the AT-SPI accessibility bus |
 | Write flows in Python | Python 3.11 or later, and the Python SDK, **plus** Node.js and the CLI |
 
 Node.js 22.18 is the floor: the journal uses `node:sqlite`, and from 22.18 Node.js runs TypeScript flows (`.ts`) directly, with nothing to build.
@@ -47,7 +47,7 @@ One step at a time, so you can see and control each one.
    npm install -g @ottie-ai/provider-agent-desktop
    ```
 
-   On macOS, allow the terminal (or the app that runs Ottie) in **System Settings > Privacy & Security > Accessibility**. Screen Recording is only needed for desktop screenshots in traces.
+   On macOS, allow the terminal (or the app that runs Ottie) in **System Settings > Privacy & Security > Accessibility**. Screen Recording is only needed for desktop screenshots in traces. On Linux, run Ottie inside your desktop session, with `at-spi2-core` installed (see [Automate a desktop app](../guides/desktop.md)).
 
 4. **The Python SDK** (only for flows written in Python):
 
@@ -73,7 +73,7 @@ It prints âœ“ for what works, `!` for something optional that is missing, and âœ
 | Node.js security releases | no | no newer release of your line fixes security issues (`--offline` skips this, the one network check) |
 | Project | when there is one | `ottie.config.json` in this folder loads with all its plugins (doctor uses a scratch journal and writes nothing) |
 | Web driver, Playwright Chromium | no | the driver resolves, and headless Chromium starts and closes |
-| Desktop driver, macOS permissions | no | the driver resolves; on macOS, Accessibility and Screen Recording |
+| Desktop driver, permissions | no | the driver resolves; on macOS, Accessibility and Screen Recording; on Linux, the AT-SPI accessibility bus answers |
 | Python SDK | no | `import ottie` works in `python3` |
 
 Sample output on a Mac with the drivers installed:

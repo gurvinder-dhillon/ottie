@@ -49,7 +49,7 @@ jobs:
       - name: Desktop session packages (Xvfb, openbox, D-Bus, AT-SPI, GTK 3 for the fixture)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb openbox dbus-x11 x11-utils xdotool at-spi2-core \
+          sudo apt-get install -y --no-install-recommends xvfb openbox dbus-x11 x11-utils xdotool zenity at-spi2-core \
             python3-gi gir1.2-gtk-3.0 gir1.2-atk-1.0
       - name: Driver TCK and integration checks against the GTK fixture
         working-directory: plugins/provider-agent-desktop
@@ -66,7 +66,9 @@ jobs:
             /usr/libexec/at-spi-bus-launcher --launch-immediately &
             sleep 1
             # A desktop always has a focused window; Xvfb has none, and agent-desktop will not launch without one.
-            python3 ../../fixtures/linux-app/focus_holder.py &
+            # Not a Python program: agent-desktop names a Python script's app after the interpreter, and `wait --text`
+            # is scoped by app name, so a second python3 app would take the fixture's text waits.
+            zenity --info --title "Ottie focus holder" --text "Holds the focus while the desktop tests run." --timeout 900 &
             holder=$!
             trap "kill $holder 2>/dev/null || true" EXIT
             for i in $(seq 50); do xdotool search --name "Ottie focus holder" >/dev/null 2>&1 && break; sleep 0.2; done

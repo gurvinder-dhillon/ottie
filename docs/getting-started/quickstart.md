@@ -133,7 +133,7 @@ PORTAL_API_KEY=demo-key ottie run flows/submit-invoice.ts --input-file inputs/in
 - **Point it at a real site:** pass `"portal": "https://…"` in the input, and change the selectors to match.
 - **Let your coding agent write the next flow:** connect [Ottie's MCP server](../agents/mcp.md) and install the [agent skills](../agents/skills.md).
 - **Learn the [core concepts](../concepts/index.md):** durable steps, locators, secrets, healing, runs and traces.
-- **Automate a desktop app** with `desktop.launch()` (macOS today): see [Pages, apps and locators](../concepts/targets-and-locators.md).
+- **Automate a desktop app** with `desktop.launch()` (macOS and Linux): see [Pages, apps and locators](../concepts/targets-and-locators.md).
 
 ::: details This page is tested
 A CI job runs these exact commands on every change (`scripts/e2e-quickstart.mjs`), so what you see here is what happens.

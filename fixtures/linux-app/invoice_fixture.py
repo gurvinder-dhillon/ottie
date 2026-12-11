@@ -14,8 +14,8 @@ import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import GLib  # noqa: E402
 
-# Its own name on the accessibility bus (AT-SPI), not the interpreter's ("python3.x"). Set before GTK starts,
-# because importing Gtk initialises it and registers the app on the bus.
+# Its own application name on the accessibility bus (AT-SPI). Set before GTK starts, because importing Gtk
+# initialises it and registers the app on the bus. agent-desktop still names the launched app after the interpreter.
 GLib.set_prgname("ottie-linux-fixture")
 
 from gi.repository import Gtk  # noqa: E402

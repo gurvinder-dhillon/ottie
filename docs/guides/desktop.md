@@ -4,11 +4,11 @@ title: "Automate a desktop app"
 
 # Automate a desktop app
 
-Ottie drives native applications through the operating system's accessibility APIs, with the same locators as the web. **macOS works today**; Windows and Linux are planned. Java Swing and AWT apps work on every OS through the Java driver: see [Automate a Java app](./java.md).
+Ottie drives native applications through the operating system's accessibility APIs, with the same locators as the web. It works on **macOS** and **Linux** (GTK, Qt and Electron apps over AT-SPI); Windows (UI Automation) is next. Java Swing and AWT apps work on every OS through the Java driver: see [Automate a Java app](./java.md).
 
 ::: tip You will learn
 
-- what macOS needs to allow;
+- what macOS and Linux need;
 - how to launch an app and write steps for it;
 - what Ottie will never do to apps you have open.
   :::
@@ -20,7 +20,8 @@ npm install @ottie-ai/sdk @ottie-ai/provider-agent-desktop
 ottie doctor
 ```
 
-macOS asks for the **Accessibility** permission for the app that runs Ottie (your terminal, editor or agent), in System Settings → Privacy & Security. **Screen Recording** is needed only for screenshots. `ottie doctor` checks both.
+- **macOS** asks for the **Accessibility** permission for the app that runs Ottie (your terminal, editor or agent), in System Settings → Privacy & Security. **Screen Recording** is needed only for screenshots. `ottie doctor` checks both.
+- **Linux** (Ubuntu 24.04 or later, X11 or Wayland) needs the accessibility bus, `at-spi2-core`, which desktop distributions run already. Run Ottie from a terminal inside your desktop session, so it shares the session's display and bus; an SSH shell or a container without a bus sees no apps. Qt apps need `QT_ACCESSIBILITY=1` and Chromium needs `--force-renderer-accessibility` when launched; GTK and Electron need nothing. `ottie doctor` checks that the bus answers.
 
 Add the driver to `ottie.config.json`:
 
@@ -52,7 +53,7 @@ const enterOrder = step(
 export default workflow(
   "erp.enter-order",
   async (input) => {
-    const app = await desktop.launch("com.example.ERP"); // an app name or a bundle id
+    const app = await desktop.launch("com.example.ERP"); // macOS: an app name or bundle id; Linux: a program, path or desktop id
     return enterOrder(app, input);
   },
   { input: Order },
