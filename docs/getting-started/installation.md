@@ -18,7 +18,7 @@ Ottie is pre-alpha. Its packages are not on npm or PyPI yet: they come with the 
 | --- | --- |
 | Run flows written in TypeScript or JavaScript | Node.js 22.18 or later, and the CLI |
 | Automate web pages | the web driver, and Playwright's Chromium |
-| Automate desktop apps (macOS, Linux) | the desktop driver; on macOS, the Accessibility permission; on Linux, the AT-SPI accessibility bus |
+| Automate desktop apps (macOS, Windows, Linux) | the desktop driver; on macOS, the Accessibility permission; on Linux, the AT-SPI accessibility bus; on Windows, nothing more |
 | Write flows in Python | Python 3.11 or later, and the Python SDK, **plus** Node.js and the CLI |
 
 Node.js 22.18 is the floor: the journal uses `node:sqlite`, and from 22.18 Node.js runs TypeScript flows (`.ts`) directly, with nothing to build.
