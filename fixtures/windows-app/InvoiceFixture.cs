@@ -46,7 +46,7 @@ class FixtureForm : Form
         form.Controls.Add(reset);
 
         status = new Label { Name = "submission-status", Text = "Ready", Bounds = new Rectangle(24, 230, 410, 24) };
-        status.AccessibleName = "Submission Status";
+        // No AccessibleName: UI Automation then names the label by its text, so the status reads "Ready", "Submitted: …".
         form.Controls.Add(status);
 
         // Switch View takes the form out of the window (and the UI Automation tree), so a ref taken before goes stale.
