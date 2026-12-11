@@ -29,7 +29,7 @@ If the calling tool already retries and keeps history (UiPath, Temporal, Airflow
 
 ```bash
 npm install @ottie-ai/sdk @ottie-ai/provider-playwright playwright          # web
-npm install @ottie-ai/sdk @ottie-ai/provider-agent-desktop                  # desktop (macOS, Linux)
+npm install @ottie-ai/sdk @ottie-ai/provider-agent-desktop                  # desktop (macOS, Windows, Linux)
 ```
 
 ```ts

@@ -51,7 +51,7 @@ flowchart LR
 - **The SDK,** for TypeScript (`@ottie-ai/sdk`) and Python (`ottie`): `workflow()`, named durable steps (`step()` in TypeScript, `@step` in Python), web pages and desktop apps with auto-waiting locators, secret references, typed AI steps.
 - **The CLI** (`ottie`): `init`, `run`, `runs`, `trace`, `test`, `fix`, `dev` and `doctor`.
 - **The [MCP server](../agents/mcp.md)** (`@ottie-ai/mcp`), which coding agents use to write and repair flows, and **[agent skills](../agents/skills.md)** that teach them how.
-- **Drivers:** web through Playwright, desktop apps through accessibility APIs (macOS and Linux, Windows next).
+- **Drivers:** web through Playwright, desktop apps through accessibility APIs (macOS, Windows and Linux).
 - **Activity packs:** API steps from OpenAPI specs, documents, Excel and email.
 - **Operations:** a local SQLite journal, run history and reports, trace bundles and a viewer, OpenTelemetry export, environment profiles, an encrypted vault and the OS keychain.
 

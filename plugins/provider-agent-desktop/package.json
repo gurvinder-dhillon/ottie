@@ -1,7 +1,7 @@
 {
   "name": "@ottie-ai/provider-agent-desktop",
   "version": "0.0.0",
-  "description": "Default desktop driver plugin for Ottie built on agent-desktop (macOS, Linux; Windows next)",
+  "description": "Default desktop driver plugin for Ottie built on agent-desktop (macOS, Windows, Linux)",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -16,6 +16,7 @@
     "desktop",
     "macos",
     "linux",
+    "windows",
     "rpa",
     "automation"
   ],

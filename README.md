@@ -78,15 +78,15 @@ Already on UiPath? Call Ottie flows from a UiPath process while you move ([libra
 
 ## What it automates today
 
-| Area               | Status                                                                                                      |
-| ------------------ | ----------------------------------------------------------------------------------------------------------- |
-| Web apps           | ✅ any site, in Chromium through Playwright                                                                 |
-| Desktop apps       | ✅ macOS and Linux (accessibility APIs) · ✅ Java Swing/AWT on Windows, Linux and macOS · 🔜 Windows native |
-| APIs               | ✅ any OpenAPI spec                                                                                         |
-| Documents and data | ✅ PDFs and scanned documents (local OCR), Excel, email (IMAP/SMTP, Microsoft 365)                          |
-| AI steps           | ✅ extraction and classification when a step needs judgement, with typed outputs                            |
-| Languages          | ✅ TypeScript and Python, with the same guarantees                                                          |
-| Orchestration      | ✅ runs from the CLI, CI or your scheduler · 🔜 Ottie's own scheduler, work queues and unattended workers   |
+| Area               | Status                                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| Web apps           | ✅ any site, in Chromium through Playwright                                                               |
+| Desktop apps       | ✅ macOS, Windows and Linux (accessibility APIs) · ✅ Java Swing/AWT on every OS                          |
+| APIs               | ✅ any OpenAPI spec                                                                                       |
+| Documents and data | ✅ PDFs and scanned documents (local OCR), Excel, email (IMAP/SMTP, Microsoft 365)                        |
+| AI steps           | ✅ extraction and classification when a step needs judgement, with typed outputs                          |
+| Languages          | ✅ TypeScript and Python, with the same guarantees                                                        |
+| Orchestration      | ✅ runs from the CLI, CI or your scheduler · 🔜 Ottie's own scheduler, work queues and unattended workers |
 
 See the [roadmap](docs/sdlc/roadmap.md) for what comes next.
 

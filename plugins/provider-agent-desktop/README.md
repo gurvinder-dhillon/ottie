@@ -6,7 +6,7 @@ Default native desktop driver plugin for Ottie, wrapping [`vercel-labs/agent-des
 
 - **macOS (Phase 0 / `PH0-T08`)**: full support via Accessibility (`AXUIElement`).
 - **Linux (Phase 1 / `PH1-T06`)**: AT-SPI, on Ubuntu 24.04 or later. CI runs the provider TCK and the integration checks against a GTK 3 fixture (`fixtures/linux-app`) under Xvfb with openbox, a D-Bus session and the AT-SPI bus (`.github/workflows/desktop-provider.yml`).
-- **Windows (Phase 1 / `PH1-T05`)**: UI Automation; the same suite against a WinForms fixture (`fixtures/windows-app`) runs by hand in the same workflow.
+- **Windows (Phase 1 / `PH1-T05`)**: UI Automation, on Windows 10 1809 or later in the signed-in desktop session. The same suite against a WinForms fixture (`fixtures/windows-app`) runs by hand in the same workflow (`workflow_dispatch` with `windows`), with the maintainer's approval for each run.
 
 ## Linux setup
 
