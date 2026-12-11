@@ -101,7 +101,9 @@ describe.skipIf(os === undefined || process.env["OTTIE_DESKTOP_INTEGRATION"] !==
         const targetId = String(structured(skeleton)["targetId"]);
         const skeletonText = String(structured(skeleton)["snapshot"]);
         expect(skeletonText).toContain("UNTRUSTED");
-        const drillRef = /drill rootRef=(e\d+)/.exec(skeletonText)?.[1];
+        // The compact snapshot drops unnamed containers, so a small window may need no drill hint: then drill into
+        // the window's own ref, as an agent would.
+        const drillRef = /drill rootRef=(e\d+)/.exec(skeletonText)?.[1] ?? /\[ref=(e\d+)\]/.exec(skeletonText)?.[1];
         expect(drillRef, skeletonText).toBeTruthy();
         const drilled = await client.callTool({ name: "snapshot", arguments: { targetId, rootRef: drillRef } });
         expect(drilled.isError).toBeUndefined();
