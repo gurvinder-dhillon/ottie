@@ -22,7 +22,7 @@ npx -y @ottie-ai/mcp@latest --allow-origin https://portal.example.com
 | Option                    | What it does                                                                                                                                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--allow-origin <origin>` | a web origin the agent may open, such as `https://portal.example.com` or `http://127.0.0.1:3000`. Repeat it for more. Only `http` and `https`; the path is ignored. |
-| `--allow-app <app>`       | a desktop app the agent may launch, by name or bundle id (`TextEdit`, `com.example.ERP`). Repeat it for more.                                                       |
+| `--allow-app <app>`       | a desktop app the agent may launch, by name or bundle id (`TextEdit`, `com.example.ERP`), or `java:<jar or launcher>` for a Java app. Repeat it for more.      |
 | `--cwd <folder>`          | the Ottie project: its `ottie.config.json` (plugins, secrets) and its journal `.ottie/journal.db`. Default: the folder the agent starts the server in.              |
 | `--db <path>`             | a different journal file.                                                                                                                                           |
 
@@ -57,7 +57,7 @@ A tool that hits a site that isn't on the list returns `TARGET_NOT_ALLOWED` with
 | macOS apps             | `--allow-app TextEdit` (or a bundle id) | ✅ through the accessibility APIs; needs the Accessibility permission (`ottie doctor`) |
 | Linux apps             | `--allow-app gnome-calculator` (a program or desktop id) | ✅ through AT-SPI; run the server inside the desktop session (`ottie doctor`) |
 | Windows apps           | `--allow-app notepad.exe` (a program, path or AppUserModelID) | ✅ through UI Automation; run the server in your signed-in desktop session |
-| Java Swing and AWT     |                                        | 🔜 not over MCP yet: write and run these flows with the CLI ([Java guide](../guides/java.md)) |
+| Java Swing and AWT     | `--allow-app java:/path/to/app.jar` (a jar or native launcher, with the `java:` prefix) | ✅ through the Java driver; add `@ottie-ai/provider-java` to the project's plugins ([Java guide](../guides/java.md)) |
 
 Flows that call APIs, read documents or send email don't open a page or an app, so they need no entry; `run` runs them as they are.
 

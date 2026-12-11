@@ -480,6 +480,9 @@ importers:
       '@ottie-ai/provider-agent-desktop':
         specifier: workspace:*
         version: link:../../plugins/provider-agent-desktop
+      '@ottie-ai/provider-java':
+        specifier: workspace:*
+        version: link:../../plugins/provider-java
       '@ottie-ai/provider-playwright':
         specifier: workspace:*
         version: link:../../plugins/provider-playwright

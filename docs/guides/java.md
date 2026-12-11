@@ -84,6 +84,24 @@ For a jar or a main class, Ottie runs `java -javaagent:…` with `javaHome` (def
 
 **When the app brings its own runtime.** The agent runs on whatever Java the app uses, so you do not need to match versions. A runtime trimmed with jlink or jpackage must include the `java.instrument` module, or Java refuses every agent at startup. Ottie reports that with the fix: rebuild the runtime with `--add-modules java.instrument`, or run the app's jar with a full JDK or JRE through `javaHome`.
 
+## Write the flow with a coding agent
+
+A coding agent looks at the app and tries a step the same way as on a web page, with the [MCP server](../agents/mcp.md) or [`ottie snapshot` and `ottie try`](../reference/cli.md#ottie-snapshot). Name the app with the `java:` prefix, so it goes to the Java driver, and allow exactly that entry in `ottie.config.json`:
+
+```json
+{
+  "plugins": ["@ottie-ai/secrets-env", "@ottie-ai/provider-java"],
+  "authoring": { "allowApps": ["java:dist/billing.jar"] }
+}
+```
+
+```bash
+ottie snapshot --app java:dist/billing.jar --skeleton
+ottie try --action fill --selector id=invoiceNumber --value INV-1
+```
+
+The entry without the prefix allows the OS driver only, so it does not open the app through the Java driver. Without the Java plugin, the command says which plugin to add.
+
 ## What the agent does
 
 - Ottie listens on `127.0.0.1` on a random port before it starts the app. The agent connects out with a one-time token from the environment, so the app never opens a port and the token is not in the process list.

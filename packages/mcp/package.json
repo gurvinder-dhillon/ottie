@@ -48,15 +48,17 @@
   },
   "devDependencies": {
     "@ottie-ai/provider-agent-desktop": "workspace:*",
+    "@ottie-ai/provider-java": "workspace:*",
     "@ottie-ai/provider-playwright": "workspace:*"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --exclude 'src/**/*.browser.test.ts' --exclude 'src/**/*.macos.test.ts' --exclude 'src/**/*.desktop.test.ts'",
+    "test": "vitest run --exclude 'src/**/*.browser.test.ts' --exclude 'src/**/*.macos.test.ts' --exclude 'src/**/*.desktop.test.ts' --exclude 'src/**/*.java.test.ts'",
     "test:browser": "vitest run src/mcp.browser.test.ts",
     "test:macos": "vitest run src/mcp.macos.test.ts",
     "sample:snapshots": "tsc -p tsconfig.json && node scripts/sample-snapshots.mjs",
-    "test:desktop": "vitest run src/mcp.desktop.test.ts"
+    "test:desktop": "vitest run src/mcp.desktop.test.ts",
+    "test:java": "vitest run src/mcp.java.test.ts"
   }
 }

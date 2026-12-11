@@ -63,7 +63,7 @@ What `ottie snapshot` and `ottie try` may open while a coding agent writes a flo
 | Field          | Meaning                                                                                                       |
 | -------------- | ------------------------------------------------------------------------------------------------------------- |
 | `allowOrigins` | web origins, `http` or `https`; the path is ignored                                                           |
-| `allowApps`    | desktop apps to launch, by name, bundle id, program or AppUserModelID; never attached to when already open |
+| `allowApps`    | desktop apps to launch, by name, bundle id, program or AppUserModelID; never attached to when already open. A Java app takes the `java:` prefix (`java:dist/app.jar`) and the Java driver plugin |
 
 The list is in the project so it is reviewed with the code. An agent should ask before adding to it. A change takes effect at the next command: the [CLI session](./cli.md#the-session) starts again.
 

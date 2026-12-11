@@ -49,7 +49,7 @@ Usage:
   ottie doctor [--json] [--offline]   (checks Node.js and its security releases, drivers, browsers, permissions
                                            and the Python SDK; --offline skips the one network check)
   ottie dev [--port <port>] [--host <host>] [--env <name>] [--db <path>]
-  ottie snapshot [--url <url> | --app <app> [--app-name <name>] | --target <id>] [--skeleton] [--root-ref <ref>]
+  ottie snapshot [--url <url> | --app <app|java:<jar>> [--app-name <name>] | --target <id>] [--skeleton] [--root-ref <ref>]
        [--max-depth <n>] [--max-nodes <n>] [--json]   (look at an allow-listed page or app: authoring.allowOrigins
        and authoring.allowApps in ottie.config.json; the page stays open for the next command)
   ottie try [target] --action <action> (--ref <ref> | --selector <selector>) [--value <text> | --secret <name>]
