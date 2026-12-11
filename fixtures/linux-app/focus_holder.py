@@ -11,7 +11,13 @@ import os
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk  # noqa: E402
+from gi.repository import GLib  # noqa: E402
+
+# Its own name on the accessibility bus (AT-SPI), not the interpreter's ("python3.x"). Set before GTK starts,
+# because importing Gtk initialises it and registers the app on the bus.
+GLib.set_prgname("ottie-focus-holder")
+
+from gi.repository import Gtk  # noqa: E402
 
 win = Gtk.Window(title="Ottie focus holder")
 win.add(Gtk.Label(label="Holds the focus while the desktop tests run."))

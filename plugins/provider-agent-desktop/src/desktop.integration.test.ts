@@ -233,6 +233,16 @@ describe.skipIf(os === undefined || process.env["OTTIE_DESKTOP_INTEGRATION"] !==
       const provider = createAgentDesktopProvider({ runner });
       try {
         const target = await launch(provider, fixture);
+        // Evidence: what native wait/find return for text on this OS, scoped as the driver scopes them.
+        const appName = target.appName ?? fixture.appName;
+        writeEvidence("text-pushdown.json", {
+          appName,
+          wait: await real.exec(["wait", "--app", appName, "--text", "Ready", "--timeout", "3000"], {
+            allowFail: true,
+            timeoutMs: 8_000,
+          }),
+          find: await real.exec(["find", "--app", appName, "--text", "Ready"], { allowFail: true, timeoutMs: 8_000 }),
+        });
         const node = await createLocator(provider, target.id, "id=submission-status").resolve();
         expect(String(node.value ?? node.name)).toContain("Ready");
         await createLocator(provider, target.id, "role=button[name='Submit Invoice']").waitFor({ timeoutMs: 10_000 });

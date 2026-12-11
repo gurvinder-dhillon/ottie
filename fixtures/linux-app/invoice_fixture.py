@@ -12,7 +12,13 @@ import sys
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk  # noqa: E402
+from gi.repository import GLib  # noqa: E402
+
+# Its own name on the accessibility bus (AT-SPI), not the interpreter's ("python3.x"). Set before GTK starts,
+# because importing Gtk initialises it and registers the app on the bus.
+GLib.set_prgname("ottie-linux-fixture")
+
+from gi.repository import Gtk  # noqa: E402
 
 
 def label_for(widget, accessible_id, name):
@@ -99,6 +105,7 @@ class Fixture(Gtk.Window):
 
 
 def main():
+    GLib.set_application_name("Ottie Linux Fixture")
     ttl = int(os.environ.get("OTTIE_FIXTURE_TTL_SECONDS", "300"))
     GLib.timeout_add_seconds(ttl, Gtk.main_quit)
     win = Fixture()
