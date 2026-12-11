@@ -22,6 +22,8 @@ on:
       - "packages/provider-tck/src/**"
       - "packages/locators/src/**"
       - "packages/imaging/src/**"
+      - "packages/mcp/src/**"
+      - "packages/cli/src/authoring/**"
       - ".github/workflows/java-provider.yml"
 
 permissions:
@@ -44,7 +46,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - name: Install and build the driver and what it depends on
-        run: pnpm install --frozen-lockfile && pnpm --filter "@ottie-ai/provider-java..." build
+        run: pnpm install --frozen-lockfile && pnpm --filter "@ottie-ai/provider-java..." --filter "@ottie-ai/mcp..." build
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -97,6 +99,10 @@ jobs:
         run: |
           xvfb-run -a node scripts/test-agent.mjs --launcher ../../fixtures/java-swing/dist/images/SwingFixtureDesktopOnly/bin/SwingFixtureDesktopOnly \
             --label linux-jpackage-no-instrument --expect-start-failure java.instrument --out results/linux-jpackage-no-instrument.json
+      - name: MCP snapshot and try_step on the Swing fixture (#226)
+        if: always()
+        working-directory: packages/mcp
+        run: OTTIE_JAVA_HOME="$JAVA_HOME" xvfb-run -a pnpm test:java
       - name: Summary
         if: always()
         working-directory: plugins/provider-java

@@ -93,7 +93,7 @@ The page or app stays open for the next command, in a [session](#the-session) of
 | Option                 |                                                                                  |
 | ---------------------- | -------------------------------------------------------------------------------- |
 | `--url <url>`          | an allowed URL: opens it, or navigates the session's page to it                  |
-| `--app <app>`          | an allowed desktop app to launch, by name or bundle id; never one already open   |
+| `--app <app>`          | an allowed desktop app to launch, by name or bundle id, or `java:<jar or launcher>` for a Java app; never one already open |
 | `--app-name <name>`    | the app's display name, when `--app` is a bundle id                              |
 | `--target <id>`        | a page or app this session opened (default: the last one)                       |
 | `--skeleton`           | a shallow outline with the size of each branch, for large screens                |

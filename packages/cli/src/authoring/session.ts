@@ -28,12 +28,31 @@ export interface AuthoringSessionOptions extends TargetAllowListOptions {
   readonly desktopDriverId?: string;
 }
 
+/**
+ * Desktop apps that need a driver other than the default desktop driver, named by a prefix on the app (#226):
+ * `java:/path/app.jar` (a `.jar`, a native launcher, …) goes to the Java driver. The allow-list entry carries the same
+ * prefix, so allowing `/path/app.jar` for the OS driver does not allow it for the Java driver.
+ */
+export const APP_DRIVERS: Readonly<Record<string, { readonly driverId: string; readonly plugin: string }>> = {
+  java: { driverId: "provider-java", plugin: "@ottie-ai/provider-java" },
+};
+
+/** Splits `java:/path/app.jar` into the Java driver and `/path/app.jar`; any other app goes to the default driver. */
+export function routeApp(app: string, defaultDriverId: string): { driverId: string; app: string; prefix?: string } {
+  const match = /^([a-z][a-z0-9-]+):(.+)$/.exec(app); // two letters or more: never a Windows drive (`C:\…`)
+  const route = match?.[1] !== undefined ? APP_DRIVERS[match[1]] : undefined;
+  if (match?.[1] !== undefined && match[2] !== undefined && route) {
+    return { driverId: route.driverId, app: match[2], prefix: match[1] };
+  }
+  return { driverId: defaultDriverId, app };
+}
+
 export interface SnapshotArgs {
   /** Existing allow-listed target ID. */
   readonly targetId?: string | undefined;
   /** Allow-listed URL to open (or navigate to, when `targetId` is given). */
   readonly url?: string | undefined;
-  /** Allow-listed desktop app name or bundle ID to launch (never attached to). */
+  /** Allow-listed desktop app name or bundle ID to launch (never attached to); `java:<jar or launcher>` for Java apps. */
   readonly app?: string | undefined;
   /** Display app name when `app` is a bundle ID. */
   readonly appName?: string | undefined;
@@ -164,7 +183,8 @@ export class AuthoringSession {
   private readonly lastSnapshots = new Map<string, CompactSnapshot>();
   private readonly targetDrivers = new Map<string, DriverProvider>();
   private readonly openedWebTargets = new Set<string>();
-  private readonly openedDesktopTargets = new Set<string>();
+  /** Desktop targets this session launched, and the driver that launched each. */
+  private readonly openedDesktopTargets = new Map<string, string>();
   private disposed = false;
 
   constructor(options: AuthoringSessionOptions) {
@@ -181,7 +201,7 @@ export class AuthoringSession {
 
   /** The web pages and desktop apps this session opened and has not closed. */
   openTargets(): { readonly web: readonly string[]; readonly desktop: readonly string[] } {
-    return { web: [...this.openedWebTargets], desktop: [...this.openedDesktopTargets] };
+    return { web: [...this.openedWebTargets], desktop: [...this.openedDesktopTargets.keys()] };
   }
 
   private async findDriverAndTarget(targetId: string): Promise<{ driver: DriverProvider; target: TargetDescriptor }> {
@@ -190,7 +210,8 @@ export class AuthoringSession {
       const target = (await cachedDriver.listTargets()).find((t) => t.id === targetId);
       if (target) return { driver: cachedDriver, target };
     }
-    for (const id of [this.webDriverId, this.desktopDriverId]) {
+    const routed = Object.values(APP_DRIVERS).map((d) => d.driverId);
+    for (const id of [this.webDriverId, this.desktopDriverId, ...routed]) {
       const driver = this.kernel.getDriver(id);
       if (!driver) continue;
       const target = (await driver.listTargets()).find((t) => t.id === targetId);
@@ -229,16 +250,23 @@ export class AuthoringSession {
       }
     } else if (args.app) {
       allowList.assertAppAllowed(args.app, args.appName);
-      const desktopDriver = kernel.getDriver(this.desktopDriverId);
+      const route = routeApp(args.app, this.desktopDriverId);
+      const desktopDriver = kernel.getDriver(route.driverId);
       if (!isDesktopCapable(desktopDriver)) {
-        throw new Error(`Desktop driver "${this.desktopDriverId}" with launchApp() is not loaded in the kernel`);
+        const plugin = route.prefix !== undefined ? APP_DRIVERS[route.prefix]?.plugin : undefined;
+        throw new Error(
+          plugin
+            ? `"${route.prefix}:" apps need the ${plugin} driver, which this project does not load: ` +
+                `install it (npm install ${plugin}) and add "${plugin}" to "plugins" in ottie.config.json`
+            : `Desktop driver "${route.driverId}" with launchApp() is not loaded in the kernel`,
+        );
       }
       // Desktop automation safety (AGENTS.md rule 7): launch a fresh instance, never attach; closed by dispose().
-      target = await desktopDriver.launchApp(args.app, {
+      target = await desktopDriver.launchApp(route.app, {
         ...(args.appName ? { appName: args.appName } : {}),
         forceCloseOnDispose: true,
       });
-      this.openedDesktopTargets.add(target.id);
+      this.openedDesktopTargets.set(target.id, route.driverId);
       this.targetDrivers.set(target.id, desktopDriver);
       allowList.allowTargetId(target.id);
       driver = desktopDriver;
@@ -368,7 +396,9 @@ export class AuthoringSession {
   allowListedKernel(): OttieKernel {
     const { allowList, kernel } = this;
     const wrappedDrivers = new WeakMap<DriverProvider, DriverProvider>();
-    const wrapDriver = (driver: DriverProvider | undefined): DriverProvider | undefined => {
+    const prefixOf = (driverId: string): string | undefined =>
+      Object.entries(APP_DRIVERS).find(([, d]) => d.driverId === driverId)?.[0];
+    const wrapDriver = (driver: DriverProvider | undefined, driverId: string): DriverProvider | undefined => {
       if (!driver) return undefined;
       const cached = wrappedDrivers.get(driver);
       if (cached) return cached;
@@ -390,7 +420,10 @@ export class AuthoringSession {
           if (prop === "launchApp" && isDesktopCapable(target)) {
             return async (app: string, opts?: Record<string, unknown>): Promise<TargetDescriptor> => {
               const appName = typeof opts?.["appName"] === "string" ? opts["appName"] : undefined;
-              allowList.assertAppAllowed(app, appName);
+              // A Java app is allowed by its prefixed entry (`java:/path/app.jar`), as for snapshot (#226).
+              const prefix = prefixOf(driverId);
+              if (prefix !== undefined) allowList.assertAppAllowed(`${prefix}:${app}`);
+              else allowList.assertAppAllowed(app, appName);
               return target.launchApp(app, opts);
             };
           }
@@ -404,7 +437,7 @@ export class AuthoringSession {
 
     return new Proxy(kernel, {
       get(target, prop, receiver) {
-        if (prop === "getDriver") return (id: string) => wrapDriver(target.getDriver(id));
+        if (prop === "getDriver") return (id: string) => wrapDriver(target.getDriver(id), id);
         const value = Reflect.get(target, prop, receiver);
         return typeof value === "function" ? value.bind(target) : value;
       },
@@ -428,15 +461,14 @@ export class AuthoringSession {
       }
     }
 
-    const desktopDriver = this.kernel.getDriver(this.desktopDriverId);
-    if (isDesktopCapable(desktopDriver)) {
-      for (const targetId of [...this.openedDesktopTargets]) {
-        this.openedDesktopTargets.delete(targetId);
-        try {
-          await desktopDriver.closeApp(targetId, { force: true });
-        } catch {
-          // Best-effort cleanup.
-        }
+    for (const [targetId, driverId] of [...this.openedDesktopTargets]) {
+      this.openedDesktopTargets.delete(targetId);
+      const desktopDriver = this.kernel.getDriver(driverId);
+      if (!isDesktopCapable(desktopDriver)) continue;
+      try {
+        await desktopDriver.closeApp(targetId, { force: true });
+      } catch {
+        // Best-effort cleanup.
       }
     }
 
