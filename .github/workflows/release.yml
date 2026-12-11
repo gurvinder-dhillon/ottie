@@ -62,6 +62,8 @@ jobs:
           cd plugins/provider-java/dist && sha256sum -c ottie-java-agent.jar.sha256
       - name: Test
         run: pnpm test
+      - name: Chromium, for the Python SDK's kernel tests (as in ci.yml)
+        run: pnpm --filter @ottie-ai/provider-playwright exec playwright install --with-deps --only-shell chromium
       - name: Python tests
         run: uv sync --all-packages && uv run pytest
       - name: Install Syft and Grype (pinned, SHA-256 verified)
