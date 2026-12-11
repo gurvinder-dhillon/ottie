@@ -2,7 +2,35 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "https://github.com/gurvinder-dhillon/ottie/security/vex.openvex.json",
   "author": "Ottie maintainers",
-  "timestamp": "2026-12-03T00:00:00Z",
-  "version": 1,
-  "statements": []
+  "timestamp": "2026-12-11T00:00:00Z",
+  "version": 2,
+  "statements": [
+    {
+      "vulnerability": {
+        "name": "GHSA-2756-j7rr-9464"
+      },
+      "products": [
+        {
+          "@id": "ottie-npm",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/unzipper@0.10.14"
+            }
+          ]
+        },
+        {
+          "@id": "pkg:npm/%40ottie-ai/pack-excel",
+          "subcomponents": [
+            {
+              "@id": "pkg:npm/unzipper@0.10.14"
+            }
+          ]
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The Zip Slip is in unzipper's Extract (lib/extract.js). exceljs@4.4.0, the only package that depends on unzipper (through @ottie-ai/pack-excel), calls only unzipper.Parse, in its streaming WorkbookReader; @ottie-ai/pack-excel reads and writes through wb.xlsx.readFile/writeFile (JSZip) and never uses the streaming reader, so Extract is never called. exceljs pins unzipper ^0.10, so the fixed 0.12.4 cannot reach users until exceljs updates; the repository itself overrides it to 0.12.5 (pnpm-workspace.yaml).",
+      "timestamp": "2026-12-11T00:00:00Z"
+    }
+  ]
 }

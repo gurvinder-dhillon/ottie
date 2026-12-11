@@ -51,7 +51,8 @@ test("catches one of our packages resolved from the registry instead of its tarb
 });
 
 test("reads the project's VEX file, and refuses a not_affected statement without a reason", () => {
-  assert.deepEqual(vexStatements(VEX_FILE), []); // the committed file: valid, no statements yet
+  // The committed file is valid, and every statement in it has a reason.
+  for (const s of vexStatements(VEX_FILE)) assert.ok(s.justification || s.impact_statement, s.vulnerability.name);
   const dir = mkdtempSync(join(tmpdir(), "tw-vex-"));
   try {
     const file = join(dir, "vex.json");
