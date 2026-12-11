@@ -290,6 +290,13 @@ try {
 
   // 5. Write the flow.
   const before = fixture.submissions.length;
+  // The starter's flows as setup left them: the agent may write a new file or rewrite the starter's example flow.
+  const isFlow = (f) => /\.(ts|mts|mjs|js)$/.test(f) && !/\.(test|spec)\./.test(f);
+  const starterFlows = new Map(
+    readdirSync(join(ws, "flows"))
+      .filter(isFlow)
+      .map((f) => [f, readFileSync(join(ws, "flows", f), "utf8")]),
+  );
   sessions.write = await session(
     "write",
     `Now write the invoice automation for our portal at ${fixture.url}/ with Ottie. It should take an invoice number and an amount, fill in the invoice form (the API secret field must use the secret named PORTAL_API_SECRET, which is already set in the environment; never write its value anywhere), submit it, and return the portal's confirmation. The portal is a test copy, so test runs may submit invoices. Make sure it is safe if it gets interrupted, test it, and tell me how to run it.`,
@@ -297,11 +304,13 @@ try {
   );
   const writeCalls = toolCalls(sessions.write);
   const flows = readdirSync(join(ws, "flows")).filter(
-    (f) => /\.(ts|mts|mjs|js)$/.test(f) && !/^(hello|submit-invoice)\./.test(f),
+    (f) => isFlow(f) && starterFlows.get(f) !== readFileSync(join(ws, "flows", f), "utf8"),
   );
+  flows.sort((a, b) => Number(a.startsWith("hello.")) - Number(b.startsWith("hello."))); // the hello example last
   const flowFile = flows[0] && join(ws, "flows", flows[0]);
   const flowSource = flowFile ? readFileSync(flowFile, "utf8") : "";
-  check("write: a new flow file", Boolean(flowFile), flows.join(","));
+  check("write: a new or rewritten flow file", Boolean(flowFile), flows.join(","));
+  if (!flowFile) throw new Error("the write session left no new or changed flow in flows/");
   notes.flowStyle = {
     functionSteps: /\bstep\(\s*["'`]/.test(flowSource),
     ctxSteps: /\bctx\.step\(/.test(flowSource),
