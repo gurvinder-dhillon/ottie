@@ -11,20 +11,7 @@
       },
       "products": [
         {
-          "@id": "ottie-npm",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/unzipper@0.10.14"
-            }
-          ]
-        },
-        {
-          "@id": "pkg:npm/%40ottie-ai/pack-excel",
-          "subcomponents": [
-            {
-              "@id": "pkg:npm/unzipper@0.10.14"
-            }
-          ]
+          "@id": "pkg:npm/unzipper@0.10.14"
         }
       ],
       "status": "not_affected",
