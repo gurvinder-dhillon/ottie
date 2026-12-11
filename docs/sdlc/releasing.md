@@ -34,12 +34,12 @@ These need the maintainer's own accounts; the workflow cannot do them.
 
 1. **Trademark search** for "Ottie" (USPTO and EUIPO, classes 9 and 42; ADR-008).
 2. **Make the repository public.** Done on 2026-12-07, after an audit of the whole history (every branch and pull request) found no secrets. Secret scanning with push protection, Dependabot alerts and private vulnerability reporting are on, `main` takes changes only through pull requests, and outside contributors' pull requests run CI only after the maintainer approves. npm accepts provenance only from public repositories ([GitHub changelog, 2023-07-25](https://github.blog/changelog/2023-07-25-publishing-with-npm-provenance-from-private-source-repositories-is-no-longer-supported)), and the one-line install script (PH1-T43) is fetched from it.
-3. **GitHub environments:** create `npm` and `pypi` (Settings > Environments), with yourself as required reviewer, so a publish waits for your approval.
+3. **GitHub environments:** create `npm`, `pypi` and `pypi-plugin` (Settings > Environments), with yourself as required reviewer, so a publish waits for your approval.
 4. **npm:**
    - Create the organisation `ottie-ai` on npmjs.com (free for public packages).
    - The first publish of each package needs a token: create a granular access token that can publish the `@ottie-ai` scope and the packages `ottie` and `create-ottie`, and save it as the secret `NPM_TOKEN` of the `npm` environment.
    - After the first release, set up a trusted publisher on every package (repository `gurvinder-dhillon/ottie`, workflow `release.yml`, environment `npm`), then delete the token: later releases publish through OIDC, with no stored secret.
-5. **PyPI:** add a pending trusted publisher for each of `ottie` and `ottie-plugin` (owner `gurvinder-dhillon`, repository `ottie`, workflow `release.yml`, environment `pypi`). No token is needed.
+5. **PyPI:** add a pending trusted publisher for `ottie` (owner `gurvinder-dhillon`, repository `ottie`, workflow `release.yml`, environment `pypi`) and one for `ottie-plugin` (the same, with environment `pypi-plugin`). PyPI allows only one pending publisher per repository, workflow and environment, so each project publishes from its own environment. No token is needed.
 
 ## Each release
 
@@ -53,7 +53,7 @@ These need the maintainer's own accounts; the workflow cannot do them.
    It serves the packages from a throwaway local registry and installs the CLI with the install script. Then a fresh Claude Code session, with only the skills, sets up a project, writes the invoice automation for the web fixture through the MCP server, and fixes it after the page changes in place: a renamed field must heal on its own, and a field that becomes ambiguous must not. For the ambiguous one the agent must ask rather than guess; the script answers as the user would, and the same run must then finish with exactly one submission. It checks the result (the allow-list, the secret reference, no `try_step` submit, a lockfile, zero model calls, no secret anywhere). It uses your Claude Code login and leaves nothing behind, including Claude Code's folder for the throwaway project. Attach the summary to the release issue.
 
    Run it a second time with `--no-mcp`, for agents without MCP such as pi (#225): setup must write the allow-list to `authoring` in `ottie.config.json` and no MCP config, and the agent must look and try steps with `ottie snapshot` and `ottie try`, never clicking submit with them.
-3. **Publish:** run it again with `publish` checked, and approve the `npm` and `pypi` environments when asked.
+3. **Publish:** run it again with `publish` checked, and approve the `npm`, `pypi` and `pypi-plugin` environments when asked.
 4. **Check what came out:**
 
    ```bash

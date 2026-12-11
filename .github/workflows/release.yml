@@ -133,7 +133,16 @@ jobs:
     if: inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: pypi
+    # One job per PyPI project, each in its own environment: PyPI allows only one pending trusted publisher per
+    # (repository, workflow, environment), so ottie and ottie-plugin cannot share one before their first release.
+    strategy:
+      matrix:
+        include:
+          - project: ottie
+            environment: pypi
+          - project: ottie_plugin
+            environment: pypi-plugin
+    environment: ${{ matrix.environment }}
     permissions:
       id-token: write # PyPI Trusted Publishing and attestations
     steps:
@@ -141,10 +150,16 @@ jobs:
         with:
           name: release
           path: release
+      - name: Only this project's wheel and sdist
+        run: |
+          mkdir -p dist
+          mv release/python/${{ matrix.project }}-[0-9]* dist/
+          ls dist
+          test "$(ls dist | wc -l)" -eq 2
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
-          packages-dir: release/python
+          packages-dir: dist
 
   github-release:
     needs: [publish-npm, publish-pypi]
