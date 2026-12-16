@@ -6,6 +6,8 @@
 //   node scripts/release.mjs version 0.1.0-alpha.1            set one version on every publishable package
 //   node scripts/release.mjs publish-npm <dir> [--dry-run] [--provenance]
 //                                                             publish the tarballs in <dir> (from scripts/supply-chain.mjs)
+//   node scripts/release.mjs trust-npm [--dry-run]            npm trusted publishing for every npm package (after
+//                                                             `npm login`; npm asks for 2FA once, then allows 5 minutes)
 //
 // What is published is exactly what scripts/supply-chain.mjs packed, scanned and checksummed: the release never packs
 // again. Publishing is safe to re-run: a package whose version is already on npm is skipped.
@@ -153,6 +155,35 @@ function publishNpm(dir, { dryRun, provenance }) {
   }
 }
 
+/** The repository, workflow and environment npm trusts to publish (the release workflow's publish-npm job). */
+export const NPM_TRUST = { repository: "gurvinder-dhillon/ottie", file: "release.yml", environment: "npm" };
+
+/** The `npm trust github` arguments that let the release workflow publish `name` with OIDC (no token). */
+export function npmTrustArgs(name, { dryRun = false } = {}) {
+  const args = ["trust", "github", name, "--file", NPM_TRUST.file, "--repository", NPM_TRUST.repository];
+  args.push("--environment", NPM_TRUST.environment, "--allow-publish", "--yes");
+  if (dryRun) args.push("--dry-run");
+  return args;
+}
+
+/** The names of every publishable npm package. */
+export function npmPackageNames(root = ROOT) {
+  return publishable(root).npm.map((file) => JSON.parse(readFileSync(file, "utf8")).name);
+}
+
+function trustNpm({ dryRun }) {
+  const failed = [];
+  for (const name of npmPackageNames()) {
+    console.log(`trust    ${name}`);
+    try {
+      execFileSync("npm", npmTrustArgs(name, { dryRun }), { stdio: "inherit" });
+    } catch {
+      failed.push(name); // npm printed why (for example: not logged in, or a trust relationship already exists)
+    }
+  }
+  if (failed.length > 0) throw new Error(`npm trust failed for ${failed.length}: ${failed.join(", ")}`);
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [cmd, arg] = process.argv.slice(2);
   try {
@@ -164,8 +195,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         dryRun: process.argv.includes("--dry-run"),
         provenance: process.argv.includes("--provenance"),
       });
+    } else if (cmd === "trust-npm") {
+      trustNpm({ dryRun: process.argv.includes("--dry-run") });
     } else {
-      console.error("usage: release.mjs version <x.y.z[-alpha.n]> | publish-npm <dir> [--dry-run] [--provenance]");
+      console.error(
+        "usage: release.mjs version <x.y.z[-alpha.n]> | publish-npm <dir> [--dry-run] [--provenance] | trust-npm [--dry-run]",
+      );
       process.exitCode = 2;
     }
   } catch (error) {

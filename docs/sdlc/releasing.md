@@ -11,6 +11,7 @@ Ottie is released by hand, with the `release` workflow (Actions > release > Run 
 - **Dry run** (the default): it sets the version, builds, runs the TypeScript and Python tests, then packs, scans and checksums every package (the supply chain, PH1-T23), and runs `npm publish --dry-run`. It publishes nothing.
 - **Publish:** the same, then it publishes to npm and PyPI, creates the GitHub release, and installs the published packages on Linux (E3 of the Phase 1 exit suite).
 - **Verify only:** only the Linux install test, against a version that is already published. Use it to re-check a release, for example after the install test itself was fixed: a re-run of a release run checks out its old commit.
+- **Windows:** tick `windows` with a publish or with `verify_only` to run the same install test on Windows too. Hosted Windows costs 2× minutes, so it needs the maintainer's approval for each run.
 
 What is published is exactly what the supply-chain step packed, scanned and checksummed: nothing is packed twice.
 
@@ -38,8 +39,8 @@ These need the maintainer's own accounts; the workflow cannot do them.
 3. **GitHub environments:** create `npm`, `pypi` and `pypi-plugin` (Settings > Environments), with yourself as required reviewer, so a publish waits for your approval.
 4. **npm:**
    - Create the organisation `ottie-ai` on npmjs.com (free for public packages).
-   - The first publish of each package needs a token: create a granular access token that can publish the `@ottie-ai` scope and the packages `ottie` and `create-ottie`, and save it as the secret `NPM_TOKEN` of the `npm` environment.
-   - After the first release, set up a trusted publisher on every package (repository `gurvinder-dhillon/ottie`, workflow `release.yml`, environment `npm`), then delete the token: later releases publish through OIDC, with no stored secret.
+   - The first publish of each package needs a token: create a granular access token that can publish the `@ottie-ai` scope and the packages `ottie` and `create-ottie`, with **Bypass two-factor authentication** ticked (without it the publish fails with `EOTP`), and save it as the secret `NPM_TOKEN` of the `npm` environment.
+   - After the first release, set up a trusted publisher on every package (repository `gurvinder-dhillon/ottie`, workflow `release.yml`, environment `npm`), then delete the token: later releases publish through OIDC, with no stored secret. `npm login`, then `node scripts/release.mjs trust-npm` does every package (`--dry-run` first to see them); npm asks for 2FA once and can skip it for the next 5 minutes. A new package needs the same, after its first publish.
 5. **PyPI:** add a pending trusted publisher for `ottie` (owner `gurvinder-dhillon`, repository `ottie`, workflow `release.yml`, environment `pypi`) and one for `ottie-plugin` (the same, with environment `pypi-plugin`). PyPI allows only one pending publisher per repository, workflow and environment, so each project publishes from its own environment. No token is needed.
 
 ## Each release
