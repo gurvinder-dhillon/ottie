@@ -10,7 +10,7 @@ The exit criterion, from the roadmap:
 | --- | --- | --- |
 | **E1** Ten reference automations, TypeScript and Python, on their target OS | `src/reference.exit.test.ts` | **Passes in both SDKs (PH1-T19).** All 10 automations in `examples/reference/` run in TypeScript and Python (`20/20` checks) |
 | **E2** Mutated fixture UIs recovered by healing rungs 1–2, post-conditions passing; ambiguous and removed elements never healed | `src/healing.exit.test.ts`, with the Python flow in `python/invoice_flow.py` | **Passes in both SDKs.** The six mutations of `fixtures/web` run through TypeScript and Python, and each Python result must match TypeScript's (parity: same outcome, same heal strategy) |
-| **E3** Clean installs from npm and PyPI, on Linux, macOS and Windows | `src/install.exit.test.ts` | pending: release PH1-T21 (#37) |
+| **E3** Clean installs from npm and PyPI, on Linux, macOS and Windows | `src/install.exit.test.ts`, with `evidence/installs.json` | **Passes for `0.1.0-alpha.1` on all three.** This OS runs live; the other two come from the committed evidence of their runs |
 
 ```bash
 pnpm --filter phase1-exit build
@@ -49,7 +49,7 @@ Where each target is checked:
 
 ## Clean installs (E3)
 
-The release is named in the environment, because nothing is published yet (PH1-T21). See `src/install.ts`:
+The release under test is named in the environment. See `src/install.ts`:
 
 | Variable | What it holds |
 | --- | --- |
@@ -59,3 +59,12 @@ The release is named in the environment, because nothing is published yet (PH1-T
 | `OTTIE_ALPHA_PY_IMPORT` | the Python SDK's module |
 
 Each install goes into an empty folder or a fresh virtual environment, and runs a smoke flow (one durable step) through the installed SDK. The same check passes today against the SDK packed into local tarballs.
+
+The install test runs on Linux and, when the `windows` option is ticked, on Windows in the release workflow (after a publish, or with `verify_only`); on a Mac it runs locally. A strict run checks this OS live and reads the other two from `evidence/installs.json`, in the form `{ "version", "results": [{ "os", "registry": "npm" | "pypi", "status", "run" }] }`. `run` is the workflow run's URL, or `"local"` for a Mac. Evidence for another version does not count: a new release needs new runs and a new file.
+
+The strict run for `0.1.0-alpha.1`, on macOS:
+
+```bash
+OTTIE_EXIT_STRICT=1 OTTIE_ALPHA_NPM=@ottie-ai/sdk@0.1.0-alpha.1 OTTIE_ALPHA_PYPI=ottie==0.1.0a1 OTTIE_ALPHA_PY_IMPORT=ottie \
+  pnpm --filter phase1-exit test:exit
+```

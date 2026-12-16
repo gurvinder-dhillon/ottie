@@ -1,0 +1,11 @@
+{
+  "version": "0.1.0-alpha.1",
+  "results": [
+    { "os": "linux", "registry": "npm", "status": "passed", "run": "https://github.com/gurvinder-dhillon/ottie/actions/runs/49701587611" },
+    { "os": "linux", "registry": "pypi", "status": "passed", "run": "https://github.com/gurvinder-dhillon/ottie/actions/runs/49701587611" },
+    { "os": "windows", "registry": "npm", "status": "passed", "run": "https://github.com/gurvinder-dhillon/ottie/actions/runs/49702780216" },
+    { "os": "windows", "registry": "pypi", "status": "passed", "run": "https://github.com/gurvinder-dhillon/ottie/actions/runs/49702780216" },
+    { "os": "macos", "registry": "npm", "status": "passed", "run": "local" },
+    { "os": "macos", "registry": "pypi", "status": "passed", "run": "local" }
+  ]
+}
