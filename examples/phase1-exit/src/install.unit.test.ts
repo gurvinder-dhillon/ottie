@@ -3,7 +3,15 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { checkNpmInstall, checkPipInstall, npmCommand, npmName, npmSmoke } from "./install.js";
+import {
+  checkNpmInstall,
+  checkPipInstall,
+  installEvidence,
+  npmCommand,
+  npmName,
+  npmSmoke,
+  npmVersion,
+} from "./install.js";
 
 // The E3 checker works today, offline: a tiny package is packed into a tarball and installed into an empty folder
 // exactly as a registry package would be (same npm install path), then a smoke script imports it.
@@ -54,6 +62,31 @@ describe("clean-install checker (PH1-T22 E3)", () => {
     const v8 = execFileSync(process.execPath, ["--v8-options"], { encoding: "utf8" });
     const flags = v8.includes("js-explicit-resource-management") ? ["--no-js-explicit-resource-management"] : [];
     expect(() => execFileSync(process.execPath, [...flags, "--check", file], { stdio: "pipe" })).not.toThrow();
+  });
+
+  it("reads another OS's committed install results, for the release under test only", () => {
+    expect(npmVersion("@ottie-ai/sdk@0.1.0-alpha.1")).toBe("0.1.0-alpha.1");
+    expect(npmVersion("@ottie-ai/sdk")).toBeUndefined();
+    const file = join(root, "installs.json");
+    expect(installEvidence(file, "linux", "0.1.0-alpha.1")).toBeUndefined();
+    const run = "https://github.com/o/r/actions/runs/1";
+    writeFileSync(
+      file,
+      JSON.stringify({
+        version: "0.1.0-alpha.1",
+        results: [
+          { os: "linux", registry: "npm", status: "passed", run },
+          { os: "linux", registry: "pypi", status: "passed", run },
+          { os: "windows", registry: "npm", status: "failed", run },
+        ],
+      }),
+    );
+    expect(installEvidence(file, "linux", "0.1.0-alpha.1")).toEqual({ npm: "passed", pypi: "passed", runs: [run] });
+    expect(installEvidence(file, "linux", "0.1.0-alpha.2")).toBeUndefined(); // another release
+    expect(installEvidence(file, "windows", "0.1.0-alpha.1")).toBeUndefined(); // PyPI missing
+    expect(installEvidence(file, "linux", undefined)).toBeUndefined();
+    writeFileSync(file, JSON.stringify({ version: "0.1.0-alpha.1", results: [{ os: "linux", registry: "npm", status: "ok", run }] }));
+    expect(() => installEvidence(file, "linux", "0.1.0-alpha.1")).toThrow();
   });
 
   it("creates a fresh virtual environment and runs a smoke script with its Python", () => {

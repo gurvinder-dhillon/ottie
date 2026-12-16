@@ -10,9 +10,10 @@
 //   OTTIE_ALPHA_PY_IMPORT   the Python SDK's module name
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { z } from "@ottie-ai/sdk";
 
 export interface InstallResult {
   readonly ok: boolean;
@@ -115,4 +116,47 @@ export function checkPipInstall(requirements: readonly string[], smoke: string, 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+export type InstallOs = "linux" | "macos" | "windows";
+
+/**
+ * Committed results of the install test on the other OSes (evidence/installs.json), so one strict run on any machine
+ * can prove E3 for all three: each entry names the run that produced it (a CI run URL, or "local" for a Mac).
+ */
+export const InstallEvidenceSchema = z.object({
+  /** The npm version the evidence is for, e.g. 0.1.0-alpha.1. */
+  version: z.string(),
+  results: z.array(
+    z.object({
+      os: z.enum(["linux", "macos", "windows"]),
+      registry: z.enum(["npm", "pypi"]),
+      status: z.enum(["passed", "failed"]),
+      run: z.union([z.string().url(), z.literal("local")]),
+    }),
+  ),
+});
+
+/** The npm version in an install spec ("@scope/sdk@0.1.0-alpha.1" -> "0.1.0-alpha.1"), or undefined without one. */
+export function npmVersion(spec: string): string | undefined {
+  const at = spec.lastIndexOf("@");
+  return at > 0 ? spec.slice(at + 1) : undefined;
+}
+
+/**
+ * The committed npm and PyPI results for `os` and `version`: undefined when the file is missing, is for another
+ * version, or lacks either registry.
+ */
+export function installEvidence(
+  evidenceFile: string,
+  os: InstallOs,
+  version: string | undefined,
+): { npm: "passed" | "failed"; pypi: "passed" | "failed"; runs: string[] } | undefined {
+  if (!existsSync(evidenceFile) || version === undefined) return undefined;
+  const evidence = InstallEvidenceSchema.parse(JSON.parse(readFileSync(evidenceFile, "utf8")));
+  if (evidence.version !== version) return undefined;
+  const npm = evidence.results.find((r) => r.os === os && r.registry === "npm");
+  const pypi = evidence.results.find((r) => r.os === os && r.registry === "pypi");
+  if (!npm || !pypi) return undefined;
+  return { npm: npm.status, pypi: pypi.status, runs: [...new Set([npm.run, pypi.run])] };
 }
