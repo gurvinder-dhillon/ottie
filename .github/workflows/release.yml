@@ -21,6 +21,10 @@ on:
         description: "Only run the clean-install test against this already published version (builds and publishes nothing)"
         type: boolean
         default: false
+      windows:
+        description: "Also run the clean-install test on Windows (2x minutes; needs the maintainer's approval for each run)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -219,4 +223,38 @@ jobs:
           OTTIE_ALPHA_NPM: "@ottie-ai/sdk@${{ inputs.version }}"
           OTTIE_ALPHA_PY_IMPORT: ottie
         # Only the install test: `test:exit -- <file>` would run every exit test, which need the whole repository built.
+        run: pnpm --filter phase1-exit exec vitest run src/install.exit.test.ts
+
+  install-test-windows:
+    # E3 on Windows, only when asked (hosted Windows is 2x minutes): the same install test as on Linux.
+    needs: [publish-npm, publish-pypi]
+    if: ${{ inputs.windows && !cancelled() && (inputs.verify_only || (needs.publish-npm.result == 'success' && needs.publish-pypi.result == 'success')) }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install and build the exit suite
+        run: pnpm install --frozen-lockfile && pnpm --filter phase1-exit... build
+      - name: Wait until the registries serve this version
+        shell: bash
+        run: |
+          py=$(node -e 'import("./scripts/release.mjs").then(m => console.log(m.pep440(process.env.VERSION)))')
+          for i in $(seq 1 30); do
+            npm view "@ottie-ai/sdk@$VERSION" version >/dev/null 2>&1 && \
+              curl -fsS "https://pypi.org/pypi/ottie/$py/json" >/dev/null && break
+            sleep 10
+          done
+          echo "OTTIE_ALPHA_PYPI=ottie==$py" >> "$GITHUB_ENV"
+      - name: Clean installs from npm and PyPI (E3, Windows)
+        env:
+          OTTIE_ALPHA_NPM: "@ottie-ai/sdk@${{ inputs.version }}"
+          OTTIE_ALPHA_PY_IMPORT: ottie
         run: pnpm --filter phase1-exit exec vitest run src/install.exit.test.ts

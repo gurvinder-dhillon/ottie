@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { checkNpmInstall, checkPipInstall, npmName, npmSmoke } from "./install.js";
+import { checkNpmInstall, checkPipInstall, npmCommand, npmName, npmSmoke } from "./install.js";
 
 // The E3 checker works today, offline: a tiny package is packed into a tarball and installed into an empty folder
 // exactly as a registry package would be (same npm install path), then a smoke script imports it.
@@ -25,6 +25,18 @@ describe("clean-install checker (PH1-T22 E3)", () => {
     expect(npmName("@scope/sdk@0.1.0-alpha.1")).toBe("@scope/sdk");
     expect(npmName("ottie-rpa@1.0.0")).toBe("ottie-rpa");
     expect(npmName("@scope/sdk")).toBe("@scope/sdk");
+  });
+
+  it("runs npm through its CLI script on Windows, and as `npm` elsewhere", () => {
+    expect(npmCommand("linux")).toEqual(["npm", []]);
+    expect(npmCommand("darwin")).toEqual(["npm", []]);
+    // A Windows Node install keeps npm next to node.exe; fall back to `npm` when it is not there.
+    const nodeDir = join(root, "node-win");
+    mkdirSync(join(nodeDir, "node_modules", "npm", "bin"), { recursive: true });
+    writeFileSync(join(nodeDir, "node_modules", "npm", "bin", "npm-cli.js"), "");
+    const node = join(nodeDir, "node.exe");
+    expect(npmCommand("win32", node)).toEqual([node, [join(nodeDir, "node_modules", "npm", "bin", "npm-cli.js")]]);
+    expect(npmCommand("win32", join(root, "elsewhere", "node.exe"))).toEqual(["npm", []]);
   });
 
   it("installs a package into an empty folder and runs a smoke script against it", () => {

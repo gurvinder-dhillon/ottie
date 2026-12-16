@@ -10,9 +10,9 @@
 //   OTTIE_ALPHA_PY_IMPORT   the Python SDK's module name
 
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 export interface InstallResult {
   readonly ok: boolean;
@@ -23,6 +23,21 @@ export interface InstallResult {
 function run(file: string, args: readonly string[], cwd: string): string {
   return execFileSync(file, args, { cwd, encoding: "utf8", stdio: "pipe", timeout: 600_000, env: cleanEnv() });
 }
+
+/**
+ * How to run npm here. On Windows npm is `npm.cmd`, which Node 22 will not spawn without a shell, so run npm's own
+ * CLI script (installed next to node.exe) with this Node instead.
+ */
+export function npmCommand(platform: NodeJS.Platform = process.platform, node = process.execPath): [string, string[]] {
+  if (platform === "win32") {
+    const cli = join(dirname(node), "node_modules", "npm", "bin", "npm-cli.js");
+    if (existsSync(cli)) return [node, [cli]];
+  }
+  return ["npm", []];
+}
+
+/** Python on PATH: `python3` on Linux and macOS, `python` on Windows (where `python3` is often a Store alias). */
+export const defaultPython = process.platform === "win32" ? "python" : "python3";
 
 /** The environment without this repository's Node and Python paths, so nothing resolves from the checkout. */
 function cleanEnv(): NodeJS.ProcessEnv {
@@ -52,7 +67,8 @@ export function checkNpmInstall(
   const dir = mkdtempSync(join(tmpdir(), "tw-ph1-npm-"));
   try {
     writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "clean-install", private: true, type: "module" }));
-    run("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error", ...extraArgs, ...specs], dir);
+    const [npm, npmArgs] = npmCommand();
+    run(npm, [...npmArgs, "install", "--no-audit", "--no-fund", "--loglevel=error", ...extraArgs, ...specs], dir);
     writeFileSync(join(dir, "smoke.mjs"), smoke);
     return { ok: true, detail: run(process.execPath, ["smoke.mjs"], dir).trim() };
   } catch (error) {
@@ -83,7 +99,7 @@ try {
 }
 
 /** Installs `requirements` into a new virtual environment and runs `smoke` with its Python. */
-export function checkPipInstall(requirements: readonly string[], smoke: string, python = "python3"): InstallResult {
+export function checkPipInstall(requirements: readonly string[], smoke: string, python = defaultPython): InstallResult {
   const dir = mkdtempSync(join(tmpdir(), "tw-ph1-pip-"));
   try {
     run(python, ["-m", "venv", "venv"], dir);
