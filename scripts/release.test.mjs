@@ -5,7 +5,17 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { distTag, npmTag, parseVersion, pep440, publishOrder, publishable, setVersion } from "./release.mjs";
+import {
+  distTag,
+  npmPackageNames,
+  npmTag,
+  npmTrustArgs,
+  parseVersion,
+  pep440,
+  publishOrder,
+  publishable,
+  setVersion,
+} from "./release.mjs";
 
 test("accepts release versions and refuses anything else", () => {
   assert.deepEqual(parseVersion("0.1.0"), { core: "0.1.0", pre: undefined, n: undefined });
@@ -90,4 +100,25 @@ test("a pre-release is latest until the package has a stable release (#222)", ()
   assert.equal(npmTag("0.1.0-alpha.2", ["0.1.0-alpha.1"]), "latest"); // latest follows the alphas
   assert.equal(npmTag("0.2.0-beta.1", ["0.1.0-alpha.1", "0.1.0"]), "beta"); // a stable exists: never move latest
   assert.equal(npmTag("0.2.0", ["0.1.0"]), "latest");
+});
+
+test("trusts the release workflow's npm environment to publish every npm package", () => {
+  assert.deepEqual(npmTrustArgs("@ottie-ai/sdk"), [
+    "trust",
+    "github",
+    "@ottie-ai/sdk",
+    "--file",
+    "release.yml",
+    "--repository",
+    "gurvinder-dhillon/ottie",
+    "--environment",
+    "npm",
+    "--allow-publish",
+    "--yes",
+  ]);
+  assert.equal(npmTrustArgs("ottie", { dryRun: true }).at(-1), "--dry-run");
+  const names = npmPackageNames();
+  for (const name of ["ottie", "create-ottie", "@ottie-ai/sdk", "@ottie-ai/protocol"])
+    assert.ok(names.includes(name), name);
+  assert.equal(new Set(names).size, names.length);
 });
