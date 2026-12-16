@@ -63,14 +63,22 @@ export function checkNpmInstall(
   }
 }
 
-/** The npm smoke flow: one durable step on a journal in the install folder, with a single SDK import (PH1-T42). */
+/**
+ * The npm smoke flow: one durable step on a journal in the install folder, with a single SDK import (PH1-T42).
+ * Plain JavaScript that Node 22 parses: no `await using`, which Node 22 does not support (the release's 0.1.0-alpha.1
+ * install test failed on it), so the runtime is disposed in a `finally`.
+ */
 export function npmSmoke(importName: string): string {
   return `import { createLocalRuntime, newRunId, workflow, z } from ${JSON.stringify(importName)};
 const flow = workflow({ id: "smoke", input: z.object({ name: z.string() }), run: (ctx, i) => ctx.step("greet", () => "hello " + i.name) });
-await using runtime = await createLocalRuntime({ journal: "journal.db" });
-const outcome = await runtime.run(flow, { name: "alpha" }, { runId: newRunId() });
-if (outcome.status !== "completed" || outcome.result !== "hello alpha") { console.error(JSON.stringify(outcome)); process.exit(1); }
-console.log("smoke flow completed: " + outcome.result);
+const runtime = await createLocalRuntime({ journal: "journal.db" });
+try {
+  const outcome = await runtime.run(flow, { name: "alpha" }, { runId: newRunId() });
+  if (outcome.status !== "completed" || outcome.result !== "hello alpha") { console.error(JSON.stringify(outcome)); process.exitCode = 1; }
+  else console.log("smoke flow completed: " + outcome.result);
+} finally {
+  await runtime.dispose();
+}
 `;
 }
 

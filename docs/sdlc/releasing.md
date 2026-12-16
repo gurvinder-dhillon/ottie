@@ -10,6 +10,7 @@ Ottie is released by hand, with the `release` workflow (Actions > release > Run 
 
 - **Dry run** (the default): it sets the version, builds, runs the TypeScript and Python tests, then packs, scans and checksums every package (the supply chain, PH1-T23), and runs `npm publish --dry-run`. It publishes nothing.
 - **Publish:** the same, then it publishes to npm and PyPI, creates the GitHub release, and installs the published packages on Linux (E3 of the Phase 1 exit suite).
+- **Verify only:** only the Linux install test, against a version that is already published. Use it to re-check a release, for example after the install test itself was fixed: a re-run of a release run checks out its old commit.
 
 What is published is exactly what the supply-chain step packed, scanned and checksummed: nothing is packed twice.
 

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { checkNpmInstall, checkPipInstall, npmName } from "./install.js";
+import { checkNpmInstall, checkPipInstall, npmName, npmSmoke } from "./install.js";
 
 // The E3 checker works today, offline: a tiny package is packed into a tarball and installed into an empty folder
 // exactly as a registry package would be (same npm install path), then a smoke script imports it.
@@ -34,6 +34,15 @@ describe("clean-install checker (PH1-T22 E3)", () => {
     const broken = checkNpmInstall([tarball], `import { missing } from "fake-sdk";\nmissing();\n`, ["--offline"]);
     expect(broken.ok).toBe(false);
   }, 120_000);
+
+  it("writes an npm smoke script that Node 22 can parse (no explicit resource management)", () => {
+    const file = join(root, "smoke.mjs");
+    writeFileSync(file, npmSmoke("@ottie-ai/sdk"));
+    // Newer Node parses `await using`; switch that off so this fails here as it did on Node 22 in the release.
+    const v8 = execFileSync(process.execPath, ["--v8-options"], { encoding: "utf8" });
+    const flags = v8.includes("js-explicit-resource-management") ? ["--no-js-explicit-resource-management"] : [];
+    expect(() => execFileSync(process.execPath, [...flags, "--check", file], { stdio: "pipe" })).not.toThrow();
+  });
 
   it("creates a fresh virtual environment and runs a smoke script with its Python", () => {
     const result = checkPipInstall([], `import sys\nprint("venv" if sys.prefix != sys.base_prefix else "system")\n`);

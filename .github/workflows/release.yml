@@ -17,6 +17,10 @@ on:
         description: "Publish to npm and PyPI and create the GitHub release (otherwise a dry run)"
         type: boolean
         default: false
+      verify_only:
+        description: "Only run the clean-install test against this already published version (builds and publishes nothing)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,6 +34,7 @@ env:
 
 jobs:
   build:
+    if: ${{ !inputs.verify_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -186,6 +191,8 @@ jobs:
   install-test-linux:
     # E3 (PH1-T22): the published packages install cleanly on Linux. macOS runs locally; Windows in one batched run.
     needs: [publish-npm, publish-pypi]
+    # After a publish, or on its own (verify_only) to re-check a version that is already on the registries.
+    if: ${{ !cancelled() && (inputs.verify_only || (needs.publish-npm.result == 'success' && needs.publish-pypi.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -211,4 +218,5 @@ jobs:
         env:
           OTTIE_ALPHA_NPM: "@ottie-ai/sdk@${{ inputs.version }}"
           OTTIE_ALPHA_PY_IMPORT: ottie
-        run: pnpm --filter phase1-exit test:exit -- install.exit.test.ts
+        # Only the install test: `test:exit -- <file>` would run every exit test, which need the whole repository built.
+        run: pnpm --filter phase1-exit exec vitest run src/install.exit.test.ts
