@@ -2,8 +2,8 @@
   "@context": "https://openvex.dev/ns/v0.2.0",
   "@id": "https://github.com/gurvinder-dhillon/ottie/security/vex.openvex.json",
   "author": "Ottie maintainers",
-  "timestamp": "2026-12-11T00:00:00Z",
-  "version": 2,
+  "timestamp": "2026-12-16T00:00:00Z",
+  "version": 3,
   "statements": [
     {
       "vulnerability": {
@@ -18,6 +18,34 @@
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "The Zip Slip is in unzipper's Extract (lib/extract.js). exceljs@4.4.0, the only package that depends on unzipper (through @ottie-ai/pack-excel), calls only unzipper.Parse, in its streaming WorkbookReader; @ottie-ai/pack-excel reads and writes through wb.xlsx.readFile/writeFile (JSZip) and never uses the streaming reader, so Extract is never called. exceljs pins unzipper ^0.10, so the fixed 0.12.4 cannot reach users until exceljs updates; the repository itself overrides it to 0.12.5 (pnpm-workspace.yaml).",
       "timestamp": "2026-12-11T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "GHSA-c6wh-w8c3-cv3g"
+      },
+      "products": [
+        {
+          "@id": "pkg:npm/glob@7.2.3"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is in glob's `ignore` option (an absolute ignore pattern is dropped when the root path contains braces). glob@7.2.3 reaches users only through exceljs@4.4.0 > archiver@5 > archiver-utils@2/3 (via @ottie-ai/pack-excel), where archiver-utils calls glob.sync() only in file.expand; neither archiver, zip-stream nor exceljs calls file.expand (archiver's own globbing uses readdir-glob), and no caller passes `ignore`. The repository overrides it to glob 14.0.7 (pnpm-workspace.yaml).",
+      "timestamp": "2026-12-16T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "GHSA-w5hq-g745-h8pq"
+      },
+      "products": [
+        {
+          "@id": "pkg:npm/uuid@8.3.2"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The flaw is a missing bounds check in uuid's v3/v5/v6 when called with a `buf` argument. uuid@8.3.2 reaches users only through exceljs@4.4.0 (via @ottie-ai/pack-excel), which calls only v4() without a buffer (lib/xlsx/xform/sheet/cf-ext/cf-rule-ext-xform.js). The repository overrides it to uuid 11.1.1 (pnpm-workspace.yaml).",
+      "timestamp": "2026-12-16T00:00:00Z"
     }
   ]
 }

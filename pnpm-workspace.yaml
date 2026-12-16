@@ -34,4 +34,7 @@ overrides:
   # (GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g) and minimatch 7-11.0.7 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4);
   # the newer majors keep the named `glob` / `minimatch` exports these callers use.
   "glob@>=9 <14.0.6": "14.0.7"
+  # exceljs@4.4.0 > archiver@5 > archiver-utils@2/3 pins glob ^7, also affected by GHSA-c6wh-w8c3-cv3g (Dependabot #31).
+  # archiver-utils only calls glob.sync() in file.expand, which exceljs never reaches; glob 14 keeps the `sync` export.
+  "archiver-utils>glob": "14.0.7"
   "minimatch@>=7 <11.0.8": "11.0.10"
